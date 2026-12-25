@@ -1,6 +1,6 @@
 import { Button, ButtonLink } from '@/common/components/button';
 import { Clock } from '@/common/components/icons';
-import { formatDayTime } from '@/common/helpers/format';
+import { nextTicketsWords, opensInWords } from '@/modules/event/helpers/batches';
 import type { EventScreenProps } from '@/modules/event/types';
 import { BigWords, Countdown, Moment, type MomentProps } from '@/modules/event/components/moment';
 
@@ -19,12 +19,12 @@ export function Opening({ event, error, ...rest }: Props) {
 function momentOf({ event, opensAt, now, signedOut, signInHref, soldOut, choosing, onLook }: Omit<Props, 'error'>): MomentProps {
   if (opensAt !== null) {
     return {
-      title: `Sales open ${formatDayTime(opensAt, event.venue.timezone)}`,
+      title: opensInWords(event, opensAt),
       icon: <Clock className="size-6" />,
       figure: <Countdown to={opensAt} now={now} />,
       under: 'to go',
       scene: 'crowd',
-      words: `This page opens by itself, so there is no need to refresh. Until then, look at the places and prices below.${signedOut ? ' Sign in now, and you can choose at once.' : ''}`,
+      words: `${nextTicketsWords(event, opensAt, now)}This page opens by itself, so there is no need to refresh. Until then, look at the places and prices below.${signedOut ? ' Sign in now, and you can choose at once.' : ''}`,
       action: signedOut && (
         <ButtonLink href={signInHref} tone="rani" className="max-lg:w-full">
           Sign in to be ready

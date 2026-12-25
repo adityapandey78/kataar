@@ -13,11 +13,12 @@ import { TextLink } from '@/common/components/text-link';
 import { WhenLines } from '@/common/components/when-lines';
 import { categoryOf, labelOf } from '@/common/helpers/event-label';
 import { wasWhen } from '@/common/helpers/event-days';
-import { eventDate, formatDateTime, formatDay, plural } from '@/common/helpers/format';
+import { eventDate, formatDay, plural } from '@/common/helpers/format';
 import { venueTerm } from '@/common/helpers/visit-words';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { LONG_LIST } from '@/modules/event/constants';
 import type { EventScreenProps } from '@/modules/event/types';
+import { BatchPrices } from '@/modules/event/components/batch-prices';
 import { About } from '@/modules/event/components/about';
 import { DateTickets } from '@/modules/event/components/date-tickets';
 import { EventFacts, EventFrame } from '@/modules/event/components/event-frame';
@@ -36,6 +37,7 @@ import { TellMe } from '@/modules/event/components/tell-me';
 import { VisitGlance } from '@/modules/event/components/visit-facts';
 import { VenueMap } from '@/modules/event/components/venue-map';
 import { WaitingRoom } from '@/modules/event/components/waiting-room';
+import { opensInWords } from '@/modules/event/helpers/batches';
 import { atAGlance } from '@/modules/event/helpers/know';
 
 const scrolling = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
@@ -57,7 +59,7 @@ function lookAtSeats() {
 
 /** What the map answers when a free seat is tapped too early. */
 function whyNotYet({ event, opensAt, room, activeHold, error }: EventScreenProps): string | null {
-  if (opensAt !== null) return `Sales open ${formatDateTime(opensAt, event.venue.timezone)}`;
+  if (opensAt !== null) return opensInWords(event, opensAt);
   if (error?.hasMost) return 'You have the most for one person';
   if (room !== null && room.step.name !== 'inside') return 'Choose when it is your turn';
   return activeHold !== null ? 'Pay for the tickets you are holding first' : null;
@@ -77,7 +79,8 @@ export function EventScreen(props: EventScreenProps) {
   const hasMost = error?.hasMost ?? false;
   const canChoose = open && !soldOut && activeHold === null && !hasMost;
   // Someone who saw the countdown sees it turn into the opening. Whoever comes later finds the usual page.
-  const [sawCountdown] = useState(opensAt !== null);
+  const [sawCountdown, setSawCountdown] = useState(opensAt !== null);
+  if (opensAt !== null && !sawCountdown) setSawCountdown(true);
   const showsOpening = !closed && room === null && (sawCountdown || opensAt !== null);
   const waits = !closed && (room !== null || showsOpening);
   // Which places are free is not known outside, but the room says when none are
@@ -163,7 +166,7 @@ export function EventScreen(props: EventScreenProps) {
             {!event.isPass && <AddToCalendar event={{ ...event, venue: event.venue.name, address: event.venue.address, city: event.venue.city }} path={`/${storeSlug}/events/${event.id}`} className="lg:col-span-2" />}
           </Prompt>
         )}
-        {!closed && room !== null && <WaitingRoom {...props} room={room} soldOut={soldOut} error={whileWaiting} />}
+        {!closed && room !== null && <WaitingRoom {...props} room={room} soldOut={soldOut || event.nextTicketsAt !== null} error={whileWaiting} />}
         {showsOpening && <Opening {...props} error={whileWaiting} soldOut={soldOut} choosing={selection.count > 0 || hasMost} onLook={lookAtSeats} />}
         {/* Nobody whose turn has come should have to get past it to the seats */}
         {room === null && about}
@@ -174,7 +177,7 @@ export function EventScreen(props: EventScreenProps) {
         {stopped && <Stopped {...props} />}
         {closed && !stopped && !over && !off && <Verdict title="Sales have closed" body="No more tickets are sold for this event. One you already have stays valid, and is in My tickets. If you are paying right now, you can still finish." />}
         {!waits && !closed && soldOut && <Verdict title="Sold out" body="Every place is taken. If one comes back, it shows here by itself, so there is no need to refresh." />}
-        {nothingLeft && !closed && over === null && opensAt === null && !going && activeHold === null && <TellMe event={event} storeSlug={storeSlug} email={email} quiet={!known} />}
+        {nothingLeft && !closed && over === null && opensAt === null && event.nextTicketsAt === null && !going && activeHold === null && <TellMe event={event} storeSlug={storeSlug} email={email} quiet={!known} />}
 
         <section aria-labelledby="sections" hidden={over !== null || stopped || off} className="mt-12">
           <div className="flex items-end justify-between gap-4 border-b border-line pb-4">
@@ -184,6 +187,7 @@ export function EventScreen(props: EventScreenProps) {
             {!closed && known && <Connection live={live} />}
           </div>
           {!closed && room !== null && !hasMost && <p className="mt-4 text-mute">{known ? 'Every place shown as free is free right now.' : 'Have a look around while you wait. Which places are free shows when it is your turn.'}</p>}
+          {!closed && props.batches.length > 0 && <BatchPrices lists={props.batches} />}
           {holdRefused && holding}
           {hasMost && open && (
             <div className="mt-6">

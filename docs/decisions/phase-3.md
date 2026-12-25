@@ -76,7 +76,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 |---|---|
 | `GET .../events/:id/seatmap` | Sections and rows with their first seat index. Cached for 5 minutes: an organizer may move sections on the map (Phase 4, D37) |
 | `GET .../sections/:id/seats` | Seat ids of one section in index order, fetched when a buyer opens it. Cached too |
-| `GET .../events/:id/live` | SSE: `snapshot` (one bit per seat, about 8 KB for 50,000 seats), then `delta` (`taken`, `freed`, `places`) |
+| `GET .../events/:id/live` | SSE: `snapshot` (one bit per seat, about 8 KB for 50,000 seats), then `delta` (`taken`, `freed`, `places`). Both name `fullBatches`, the batches without a ticket left, for an event that has some (Phase 5.5, D2) |
 
 **Storefront** (`apps/web`)
 

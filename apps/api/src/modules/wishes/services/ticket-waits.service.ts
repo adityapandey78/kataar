@@ -51,7 +51,7 @@ export class TicketWaitsService {
     if (!vacancy) throw new NotFoundException('Event not found');
     if (vacancy.isOver) throw new ConflictError('wish.over', 'This event is over, so no tickets come back.');
     if (!vacancy.isSelling) throw new ConflictError('wait.not_selling', 'No tickets are sold for this event right now, so there is nothing to wait for.');
-    if (vacancy.free > 0) throw new ConflictError('wait.has_places', 'There are places right now. Choose yours on the page of the event.');
+    if (vacancy.free > 0) throw new ConflictError('wait.has_places', 'This event is not sold out. Its page says when you can choose your places.');
 
     const over = waits.length < MAX_TICKET_WAITS ? [] : await this.wishes.over(waits);
     await this.tenantDb.asKataar(orgId, async (tx) => {

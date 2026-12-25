@@ -41,7 +41,7 @@ describe('questions for outings, classes and exhibitions (e2e)', () => {
     // What was hashed then: everything up to its prices
     const hashOf = ({ version: _version, performers: _performers, sponsors: _sponsors, sectionLimits: _limits, seriesId: _series, isPass: _pass, explore: _explore, stoppedBecause: _stopped, cancelledAt: _cancelled, video: _video, ...event }: Json<EventSetup>) => {
       const then = Object.entries(event).filter(([name]) => !(name in NOTHING_SAID));
-      return createHash('sha256').update(JSON.stringify(Object.fromEntries(then))).digest('base64url');
+      return createHash('sha256').update(JSON.stringify(Object.fromEntries(then), (name, value: unknown) => (name === 'batches' ? undefined : value))).digest('base64url');
     };
     const before = await setUp(id);
     expect(before.version).toBe(hashOf(before));

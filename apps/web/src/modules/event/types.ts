@@ -2,6 +2,7 @@ import type { Told } from '@/common/components/notice';
 import type { PlacedSection } from '@/common/helpers/seat-geometry';
 import type { EventDetails, SeatMapRow, Stage, TicketLine } from '@/common/types/event';
 import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
+import type { BatchList } from '@/modules/event/helpers/batches';
 import type { Report } from '@/modules/event/helpers/report';
 
 // The contract between how the event page looks (components) and what it does (pages/event-page.tsx, which owns data,
@@ -90,6 +91,8 @@ export interface EventScreenProps {
   going: { lines: TicketLine[]; href: string } | null;
   /** Whether live updates are arriving right now; null while the first ones are on their way. */
   live: boolean | null;
+  /** What each batch costs, for the ticket types that have some. */
+  batches: BatchList[];
   availability: Record<string, SectionAvailability>;
   /** Null while loading, and for a venue without a map. `event.hasMap` tells which. */
   map: VenueMapData | null;

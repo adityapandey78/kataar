@@ -12,7 +12,8 @@ import { Waiting } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
-import { copyOf, CURRENCY, fromSetup, STEPS } from '@/modules/shows/helpers/event-form';
+import { copyOf, fromSetup, STEPS } from '@/modules/shows/helpers/event-form';
+import { CURRENCY } from '@/modules/shows/helpers/price';
 import { EventWizard, HEADINGS, WizardPage } from '@/modules/shows/pages/event-wizard';
 import { comingDrafts } from '@/modules/shows/helpers/dates';
 import { formQuestion } from '@/modules/shows/services/shows-api';
@@ -47,7 +48,7 @@ export function SavedForm({ eventId, copy = false }: { eventId: string; copy?: b
   if (!copy && setup.status !== 'draft') {
     return (
       <Refused title={setup.name} href={`/dashboard/shows/${eventId}`} link="Open the event">
-        Its venue and prices can no longer be changed, because it has been put on sale. You can still change its date, poster and description on its page, and the opening until sales open.
+        Its venue and prices can no longer be changed, because it has been put on sale. You can still change its date, poster and description on its page, the opening until sales open, and every batch of tickets that has not opened.
       </Refused>
     );
   }

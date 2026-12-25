@@ -6,10 +6,16 @@ export class DomainError extends Error {
   constructor(
     readonly code: string,
     message: string,
-    readonly details?: Record<string, unknown>,
+    public details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = new.target.name;
+  }
+
+  /** Says which one of several it is about, when somebody asked for all of them at once. */
+  happenedTo(which: string, details: Record<string, unknown>): void {
+    this.message = `${which}: ${this.message}`;
+    this.details = { ...this.details, ...details };
   }
 }
 

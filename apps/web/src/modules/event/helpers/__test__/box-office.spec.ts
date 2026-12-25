@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NoAnswer } from '@/common/services/api';
 import type { EventDetails, EventSection } from '@/common/types/event';
+import { atThisMoment, batchLists } from '@/modules/event/helpers/batches';
 import { atTheDoor, firstPick, type Held, inTill, mayBeSold, soldSays, takenInWords, typeDigit } from '@/modules/event/helpers/box-office';
 import { sellAtDoor } from '@/modules/event/services/box-office-api';
 
@@ -26,8 +27,29 @@ describe('the number keys at the box office', () => {
 
 describe('the price at the door', () => {
   it('is the organizer\'s, without the booking fee that buyers pay in the store', () => {
-    const { sections } = atTheDoor({ sections: [{ ...section('Floor', 'general_admission'), priceMinor: 51_770, bookingFeeMinor: 1_770 }] } as EventDetails);
+    const { sections } = atTheDoor({ sections: [{ ...section('Floor', 'general_admission'), priceMinor: 51_770, bookingFeeMinor: 1_770 }], batches: [] as EventDetails['batches'] } as EventDetails);
     expect(sections).toMatchObject([{ priceMinor: 50_000, bookingFeeMinor: 0 }]);
+  });
+
+  describe('of tickets in batches', () => {
+    const now = Date.parse('2027-01-01T10:00:00.000Z');
+    const batch = (id: string, priceMinor: number, more: Partial<EventDetails['batches'][number]> = {}) => ({ id, name: id, ticketTypeId: 't', opensAt: null, endsAt: null, quantity: null, soldOut: false, priceMinor: priceMinor + 100, bookingFeeMinor: 100, ...more });
+    const event = {
+      salesOpenAt: '2027-01-05T10:00:00.000Z',
+      venue: { timezone: 'Asia/Kolkata' },
+      sections: [{ ...section('Floor', 'general_admission'), ticketTypeId: 't', bookingFeeMinor: 100 }],
+      batches: [batch('Early bird', 50_000, { quantity: 10 }), batch('Second', 70_000, { opensAt: '2027-01-08T10:00:00.000Z', endsAt: '2027-01-09T10:00:00.000Z' }), batch('Regular', 90_000, { opensAt: '2027-01-10T10:00:00.000Z' })],
+    } as unknown as EventDetails;
+    const atDoor = (at: number, full: string[]) => {
+      const door = atThisMoment(atTheDoor(event), at, full);
+      return { price: door.sections[0]!.priceMinor, batch: batchLists(door, at)[0]!.lines.find(({ is }) => is === 'open')?.name };
+    };
+
+    it('is that of the first batch that is not over, also before it opens', () => {
+      expect(atDoor(now, [])).toEqual({ price: 50_000, batch: 'Early bird' });
+      expect(atDoor(now, ['Early bird'])).toEqual({ price: 70_000, batch: 'Second' });
+      expect(atDoor(Date.parse('2027-01-09T10:00:00.000Z'), ['Early bird'])).toEqual({ price: 90_000, batch: 'Regular' });
+    });
   });
 });
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { copyOf, EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, leftForPass, limitWords, minorToPrice, openingErrors, passOf, pricesBack, priceToMinor, reachable, sameAgain, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { copyOf, EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAllSell, leftForPass, limitWords, openingErrors, passOf, pricesBack, reachable, sameAgain, ticketTypes, toBody, withMaxTickets } from '@/modules/shows/helpers/event-form';
+import { type BatchRow, firstRows } from '@/modules/shows/helpers/batch-form';
 import { startOf } from '@/modules/shows/helpers/form-times';
 import { newPerson } from '@/modules/shows/helpers/people-form';
+import { minorToPrice, priceToMinor } from '@/modules/shows/helpers/price';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { NOTHING_SAID } from '@/modules/shows/helpers/visit-form';
 import { momentAt, wallClock } from '@/common/helpers/wall-clock';
@@ -54,7 +56,7 @@ const savedAs = (body: EventBody): Setup => ({
   cancelledAt: null,
   createdAt: '',
   version: 'v1',
-  ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name })),
+  ticketTypes: body.ticketTypes.map((type) => ({ ...type, id: type.name, batches: type.batches ?? [] })),
 });
 const later = (opensDate: string | null, opensTime: string | null) => ({ opensLater: true, opensDate, opensTime });
 const openingWrong = (opening: Parameters<typeof openingErrors>[0]) => openingErrors(opening, startOf(form, 'Asia/Kolkata'), 'Asia/Kolkata', now);
@@ -397,6 +399,22 @@ describe('another event like this one', () => {
     expect(Object.keys(errorsIn('details', copyOf(festival, venue), venue, now))).toEqual(['date', 'lastDay']);
   });
 
+  it('sells in the same batches, whose days are asked for as well', () => {
+    const [early, regular] = firstRows() as [BatchRow, BatchRow];
+    const batches = { b: [{ ...early, price: '700', quantity: '40', ends: true, endsDate: '2027-01-05', endsTime: '18:00' }, { ...regular, opensLater: true, opensDate: '2027-01-06', opensTime: '10:00' }] };
+    const inBatches = savedAs(toBody({ ...full, batches }, venue));
+    const copy = { ...copyOf(inBatches, venue), date: '2027-02-07', opensDate: '2027-01-30', salesEndDate: '2027-02-06' };
+    expect(errorsIn('tickets', copy, venue, now)).toEqual({ 'batch:b:0.endsDate': 'Choose the day it ends.', 'batch:b:1.opensDate': 'Choose the day it opens.' });
+    const [first, last] = copy.batches.b as [BatchRow, BatchRow];
+    const again = toBody({ ...copy, batches: { b: [{ ...first, endsDate: '2027-02-02' }, { ...last, opensDate: '2027-02-03' }] } }, venue);
+    expect(again.ticketTypes[1]!.batches).toEqual([
+      { name: 'Early bird', priceMinor: 70_000, quantity: 40, opensAt: null, endsAt: '2027-02-02T12:30:00.000Z' },
+      { name: 'Regular', priceMinor: 90_050, quantity: null, opensAt: '2027-02-03T04:30:00.000Z', endsAt: null },
+    ]);
+    // Undo after deleting the draft asks nothing: it is the same event
+    expect(savedAs(sameAgain(inBatches))).toEqual(inBatches);
+  });
+
   it('sells as many places as the first, and none of its limits in another venue', () => {
     expect(ifAllSell(ticketTypes(copyOf(setup, venue), venue))).toBe(120 * 180_000 + 150 * 90_050);
     expect(toBody(full, { ...venue, sections: [section('z', 'Lawn', 10)] })).toHaveProperty('sectionLimits', []);
@@ -408,5 +426,27 @@ describe('another event like this one', () => {
     const trek: Setup = { ...setup, type: 'treks', level: 'fitness', included: ['guide'], notIncluded: ['the bus'], bring: ['2 litres of water'], weather: 'may_move', openingHours: '6 am to 6 pm', setting: 'outdoors', forChildren: false };
     expect(savedAs(sameAgain(trek))).toEqual(trek);
     expect(sameAgain({ ...setup, type: null, suggestedType: null, category: 'comedy' })).toMatchObject({ category: 'comedy' });
+  });
+});
+
+describe('tickets in batches', () => {
+  const batches = { b: firstRows().map((row, index) => (index === 0 ? { ...row, price: '700', quantity: '100' } : row)), c: firstRows() };
+
+  it('are sent with the ticket, and come back under its first section', () => {
+    const body = toBody({ ...form, batches }, venue);
+    expect(body.ticketTypes.map((type) => type.batches?.map(({ name, priceMinor }) => [name, priceMinor]))).toEqual([undefined, [['Early bird', 70_000], ['Regular', 90_050]]]);
+    expect(Object.keys(fromSetup(savedAs(body), venue).batches)).toEqual(['b']);
+  });
+
+  it('are checked beside the ticket they belong to, and only while it has a price', () => {
+    const cheap = { ...form, batches: { b: batches.b.with(0, { ...batches.b[0]!, price: '', quantity: '150' }) } };
+    expect(Object.keys(errorsIn('tickets', cheap, venue, now))).toEqual(['batch:b:0.price', 'batch:b:0.quantity']);
+    expect(errorsIn('tickets', { ...cheap, free: true }, venue, now)).toEqual({});
+    expect(toBody({ ...cheap, free: true }, venue).ticketTypes[1]).not.toHaveProperty('batches');
+  });
+
+  it('say beside the price of the ticket that its last batch may not cost less', () => {
+    const dear = { ...form, batches: { b: batches.b.with(0, { ...batches.b[0]!, price: '950' }) } };
+    expect(Object.keys(errorsIn('tickets', dear, venue, now))).toEqual(['price:b']);
   });
 });

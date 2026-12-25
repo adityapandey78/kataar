@@ -1,6 +1,6 @@
 import { Client as Database } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, onTestFinished, vi } from 'vitest';
-import type { EventDetails, EventSetup, Json, MyTickets, OrderView, PaidBy, PayoutsView, SeriesDates, StoreHome, TicketView, WishedEvents } from '@kataar/shared';
+import { asBuyerPays, type EventDetails, type EventSetup, type Json, type MyTickets, type OrderView, type PaidBy, type PayoutsView, type SeriesDates, type StoreHome, type TicketView, type WishedEvents } from '@kataar/shared';
 import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
 import { type Checkout, CheckoutDriver, ledgerFor, openTestStore, type ProviderName, type TestStore } from '@test/checkout-driver.js';
 import { eventFor, type PublishedEvent, publishedEvent, smallTheatre, standingClub, type VenueResponse } from '@test/fixtures.js';
@@ -33,7 +33,7 @@ describe('an event that is moved to another date (e2e)', () => {
   /** Whom a mail about a new date waits for: no worker runs here. `trust.e2e.test.ts` sends them. */
   const told = async (eventId: string) => (await ownerQuery<{ email: string }>(`select email from mail_queue join "user" on "user".id = user_id where event_id = $1 and kind = 'holder.moved' order by email`, [eventId])).map(({ email }) => email);
 
-  const club = (more: Record<string, unknown> = {}, price?: number) => publishedEvent(organizer.api, standingClub(100), { startsAt: inDays(20), ...more }, price);
+  const club = (more: Record<string, unknown> = {}, price?: number, batches?: object[]) => publishedEvent(organizer.api, standingClub(100), { startsAt: inDays(20), ...more }, price, batches);
   const floorOf = ({ venue }: { venue: VenueResponse }) => venue.sections.at(-1)!.id;
   const shop = (path: string) => `${store.store}${path}`;
   const person = async () => {
@@ -204,6 +204,22 @@ describe('an event that is moved to another date (e2e)', () => {
       expect(await Promise.all([giveBack(buyer, bookingId), giveBack(buyer, bookingId)])).toEqual([204, 204]);
       expect(await audited(bookingId, 'booking.returned')).toHaveLength(1);
       expect(await left(event)).toBe(100);
+    });
+
+    it('bought in a batch: they get what they paid, and the places sell at the price of now', async () => {
+      const event = await club({}, 99_900, [{ name: 'Early bird', priceMinor: 50_000, quantity: 2 }]);
+      const buyer = await person();
+      const order = await buys(buyer, event, 2);
+      const paid = asBuyerPays(50_000).priceMinor * 2;
+      await move(event.event.id, { startsAt: inDays(30) });
+      expect((await wallet(buyer))[0]!.moved!.paidMinor).toBe(paid);
+      expect(await Promise.all([giveBack(buyer, order.bookingId), giveBack(buyer, order.bookingId)])).toEqual([204, 204]);
+      await driver.settled(order.checkout.id, ({ status }) => status === 'refunded');
+      expect(refundsAt(order.payment())).toEqual([paid]);
+      expect(await left(event)).toBe(100);
+      expect(await ownerQuery('select held, sold from batch_buckets where event_id = $1', [event.event.id])).toEqual([{ held: 0, sold: 2 }]);
+      const again = await holdBy(buyer, event);
+      expect(await ownerQuery('select total_minor from holds where id = $1', [again])).toEqual([{ total_minor: '99900' }]);
     });
 
     it('while the organizer refunds the same order: the money is sent once', async () => {
@@ -403,14 +419,14 @@ describe('an event that is moved to another date (e2e)', () => {
   });
 
   /** Three dates and a pass for all of them, on sale. The pass has places of its own, or the same ones would be sold twice. */
-  const seriesOnSale = async (priceMinor = 99_900, ofPass: object = {}) => {
+  const seriesOnSale = async (priceMinor = 99_900, ofPass: object = {}, passBatches?: object[]) => {
     const venue = (await organizer.api('POST', '/v1/venues', standingClub(100))).json<VenueResponse>();
     const starts = [40, 47, 54].map(inDays) as [string, string, string];
     const sectionId = floorOf({ venue });
-    const selling = (places: number, about: object) => eventFor(venue, { ticketTypes: [{ name: 'Floor', priceMinor, currency: 'INR', sectionIds: [sectionId] }], sectionLimits: [{ sectionId, places }], startsAt: starts[0], ...about });
+    const selling = (places: number, about: object, batches?: object[]) => eventFor(venue, { ticketTypes: [{ name: 'Floor', priceMinor, currency: 'INR', sectionIds: [sectionId], batches }], sectionLimits: [{ sectionId, places }], startsAt: starts[0], ...about });
     const first = (await organizer.api('POST', '/v1/events', selling(60, { moreDates: starts.slice(1).map((startsAt) => ({ startsAt })) }))).json<Json<EventSetup>>();
     await organizer.api('POST', `/v1/events/${first.id}/publish?dates=coming`);
-    const pass = (await organizer.api('POST', '/v1/events', selling(40, { name: 'All of them', endsAt: starts[2], passFor: first.id, ...ofPass }))).json<Json<EventSetup>>();
+    const pass = (await organizer.api('POST', '/v1/events', selling(40, { name: 'All of them', endsAt: starts[2], passFor: first.id, ...ofPass }, passBatches))).json<Json<EventSetup>>();
     expect((await organizer.api('POST', `/v1/events/${pass.id}/publish`)).statusCode).toBe(200);
     const ids = (await ownerQuery<{ id: string }>('select id from events where series_id = $1 and not is_pass order by starts_at', [first.id])).map(({ id }) => id) as [string, string, string];
     return { starts, first, pass, ids, at: (id: string): PublishedEvent => ({ venue, event: { id, status: 'on_sale', ticketTypes: [] } }) };
@@ -459,6 +475,151 @@ describe('an event that is moved to another date (e2e)', () => {
       { kind: 'holder.date_cancelled', event_id: three, email: slow.email },
       { kind: 'holder.moved', event_id: two, email: slow.email },
     ]);
+  });
+
+  describe('with tickets in batches', () => {
+    const early = (endsAt: string) => ({ name: 'Early bird', priceMinor: 50_000, endsAt });
+    const second = (more: object) => ({ name: 'Second release', priceMinor: 70_000, ...more });
+    const last = (more: object = {}) => ({ name: 'Regular', priceMinor: 99_900, ...more });
+    const batchesOf = async (id: string) => (await read(id)).ticketTypes[0]!.batches.map(({ name, opensAt, endsAt }) => [name, opensAt, endsAt]);
+    const holdRefused = async (event: PublishedEvent) =>
+      (await (await person()).client.request('POST', shop(`/events/${event.event.id}/holds`), { body: { generalAdmission: [{ sectionId: floorOf(event), quantity: 1 }] } })).json<{ code?: string }>().code;
+    const change = async (id: string, batches: object[]) => {
+      const answer = await organizer.api('PUT', `/v1/events/${id}/batches`, { ticketType: 'Floor', batches });
+      return answer.json<{ code?: string }>().code ?? answer.statusCode;
+    };
+
+    it('leaves their times as they were announced, whether it is later or a little earlier', async () => {
+      const { id } = (await club({ salesEndAt: inDays(19) }, 99_900, [early(inDays(5)), second({ opensAt: inDays(6), endsAt: inDays(8) })])).event;
+      const before = await batchesOf(id);
+      for (const day of [40, 12]) {
+        expect((await move(id, { startsAt: inDays(day) })).http).toBe(200);
+        expect(await batchesOf(id)).toEqual(before);
+      }
+    });
+
+    it('is refused when one could never open after it, says which, and works once that one is changed', async () => {
+      const [opensAt, endsAt] = [inDays(10), inDays(5)];
+      const event = await club({ salesEndAt: inDays(19) }, 99_900, [early(endsAt), second({ opensAt, endsAt: inDays(15) })]);
+      const { id } = event.event;
+      const buyer = await person();
+      await buys(buyer, event);
+      const before = await read(id);
+      // Sales would end on day 9, and the second one opens on day 10
+      const answer = await organizer.owner.request('PUT', `/v1/events/${id}/date`, { body: { startsAt: inDays(10) } });
+      expect([answer.statusCode, answer.json()]).toMatchObject([422, { code: 'batch.cannot_follow', message: expect.stringContaining('"Second release" of "Floor"'), details: { batch: 'Second release', ticketType: 'Floor', isPass: false } }]);
+      expect(await read(id)).toEqual(before);
+      expect(await told(id)).toEqual([]);
+
+      expect(await change(id, [early(endsAt), second({ opensAt: inDays(6), endsAt: inDays(8) }), last()])).toBe(200);
+      expect((await move(id, { startsAt: inDays(10) })).http).toBe(200);
+      expect(await told(id)).toEqual([buyer.email]);
+    });
+
+    it('does not ask for what nobody can change: one that is on sale goes on until sales end, and those behind it can still be changed', async () => {
+      const [endsAt, opensAt] = [inDays(15), inDays(3)];
+      const { id } = (await club({}, 99_900, [early(endsAt)])).event;
+      expect((await move(id, { startsAt: inDays(8) })).http).toBe(200);
+      expect(await batchesOf(id)).toEqual([['Early bird', null, endsAt], ['Regular', null, null]]);
+      expect(await change(id, [early(endsAt), last({ opensAt })])).toBe(200);
+      expect(await change(id, [early(endsAt), last({ opensAt: inDays(9) })])).toBe('batch.after_sales');
+      expect(await change(id, [early(inDays(7)), last()])).toBe('batch.already_open');
+    });
+
+    it('counts one as open whose turn came because the one before it is sold out', async () => {
+      const event = await club({}, 99_900, [{ name: 'Early bird', priceMinor: 50_000, quantity: 1 }, second({ endsAt: inDays(15) })]);
+      const { id } = event.event;
+      expect(await move(id, { startsAt: inDays(8) })).toMatchObject({ http: 422, code: 'batch.cannot_follow' });
+      await soldAtTheDoor(event);
+      expect((await move(id, { startsAt: inDays(8) })).http).toBe(200);
+    });
+
+    it('asks for one that the door has touched before it opened, and its times can still change', async () => {
+      for (const isSold of [false, true]) {
+        const ends = inDays(5);
+        const event = await club({}, 99_900, [early(ends), second({ opensAt: inDays(10), quantity: 5 })]);
+        const { id } = event.event;
+        store.t.clock.advance(6 * DAY);
+        const { id: holdId, totalMinor } = (await organizer.api('POST', `/v1/events/${id}/holds`, { generalAdmission: [{ sectionId: floorOf(event), quantity: 1 }] })).json<{ id: string; totalMinor: number }>();
+        expect(totalMinor).toBe(70_000);
+        expect((await organizer.api(isSold ? 'POST' : 'DELETE', `/v1/holds/${holdId}${isSold ? '/confirm' : ''}`)).statusCode).toBeLessThan(300);
+
+        const toDay = inDays(3);
+        expect(await move(id, { startsAt: toDay })).toMatchObject({ http: 422, code: 'batch.cannot_follow', body: { details: { batch: 'Second release' } } });
+        const next = (await store.t.http.inject({ url: store.store })).json<Json<StoreHome>>().events.find((one) => one.id === id)!;
+        expect(Date.parse(next.nextTicketsAt!)).toBeLessThan(Date.parse(next.startsAt));
+        expect(await change(id, [early(ends), second({ opensAt: inDays(1), quantity: 5 }), last()])).toBe(200);
+        expect((await move(id, { startsAt: toDay })).http).toBe(200);
+        store.t.clock.advance(1.5 * DAY);
+        expect(await holdRefused(event)).toBeUndefined();
+      }
+    });
+
+    it('asks for one that the door has emptied too, whose tickets may come back', async () => {
+      const ends = inDays(5);
+      const event = await club({}, 99_900, [early(ends), second({ opensAt: inDays(10), quantity: 1 })]);
+      const { id } = event.event;
+      store.t.clock.advance(6 * DAY);
+      await organizer.api('POST', `/v1/events/${id}/holds`, { generalAdmission: [{ sectionId: floorOf(event), quantity: 1 }] });
+      expect(await move(id, { startsAt: inDays(3) })).toMatchObject({ code: 'batch.cannot_follow' });
+      expect(await change(id, [early(ends), second({ quantity: 1 }), last()])).toBe(200);
+      expect((await move(id, { startsAt: inDays(3) })).http).toBe(200);
+    });
+
+    it('leaves them open to change while online sales are over, so that a later date can open them again', async () => {
+      const event = await club({ salesEndAt: inDays(17) }, 99_900, [early(inDays(5)), second({ endsAt: inDays(15) })]);
+      const { id } = event.event;
+      store.t.clock.advance(4 * DAY);
+      const [ends] = await batchesOf(id);
+      expect((await move(id, { startsAt: inDays(2) })).http).toBe(200);
+      expect(await holdRefused(event)).toBe('hold.sales_ended');
+      expect(await move(id, { startsAt: inDays(9) })).toMatchObject({ code: 'batch.cannot_follow' });
+      expect(await change(id, [early(ends![2]!), second({ endsAt: inDays(4) }), last()])).toBe(200);
+      expect((await move(id, { startsAt: inDays(9) })).http).toBe(200);
+      expect(await holdRefused(event)).toBeUndefined();
+    });
+
+    it('is not held up by them when online sales are over by the new date', async () => {
+      const event = await club({ salesEndAt: inDays(10) }, 99_900, [early(inDays(5)), second({ opensAt: inDays(6), endsAt: inDays(8) })]);
+      expect((await move(event.event.id, { startsAt: inDays(9) })).http).toBe(200);
+      expect(await holdRefused(event)).toBe('hold.sales_ended');
+      // After the early bird, and before the second one was to open: nobody is told to come back for it
+      store.t.clock.advance(5.5 * DAY);
+      const { events } = (await store.t.http.inject({ url: store.store })).json<Json<StoreHome>>();
+      expect(events.find(({ id }) => id === event.event.id)).toMatchObject({ status: 'closed', nextTicketsAt: null });
+    });
+
+    it('never ends up with one that cannot open when somebody changes them in the same moment', async () => {
+      const ends = inDays(5);
+      for (let round = 0; round < 3; round++) {
+        const { id } = (await club({}, 99_900, [early(ends)])).event;
+        const [moved, changed] = await Promise.all([move(id, { startsAt: inDays(8) }), change(id, [early(ends), last({ opensAt: inDays(15) })])]);
+        expect([['batch.after_sales', undefined], [200, 'batch.cannot_follow']]).toContainEqual([changed, moved.code]);
+      }
+    });
+
+    it('of a pass has to follow too, and says that it is the pass', async () => {
+      const [ends, opensAt] = [inDays(20), inDays(35)];
+      const batches = [{ name: 'Early bird', priceMinor: 50_000, endsAt: ends }, last({ opensAt })];
+      const { pass, ids: [first], starts } = await seriesOnSale(99_900, {}, batches);
+      const answer = await organizer.owner.request('PUT', `/v1/events/${first}/date`, { body: { startsAt: inDays(30) } });
+      expect([answer.statusCode, answer.json()]).toMatchObject([422, { code: 'batch.cannot_follow', message: expect.stringContaining('of the pass for all dates'), details: { batch: 'Regular', isPass: true } }]);
+      expect([(await read(first)).startsAt, (await read(pass.id)).startsAt]).toEqual([starts[0], starts[0]]);
+      expect(await change(pass.id, [batches[0]!, last({ opensAt: inDays(25) })])).toBe(200);
+      expect((await move(first, { startsAt: inDays(30) })).http).toBe(200);
+      expect((await read(pass.id)).startsAt).not.toBe(starts[0]);
+    });
+
+    it('nor can somebody say an earlier end, with which sales would be over before the last of them', async () => {
+      const endsAt = inDays(20.125);
+      const { id } = (await club({ endsAt, endIsGuess: true, salesEndAt: endsAt }, 99_900, [early(inDays(5)), second({ endsAt: inDays(20.1) })])).event;
+      const say = async (endsAt: string) => {
+        const answer = await organizer.api('PUT', `/v1/events/${id}/end`, { endsAt });
+        return answer.json<{ code?: string }>().code ?? answer.statusCode;
+      };
+      expect(await say(inDays(20.05))).toBe('batch.cannot_follow');
+      expect(await say(inDays(20.12))).toBe(200);
+    });
   });
 
   describe('beyond the pass of its series', () => {

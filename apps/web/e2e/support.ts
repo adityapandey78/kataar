@@ -78,6 +78,8 @@ interface ShowSettings {
   unchecked?: boolean;
   /** How many places of the floor are sold, when not all of them. */
   floorPlaces?: number;
+  /** Of the Stalls. The last one costs what they cost. */
+  batches?: { name: string; priceMinor: number; opensAt?: string; endsAt?: string; quantity?: number }[];
   /** More of their events at the same place, on sale too. */
   also?: { name: string; startsAt?: string; endsAt?: string; salesEndAt?: string }[];
 }
@@ -85,7 +87,7 @@ interface ShowSettings {
 const asOuting = (type: EventType | undefined, category: EventCategory = type ? categoryOfType(type) : 'other'): Partial<Visit> => (isOuting({ type: type ?? null, category }) ? { level: 'easy', weather: 'goes_ahead' } : {});
 
 /** A new organizer with one event on sale. */
-export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, visit = asOuting(type, category), endsAt, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', moreDates = [], guessedEnd, unchecked = false, floorPlaces, also = [] }: ShowSettings = {}): Promise<Show> {
+export async function showOnSale({ free = false, venue: { stage, sections } = theatre, name = 'Monsoon Sessions', category, type, city, visit = asOuting(type, category), endsAt, salesOpenAt, waitingRoom, startsAt = '2030-01-15T14:30:00.000Z', moreDates = [], guessedEnd, unchecked = false, floorPlaces, also = [], batches }: ShowSettings = {}): Promise<Show> {
   const api = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { origin: WEB_URL } });
   const email = uniqueEmail('organizer');
   const slug = `${unchecked ? 'unchecked' : 'show'}-${randomUUID().slice(0, 8)}`;
@@ -115,6 +117,7 @@ export async function showOnSale({ free = false, venue: { stage, sections } = th
       priceMinor: free ? 0 : priceMinor,
       currency: 'INR',
       sectionIds: group.map(([i]) => venue.sections[i]?.id),
+      ...(group[0]![1].name === 'Stalls' && { batches }),
     })),
   };
   const [event] = await Promise.all(
@@ -234,6 +237,27 @@ export async function signInFromHere(page: Page): Promise<string> {
   return email;
 }
 
+/** In a heading, which is where a page says what is going on. */
+export const says = (page: Page, title: string | RegExp, timeout?: number) => expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout });
+
+/**
+ * Lets time pass on the page, half a minute at a time, until it says so without being loaded again. Once is not enough: what the gate
+ * said may be in the browser's cache for a real second, and a page that asks the API waits a moment by chance.
+ */
+export const saysInTime = (page: Page, title: string | RegExp) =>
+  expect(async () => {
+    await page.clock.fastForward(32_000);
+    await says(page, title, 1_500);
+  }).toPass({ timeout: 20_000 });
+
+/** Signed in, on the page of an event whose sales open later. */
+export async function openEarly(page: Page, show: Show, signIn: string): Promise<void> {
+  await page.goto(show.path);
+  await page.getByRole('link', { name: signIn }).click();
+  await signInWithCode(page);
+  await page.waitForURL(`**${show.path}`);
+}
+
 /** From the store to one of its events, signing in on the way. */
 export async function openEventSignedIn(page: Page, show: Show): Promise<void> {
   await page.goto(`/${show.slug}`);
@@ -326,14 +350,15 @@ export async function chooseDay(page: Page, label: string, day: number, { nextMo
   await page.getByRole('gridcell', { name: new RegExp(`\\b${day}\\b`) }).click();
 }
 
-/** Somebody else takes these seats of the Stalls, counted from A1 on. The organizer can hold seats at once only one time. */
-export async function takeSeats({ organizer, slug, eventId }: Show, from: number, to: number): Promise<void> {
+/** Somebody else takes these seats of the Stalls, counted from A1 on. The organizer can hold seats at once only one time. Answers with the hold. */
+export async function takeSeats({ organizer, slug, eventId }: Show, from: number, to: number): Promise<string> {
   const event = `/v1/store/${slug}/events/${eventId}`;
   const { sections } = (await (await organizer.get(event)).json()) as { sections: { id: string; name: string }[] };
   const stalls = sections.find(({ name }) => name === 'Stalls')!;
   const { seatIds } = (await (await organizer.get(`${event}/sections/${stalls.id}/seats`)).json()) as { seatIds: string[] };
   const hold = await organizer.post(`/v1/events/${eventId}/holds`, { data: { seatIds: seatIds.slice(from, to), generalAdmission: [] } });
   expect(hold.ok()).toBe(true);
+  return ((await hold.json()) as { id: string }).id;
 }
 
 export async function pickSeat(page: Page, row: string, number: number): Promise<void> {

@@ -12,8 +12,18 @@ export interface Held extends DoorHold {
   lines: TicketLine[];
 }
 
-/** Buyers read prices with Kataar's booking fee. Whoever pays at the door pays the organizer, and only the organizer's price. */
-export const atTheDoor = (event: EventDetails): EventDetails => ({ ...event, sections: event.sections.map((section) => ({ ...section, priceMinor: section.priceMinor - section.bookingFeeMinor, bookingFeeMinor: 0 })) });
+const ownPrice = <Priced extends { priceMinor: number; bookingFeeMinor: number }>(priced: Priced): Priced => ({ ...priced, priceMinor: priced.priceMinor - priced.bookingFeeMinor, bookingFeeMinor: 0 });
+
+/**
+ * Buyers read prices with Kataar's booking fee. Whoever pays at the door pays the organizer, and only the organizer's price. Nor does anybody wait there
+ * for sales or the next batch to open: the first batch that is not over sells.
+ */
+export const atTheDoor = (event: EventDetails): EventDetails => ({
+  ...event,
+  salesOpenAt: null,
+  sections: event.sections.map(ownPrice),
+  batches: event.batches.map((batch) => ({ ...ownPrice(batch), opensAt: null })),
+});
 
 /** Digits typed one after another are one number, as long as so many can be sold at once. Otherwise the last one begins a new number. */
 export function typeDigit(before: string, digit: string, most: number): string {

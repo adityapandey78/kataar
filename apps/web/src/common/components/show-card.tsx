@@ -5,7 +5,7 @@ import { SaveOnPoster } from '@/common/components/save-event';
 import { Strokes } from '@/common/components/strokes';
 import { labelOf } from '@/common/helpers/event-label';
 import { cardDays } from '@/common/helpers/event-days';
-import { formatDateTime, formatFrom } from '@/common/helpers/format';
+import { formatDateTime, formatDayTime, formatFrom } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
 
@@ -85,13 +85,14 @@ export function ShowCard({ slug, event, now, storeName, shape = 'standing', when
 /** Dates besides the one that stands there. */
 export const moreOf = ({ series }: Pick<ListedEvent, 'series'>): number => (series ? series.dates + series.times : 0);
 
-function Price({ cheapest, left, salesOpenAt, venue }: ListedEvent) {
+function Price({ cheapest, left, salesOpenAt, nextTicketsAt, venue }: ListedEvent) {
   if (left === 'none') return <p className="mt-2 font-bold text-mute">Sold out</p>;
   return (
     <p className="figures mt-2 flex flex-wrap gap-x-3 font-bold">
       {formatFrom(cheapest)}
       {salesOpenAt && <span>Opens {formatDateTime(salesOpenAt, venue.timezone)}</span>}
-      {left === 'few' && !salesOpenAt && <span className="text-alert">Few left</span>}
+      {nextTicketsAt && <span>Next tickets {formatDayTime(nextTicketsAt, venue.timezone)}</span>}
+      {left === 'few' && !salesOpenAt && !nextTicketsAt && <span className="text-alert">Few left</span>}
     </p>
   );
 }

@@ -24,6 +24,7 @@ export function deltaBetween(before: AvailabilityState, after: AvailabilityState
   for (const [sectionId, left] of Object.entries(after.places)) {
     if (before.places[sectionId] !== left) delta.places[sectionId] = left;
   }
-  const unchanged = delta.taken.length === 0 && delta.freed.length === 0 && Object.keys(delta.places).length === 0;
+  if (before.fullBatches.join() !== after.fullBatches.join()) delta.fullBatches = after.fullBatches;
+  const unchanged = delta.taken.length === 0 && delta.freed.length === 0 && Object.keys(delta.places).length === 0 && !delta.fullBatches;
   return unchanged ? null : delta;
 }

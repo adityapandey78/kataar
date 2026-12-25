@@ -368,6 +368,19 @@ On a wide screen the poster stays at the right.
 - At zero the page unlocks in place. It does not reload or scroll, and the block keeps its height, so the seats do not move just when people reach for them.
 - Whoever opens the page after the opening finds the usual page without this block. When the organizer moves the time, the countdown follows, also when it was put off at the last moment.
 
+#### 2.4.1a Tickets in batches
+
+**Question:** what does it cost now, and what later? **Permission:** none. Only for an event with batches (`docs/decisions/phase-5.5.md`, D2 and D3). Every other page looks as it did.
+
+- **The list,** above the places and before sales open too: one entry for each batch, with its name, price and what to know now: "On sale now, 200 tickets, until Fri 2 Jan, 12 noon", "When sales open", "From Fri 2 Jan, 12 noon", "After Early bird",
+  "Sold out", "Over". With more than one kind of ticket, a list for each under its name.
+- **Everywhere else** stands the price that counts now: sections, seats, the sum, the sheet, cards in Explore and in the store. All of them, and those of the list, are full prices with the booking fee. While the page is open it goes on by the clock, and with the news that the last ticket of a batch is gone.
+- **The price has changed since they looked:** nothing is held, what they picked stays, and above the button: "Early bird has just sold out", "4 tickets are ₹11,592.32 now, not ₹8,279.04. Nothing is held yet." The button has the new sum, and pressing it is the answer.
+  When some are left, only not enough: "Early bird has only 3 left for one order", and "Choose 3 or fewer for the old price." When it got cheaper, nobody is asked.
+- **Between two batches** the page is as before the first opening (2.4.1 or 2.4.2): "Next tickets Fri 2 Jan, 12 noon", the countdown, "The next 500 tickets open then." Cards say "Next tickets" in place of "Opens".
+- **In the waiting room** a new draw begins then. While the last tickets of a batch are only held, it says "Sold out" as in 2.4.2 and "Next tickets Fri 2 Jan, 12 noon, with a new draw." Nobody is offered "Tell me if tickets come back", because more are coming.
+- **An event that is cancelled** shows neither the list nor a countdown.
+
 #### 2.4.2 The waiting room
 
 **Question:** where do I stand, how long will it take, and what do I have to do? **Permission:** looking is open to all, joining needs sign-in.
@@ -594,7 +607,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 ### 3.3 One event (`/dashboard/shows/<eventId>`)
 
 **Question:** where is it selling, and to whom? **Permission:** any member; blocks as marked.
-**Data:** `GET /v1/events/:id/sales`, `GET /v1/orders?eventId=&limit=10`, `GET /v1/events/:id/room` and `PUT /v1/events/:id/opening` (blocks 2a and 2b), `GET /v1/events/:id/fairness` (block 8).
+**Data:** `GET /v1/events/:id/sales`, `GET /v1/orders?eventId=&limit=10`, `GET /v1/events/:id/room` and `PUT /v1/events/:id/opening` (blocks 2a and 2b), `PUT /v1/events/:id/batches` (block 3.1), `GET /v1/events/:id/fairness` (block 8).
 
 | Order | Block | Exact content | Permission |
 |---|---|---|---|
@@ -604,11 +617,12 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 2b | Waiting room | Only when it is on, from putting on sale until sales end. See below | any |
 | 2c | Refunds | Only once it is cancelled. "412 of 1,000 orders are refunded. 585 are underway. It goes on without you, so you can close this page. 3 were refused by the payment company, and need you." with "Try the 3 refused ones again" (`order.refund`, `POST /v1/events/:id/refunds/retry`, does not ask first) and "Open the refused ones" (`/dashboard/orders?status=refused`). Asked for every 3 s while money is underway. Below it "You give this back yourself": the orders that were not paid through Kataar, each with its amount and link | `order.read` |
 | 3 | By section | Per section: name, ticket type, price, house line, sold, being paid for, free, capacity. Same-price sections stand together. Above 12 sections, one folded row per ticket type. Below them how many people wait for places, rounded down to fives, and never who: "At least 15 people wait for places." With fewer than five it says "Fewer than 5 people wait for places.", and only while everything is taken | any |
+| 3.1 | Batches | Only with batches. For each kind of ticket its batches, in the words of 2.4.1a, with "12 of 200 sold, 3 being paid for" and the price. "Change the batches" (`catalog.write`) while one has not opened online: those that have are named and stay, the others are the fields of step 3. Of one that the door has sold already only the times can change: "Only the times of Early bird can change. The rest stays, because somebody has tickets already or a later batch is over." When a batch opens while the form is open, Save sends nothing: "Second release has opened or ended meanwhile. Press Cancel to see the batches as they are now, then change them again." On one date of a series: "Only for Sat 2 Jan. The other dates keep their batches." | any |
 | 3a | The listing check | Only with `catalog.write`, and until the event starts, also for a draft. Seven strokes, "4 of 7 done", "Nothing here stops you from selling. Each point brings more people." Then each point that is missing, with what is won by it and one button. The button opens the block below with the keyboard in its first field, and for a draft the form. The end asks "We guessed that it ends at 10:30 pm. Is that right?" with "Yes, that is right" and "It ends at another time", which asks for a time and says which day that is and, once it is on sale, that it can be said only once. The age also offers "All ages may come", and the address leads to the venue. "What is done" is folded. Beside it "How buyers see it": the event as one card in a row, on a phone | `catalog.write` |
 | 3b | Dates | Until the event is over. Of a series: its next six dates and its passes, each with its own sales and state, a link to its page, and "All {n} dates". "Add dates" opens the fields of step 1 (3.7) in place, for drafts like this one: "2 dates are not on sale yet.", "Put them on sale". Under it "Selling a season pass as well?", with the way to a form that is filled in from this event but for the price, with the places its dates leave over. When they leave none: "No places left for a season pass", and what to do about it. For an event with one date: "Does it take place again? Add more dates here." (`catalog.write`) | any |
 | 4 | Orders | 10 newest, as on Orders. Link "All orders for this event" to `/dashboard/orders?eventId=` | `order.read` |
 | 5 | Money | The receipt of 3.6 for this event | `order.read` |
-| 5b | Date | "Does it have to be on another day? Move it here. Tickets stay good, and everybody who has one is told by email." "Change" opens the times of step 1 (3.7) in place, and "Save" asks with the modal of section 7, which says how many people will be written to. To an earlier time only 24 hours ahead: "Buyers need 24 hours to hear that it starts earlier. Choose a later time." After three moves in 24 hours it says when it can be moved again. Until it starts. Not for a draft, a pass, or while it is cancelled or stopped | `catalog.write` and `order.refund` |
+| 5b | Date | "Does it have to be on another day? Move it here. Tickets stay good, and everybody who has one is told by email." "Change" opens the times of step 1 (3.7) in place, and "Save" asks with the modal of section 7, which says how many people will be written to. To an earlier time only 24 hours ahead: "Buyers need 24 hours to hear that it starts earlier. Choose a later time." After three moves in 24 hours it says when it can be moved again. When a batch could not open any more: "Online sales would end before the batch "Second release" of "Stalls" has opened or ended. Change that batch first, or choose a later date." Until it starts. Not for a draft, a pass, or while it is cancelled or stopped | `catalog.write` and `order.refund` |
 | 5a | Poster | "Drawn by us" or "Your own picture". "Change" opens the field of step 1 (3.7) in place (`catalog.write`), also while it sells. Not for a draft | any |
 | 5b | Video | The player as buyers have it, or "No video yet". "Change" opens the field of step 1 (3.7) in place, also while it sells. Taking it away can be undone from the slip of paper, unless it was taken from all coming dates. Not for a draft | `catalog.write` |
 | 5c | Greetings from performers | Also for a draft. "Who should send a greeting?", a list of who is on stage, and "Make a link", which shows the link once. With nobody on stage: "Name who is on stage first." Then a row for each: "Has a link, good until 1 Jan 2027, 2:10 pm" with "Take back", "Has sent a video. We are preparing it.", or "Asha sent a greeting", "Only you see it so far.", with the player, "What is said in it", "Show it" and "Do not use it", which asks first. Shown ones have "Save" and "Stop showing it". In a series "On every date that names Asha". Once the event is cancelled only "Do not use it" is left | `catalog.write` |
@@ -626,7 +640,7 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 3 s. Also ask every 15 s, because a held seat that becomes sold sends no message. The hook moves to `common`.
 
 **Primary action:** a draft has "Put on sale" (`catalog.write`, existing `POST /v1/events/:id/publish`), asking with the modal of section 7,
-and "Change" beside it, to `/edit`, and "Delete", which asks. Afterwards "Deleted: {name}" with "Undo", for a single draft whose start and end of sales are still ahead. Every other state has none.
+and "Change" beside it, to `/edit`, and "Delete", which asks. Afterwards "Deleted: {name}" with "Undo", for a single draft whose start, end of sales and ends of batches are still ahead. Every other state has none.
 Until the event is over, the heading has "Close sales" or "Reopen sales" (`catalog.write`), which asks first.
 
 **One date or all of them.** Of a series, every change on this page asks when it is saved: "Change only Sat 2 Jan, or all 12 coming dates?", "Every date keeps its own day, its tickets and its sales.", with "Only this date", "All coming dates" and "Cancel".
@@ -810,6 +824,8 @@ New venue form:
 1. Switch "This event is free". On: prices become 0 and their fields go.
 2. One row per section: section name and places, **Ticket name** (filled in with the section's name), **Price** with ₹ in front.
    Above 1 section, the first row has "Use this price for all". A standing section has "Sell fewer places", which opens "Places to sell", "Empty: all 5,000.", "Type a number from 1 to 5,000."
+   Under each paid ticket the switch **"Sell in batches"**, off at first: "A lower price for those who buy early. When a batch sells out or ends, the next one opens." On, it opens a list with "Early bird" and "Regular". Each has a batch name,
+   its price, "Tickets" ("Empty: no limit until it ends."), "Ends at a set time", and from the second on "Opens at a set time". The last one has the ticket's own price and sells what is left. "Add a batch" puts one before the last, ten in all.
 3. "Most tickets in one order": stepper, 1 to 50, starts at 10. Beside it "Most tickets for one person": the same stepper, from the number for one order to 50, starts at 10 and goes up with
    the other when that passes it. Under it the switch "Limit per person", on for a new event; off, the number reads "No limit". Hint "All orders of one account count together. Tickets sold at the box office do not count."
 4. "Time to pay": select of 5, 8, 10, 15, 30 minutes, starts at 8. Hint "Seats go back on sale after this."
@@ -1087,6 +1103,7 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `event.pass_followed` | let {pass} reach one of its dates that was moved |
 | | `event.deleted` | deleted the draft of {event} |
 | | `event.opening_changed` | changed when sales open for {event} |
+| | `event.batches_changed` | changed the batches of {event} |
 | | `event.description_changed` | changed the description of {event} |
 | | `event.video_changed` | changed the video of {event}, or took it away |
 | | `greeting.asked`, `greeting.arrived`, `greeting.changed`, `greeting.removed` | made a link for a greeting from {performer}, received a greeting from {performer} (Kataar), showed or hid it, removed it or its link |
@@ -1173,6 +1190,7 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 | "Take the payment" | The amount, very large. "Held until {time}". Paid by: Cash, UPI, Card, Free, with the last one chosen. "Name, if they like" and "Email, if they like". "Sell {n} tickets", which Enter does, and "Let them go" |
 | Sold | "Sold: 2 tickets, ₹1,000, cash", and the first step again at once, with the keyboard on its button |
 
+- **In batches:** the price of the first batch that is not over, also before it opens online, with its name beside it. When it is dearer by the time of "Hold", the words of 2.4.1a: "Early bird has just sold out", "1 ticket is ₹2,500 now, not ₹1,500. Nothing is held yet." The next press takes the new price.
 - **Just sold:** the last five of this visit, each with its order number, "Print" and "Cancel order", then "All orders of this event".
 - **On paper** one strip for each ticket: store, event, date, venue, place, price, "1 of 3" and the order number, large. No entry code (`docs/decisions/phase-6.5.md`, O10).
 - **Time ran out:** back to the first step with "Not sold", "Time ran out, and the tickets went back on sale. Hold them again. If you have the money already, do not take it twice."
@@ -1205,7 +1223,8 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 | `GET /v1/greeting-links/:token`, `POST .../videos`, `POST .../videos/:id/sent` | whoever has the link | exist, and are not in the public description. 404 for a link that is unknown or was taken back. 422 `greeting.link_expired`, `greeting.event_over`, `greeting.event_off`, `greeting.too_many_tries`, 409 `greeting.link_used` |
 | `PUT /v1/events/:id/type` | `catalog.write` | exists, also while on sale. `type`, or `suggestedType` when none fits; answers the event |
 | `POST /v1/events/:id/cancel` | `catalog.write` and `order.refund`, people only, writes `event.cancelled` | exists. 202 with the event. 403 `event.cancel_needs_person`, 409 `event.not_published`, `event.over`, `series.cancel_pass_first` with `details.passId` |
-| `PUT /v1/events/:id/date` | `catalog.write` and `order.refund`, people only, writes `event.date_changed`, and `event.pass_followed` for a pass that has to reach further | exists. `startsAt`, `endsAt`, `doorsAt`, `version`. 403 `event.move_needs_person`, 409 `event.moved_too_often` with `details.againAt`, `event.changed`, `event.stopped`, 422 `event.moved_too_soon`, `series.same_start`, `series.pass_cannot_follow` |
+| `PUT /v1/events/:id/date` | `catalog.write` and `order.refund`, people only, writes `event.date_changed`, and `event.pass_followed` for a pass that has to reach further | exists. `startsAt`, `endsAt`, `doorsAt`, `version`. 403 `event.move_needs_person`, 409 `event.moved_too_often` with `details.againAt`, `event.changed`, `event.stopped`, 422 `event.moved_too_soon`, `series.same_start`, `series.pass_cannot_follow`, `batch.cannot_follow` with `details.batch`, `details.ticketType` and `details.isPass` |
+| `PUT /v1/events/:id/batches` | `catalog.write`, writes `event.batches_changed` | exists, while on sale. `ticketType`, all of its `batches` and `version`; those that have opened, ended or been bought online go back as they are, and those that the door has sold keep name, price, number and place. 409 `batch.already_open`, `batch.already_sold`, `event.changed`, 422 `batch.after_sales`, `batch.price_falls` and the other rules of D2 |
 | `DELETE /v1/events/:id` | `catalog.write`, writes `event.deleted` | exists, for what was never on sale. Otherwise 409 `event.was_on_sale` |
 | `POST /v1/orders/:id/cancel` | `sale.operate`, or `order.refund` for a buyer's free order, writes `booking.taken_back` | exists. 409 `order.paid_through_kataar` |
 | `POST /v1/store/:store/bookings/:id/return` | the buyer, writes `booking.returned` | exists. 409 `return.not_moved`, `return.too_late`, `return.event_cancelled`, `return.paid_outside` |
@@ -1417,7 +1436,7 @@ created and do not move at later starts.
 **Events on sale: 27,** more than a page, so "Show more" appears. Six cities, four stores, something under every category. All names are invented.
 After the start it adds 558 more from 12 stores all over India, of every kind (`apps/web/demo/india-events.ts`).
 Two of them are not in the table, because they open later: One Night, No Encore (`rang-bhavan`) opens 5 minutes after each start of the demo and has a waiting room, where 600
-invented people join and are called with whoever tries it (`apps/web/demo/queue.ts`). First Mango Festival opens days later, without one.
+invented people join and are called with whoever tries it (`apps/web/demo/queue.ts`). First Mango Festival opens days later, without one, and with an early bird.
 "New" is not in `shows.ts` yet. Layout: S is one standing section, C is one block of numbered chairs, P is the playhouse with stalls and circle.
 
 | # | Event | Category | Venue, city | When | Price | State it proves |
@@ -1433,7 +1452,7 @@ invented people join and are called with whoever tries it (`apps/web/demo/queue.
 | 8 | Garba on the Pier | festival, dance | Pier Four, Mumbai | 8 weeks | ₹1,499, ₹2,499 | Asha's hold, 60 minutes |
 | | **Harbour Nights** (`harbour-nights`) | | | | | |
 | 9 | Sufi by the Sea | music | Lighthouse Steps, Goa | 18 days | ₹1,100 | Steady sales |
-| 10 | Late Ferry Disco | nightlife | Ferry Shed, Goa | 33 days | ₹799 | Late night |
+| 10 | Late Ferry Disco | nightlife | Ferry Shed, Goa | 33 days | ₹499, ₹649, then ₹799 | Late night, in batches: the first is sold out |
 | 11 | Lantern Tide (new) | festival, music | Long Jetty, Goa | 9 weeks | S ₹2,499, S ₹6,999 | Expensive, two standing sections |
 | 12 | Catch and Cook Morning (new) | workshop, food | Ferry Shed Kitchen, Goa | 12 days | S 20 places ₹2,800 | Nearly gone, 18 of 20 |
 | | **Third Bell Company** (`third-bell`, new) | | | | | |
@@ -1540,7 +1559,7 @@ Search fields keep their own clear cross, not the browser's. The seat sheet on t
 | New venue, its map: leaving | Leave without saving? | What you typed for this venue will be lost. / What you changed on this map will be lost. | Leave (danger) | Keep editing |
 | One event: Close sales | Close sales for {name}? | Nobody new can buy, online or at the door. Buyers who are paying right now can still finish, and tickets already sold stay valid. You can reopen sales later. | Close sales (danger) | Keep selling |
 | One event: Cancel | Cancel {name}? For one date of several: Cancel {date}? | {n} people get an email now and all their money back. With box office sales instead: {n} people get an email now. Whoever paid through Kataar gets all of it back. For one date: The other dates stay as they are. Always: This cannot be undone. Before that, if there are any: {amount} of {n} orders was not paid through Kataar, so you give that back yourself. {n} people with a pass for all dates keep it and get nothing back for this date. We tell them by email too. | Cancel this event / Cancel this date (danger) | Keep it |
-| One event: Date | Move {name}? | From {old} to {new}. We write to {n} buyers with tickets and {n} buyers with a pass at once, with the old and the new date. For 7 days, or until it starts, those with tickets can give them back for the full price. An email that is sent cannot be taken back. / There is nobody we can write to. / Whoever bought at the box office asks you for their money, and those who left no address there hear of it only from you. | Move it (danger) | Keep the date |
+| One event: Date | Move {name}? | From {old} to {new}. We write to {n} buyers with tickets and {n} buyers with a pass at once, with the old and the new date. For 7 days, or until it starts, those with tickets can give them back for the full price. An email that is sent cannot be taken back. / There is nobody we can write to. / Batches open and end when they were to. / Whoever bought at the box office asks you for their money, and those who left no address there hear of it only from you. | Move it (danger) | Keep the date |
 | My tickets, after a move: Give back | Give back {n} tickets? | They stop working at once, and somebody else can buy the places. You get all of your {total} back, the way you paid. Banks usually take 5 to 7 working days. This cannot be undone. | Give back (danger) | Keep them |
 | Box office, one order: Cancel order | Cancel order {reference}? | Give {total} back yourself. Kataar never had it. The tickets stop working at once, and the places go back on sale. This cannot be undone. | Cancel the order (danger) | Keep it |
 | One order: Refund | Refund {total}? | It goes back to {email, or "the buyer"}. {n} tickets stop working at once and the places go back on sale. This cannot be undone. | Refund {total} (danger) | Keep the order |
@@ -1594,7 +1613,7 @@ row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 
 **Business tools,** part 3 of Phase 4, in this order: Payouts (3.8), Sales report (3.9), Developers (3.10, 3.11), Activity (3.12).
 
-**In Phase 5.5** (`docs/decisions/phase-5.5.md`): early bird and price phases, performers and sponsors, door time and end, address with a map link, age limit, terms and contact, more of Explore, dates on Orders and Activity.
+**In Phase 5.5** (`docs/decisions/phase-5.5.md`): performers and sponsors, door time and end, address with a map link, age limit, terms and contact, more of Explore, dates on Orders and Activity.
 
 **In Phase 6.5** (`docs/decisions/phase-6.5.md`), for buyers: add to calendar, share, save, "Tell me if tickets come back", and seats that are chosen before signing in.
 

@@ -1,13 +1,13 @@
 import {
-  type AddedDates, type CheckFigures, MAX_SERIES_DATES, type ShelfMiss, type ShelfPlace, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventCancellation, type EventSetup, EXPLORE_STATES, type ExploreAnswer, ExplorePlace, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
-  MAP_EDGE, MAX_BUYER_NAME, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
+  type AddedDates, BATCH_CHANGES, type BatchSales, type CheckFigures, MAX_SERIES_DATES, type ShelfMiss, type ShelfPlace, CHECKOUT_STATUSES, type Coordinates, LANGUAGES, MAX_ADDRESS, MAX_AGE, MAX_BATCHES, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES, MAX_LANGUAGES, MAX_PICTURE_BYTES, MAX_TERMS, MIN_AGE, type CheckoutView, EVENT_CATEGORIES, EVENT_STATUSES, EVENT_TYPES, type EventAvailability, type EventCancellation, type EventSetup, EXPLORE_STATES, type ExploreAnswer, ExplorePlace, type ExploreStanding, type FairnessReport, HOLD_STATUSES,
+  MAP_EDGE, MAX_BUYER_NAME, MAX_CITY, MAX_EVENT_DESCRIPTION, MAX_EVENT_NAME, MAX_SECTION_NAME, MAX_SECTIONS, MAX_STAGE_LABEL, MAX_SUGGESTED_TYPE, MAX_TICKET_NAME, MAX_TICKET_TYPES, MAX_VENUE_CAPACITY, MAX_VENUE_NAME, type MoneyView, type NewPicture, type OrderList, type OrderRow, ORDER_STATUSES,
   type OrderView, PAID_BY, PAYMENT_PROVIDER_NAMES, PAYOUT_ACCOUNT_STATUSES, PAYOUT_STATUSES, type Picture, PICTURE_PROBLEMS, PICTURE_TYPES, type PictureFile, type Payout, type PayoutAccount, type PayoutsView, type Places, type Placement, type Receipt,
-  REFUND_REASONS, REFUND_STATUSES, type RetriedRefunds, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowNames, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type TillView, type VenueDetails, type VenueList,
+  REFUND_REASONS, REFUND_STATUSES, type RetriedRefunds, type RoomFigures, type SalesDay, type SalesReport, SECTION_KINDS, type SectionSales, SHOW_LISTS, type ShowDates, type ShowList, type ShowNames, type ShowRow, type ShowSales, type Stage, STAGE_SHAPES, type TicketBatch, type TillView, type VenueDetails, type VenueList,
   WEBHOOK_MESSAGE_TYPES, type WebhookMessage, MAX_PERFORMER_NAME, MAX_PERFORMER_ROLE, MAX_PERFORMERS, MAX_SPONSORS, MAX_WEB_ADDRESS, type Performer, type Sponsor,
   GREETING_STATES, type Greeting, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MAX_VIDEO_WORDS, type NewGreeting, type NewVideo, type ShownVideo, type Video, VIDEO_PROBLEMS, VIDEO_TYPES, type VideoFile,
 } from '@kataar/shared';
-import { AddDatesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, ChangeVideoDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
-import { CreateEventDto, type EventDateDto, type SectionLimitDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { AddDatesDto, ChangeBatchesDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, ChangeVideoDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { type BatchDto, CreateEventDto, type EventDateDto, type SectionLimitDto, type TicketTypeDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { PeopleDto, type PerformerDto, type SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
 import { CreateVenueDto, type PlacementDto, type RowDto, type SectionDto, type StageDto } from '@/modules/catalog/dto/create-venue.dto.js';
 import { ChangePlaceDto, type CoordinatesDto, type GateDto } from '@/modules/catalog/dto/change-place.dto.js';
@@ -133,6 +133,19 @@ const sponsorsRequest = about(
   list(object<SponsorDto>({ ...personFields, link: optional(orNull(about(short(MAX_WEB_ADDRESS), 'Their page, with https://.'))) }), { maxItems: MAX_SPONSORS }),
   'Who pays for it. They stand at the end of the page.',
 );
+const batches = about(
+  list(
+    object<BatchDto>({
+      name: about(short(MAX_TICKET_NAME), 'Buyers see it, such as Early bird.'),
+      priceMinor: about(money, 'Never lower than that of the batch before it. Of the last one: the `priceMinor` of its ticket type.'),
+      opensAt: optional(about(orNull(moment), 'Null or left out: as soon as the one before is over. If that is still on sale at this time, it opens after it.')),
+      endsAt: optional(about(orNull(moment), 'Every batch but the last has an end, a `quantity` or both. The last one sells the rest.')),
+      quantity: optional(about(orNull(between(1, MAX_VENUE_CAPACITY)), 'How many tickets there are at this price. All batches together: fewer than the type has places.')),
+    }),
+    { maxItems: MAX_BATCHES },
+  ),
+  'Tickets that go on sale one batch after the other. Left out: all at one price.',
+);
 const eventFields = {
   venueId: id,
   name: short(MAX_EVENT_NAME),
@@ -161,7 +174,7 @@ const eventFields = {
   salesEndAt: optional(about(moment, 'Until when buyers can buy online, at most until the end of the event. Left out: until it starts.')),
   waitingRoom: optional(about(yesNo, 'Buyers queue for their turn instead of all choosing seats at once.')),
   onExplore: optional(about(yesNo, 'Left out: yes for a new event, and as it was for one that is changed. False: only people with your link find it.')),
-  ticketTypes: list(object<TicketTypeDto>({ name: short(MAX_TICKET_NAME), priceMinor: money, currency: about(long(3, 3), 'ISO 4217, such as INR.'), sectionIds: list(id, { maxItems: 100 }) }), { maxItems: MAX_TICKET_TYPES }),
+  ticketTypes: list(object<TicketTypeDto>({ name: short(MAX_TICKET_NAME), priceMinor: money, currency: about(long(3, 3), 'ISO 4217, such as INR.'), sectionIds: list(id, { maxItems: 100 }), batches: optional(batches) }), { maxItems: MAX_TICKET_TYPES }),
   sectionLimits: optional(about(list(object<SectionLimitDto>({ sectionId: id, places: atLeast(1) }), { maxItems: MAX_SECTIONS }), 'Standing sections that sell fewer places than they have.')),
   moreDates: optional(about(list(eventDate, { maxItems: MAX_SERIES_DATES - 1 }), 'The same event on more dates. Each is an event of its own with its own places and sales, and buyers see one card for all of them.')),
 };
@@ -208,9 +221,13 @@ export const newOpening = {
   dto: ChangeOpeningDto,
   schema: object<ChangeOpeningDto>({ salesOpenAt: about(orNull(moment), 'Null: at once.'), waitingRoom: yesNo }),
 };
+export const newBatches = {
+  dto: ChangeBatchesDto,
+  schema: object<ChangeBatchesDto>({ ticketType: about(short(MAX_TICKET_NAME), 'The name of the ticket. It has to have batches already.'), batches, version: optional(version) }),
+};
 export const newHold = {
   dto: PlaceHoldDto,
-  schema: name('NewHold', object<PlaceHoldDto>({ seatIds: optional(list(id, { maxItems: 50 })), generalAdmission: optional(standing), fromExplore: optional(about(yesNo, 'Only for buyers, and only counted: they had been on Explore.')) })),
+  schema: name('NewHold', object<PlaceHoldDto>({ seatIds: optional(list(id, { maxItems: 50 })), generalAdmission: optional(standing), expectedTotalMinor: optional(about(atLeast(0), 'What these tickets cost together when your buyer chose them: at your own prices, without the booking fee, like `totalMinor` of a hold. When they cost more by now, nothing is held, and the answer is 409 `hold.price_changed` with the new total. Left out: they are held at what they cost.')), fromExplore: optional(about(yesNo, 'Only for buyers, and only counted: they had been on Explore.')) })),
 };
 const paidBy = oneOf(PAID_BY);
 export const soldAtTheDoor = {
@@ -359,7 +376,7 @@ export const event = name(
     publishedAt: orNull(time),
     createdAt: time,
     version: about(text, 'Differs after every change.'),
-    ticketTypes: list(object<EventSetup['ticketTypes'][number]>({ id, name: text, priceMinor: money, currency, sectionIds: list(id) })),
+    ticketTypes: list(object<EventSetup['ticketTypes'][number]>({ id, name: text, priceMinor: money, currency, sectionIds: list(id), batches: about(list(object<TicketBatch>({ name: text, priceMinor: money, opensAt: orNull(time), endsAt: orNull(time), quantity: orNull(whole) })), 'In the order they sell. Empty: all at one price.') })),
     sectionLimits: list(object<EventSetup['sectionLimits'][number]>({ sectionId: id, places: whole })),
     seriesId: about(orNull(id), 'The same for all dates of one event. Null: it has only one.'),
     isPass: about(yesNo, 'One ticket for all dates of its series.'),
@@ -419,6 +436,17 @@ export const eventSales = object<ShowSales>({
   maxTicketsPerHold: whole,
   maxTicketsPerPerson: orNull(whole),
   sections: list(object<SectionSales>({ ...places, id, name: text, kind, ticketType: text, priceMinor: money, currency })),
+  batches: about(
+    list(
+      object<BatchSales>({
+        id, ticketTypeId: id, ticketType: text, name: text, priceMinor: money, currency, opensAt: orNull(time), endsAt: orNull(time), quantity: orNull(whole), soldOut: yesNo,
+        sold: about(whole, 'Also those that were refunded: nobody else can have them at this price.'),
+        held: whole,
+        mayChange: about(oneOf(BATCH_CHANGES), 'On an event that is on sale. nothing: buyers can have it online or have it, or it has ended. times: it has not opened online, but it or one behind it has to stay, because somebody has tickets or that one is over. So its name, price, number and place in the list stay. all: nobody has any.'),
+      }),
+    ),
+    'In the order they sell. None for a ticket with one price.',
+  ),
   place: object<ShowSales['place']>({ venueId: id, city: orNull(text), address: orNull(text) }),
   fromExplore: about(whole, 'Of the tickets sold, those whose buyers had been on Explore first.'),
   waiting: about(whole, 'How many people want to hear when places of the sold out event come back, rounded down to a multiple of 5. 0: fewer than 5.'),

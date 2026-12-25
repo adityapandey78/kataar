@@ -18,7 +18,8 @@ import { assertNotPaidThroughKataar, takenFor } from '@/modules/inventory/domain
 import { assertConfirmable, assertNoOpenPayment, assertNotCancelled, assertNotStopped } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
 import type { ConfirmHoldDto } from '@/modules/inventory/dto/confirm-hold.dto.js';
-import { gaItemsOf, seatsStillHeldBy } from '@/modules/inventory/repositories/held-inventory.js';
+import { endBatchHolds } from '@/modules/inventory/repositories/batch-buckets.js';
+import { gaItemsOf, pricesOf, seatsStillHeldBy } from '@/modules/inventory/repositories/held-inventory.js';
 import { haltOf, lockHold } from '@/modules/inventory/repositories/holds.js';
 import { Admissions } from '@/modules/inventory/services/admissions.js';
 
@@ -98,6 +99,7 @@ export class BookingsService {
         .set({ status: 'available', bookingId: null })
         .where(and(eq(eventSeats.eventId, booking.eventId), inArray(eventSeats.seatId, booking.seatIds), eq(eventSeats.bookingId, bookingId)));
     }
+    // Not to its batch: whoever comes now would pay less than those who came in time
     for (const item of await gaItemsOf(tx, [booking.holdId])) {
       await tx.update(gaBuckets).set({ sold: sql`${gaBuckets.sold} - ${item.quantity}` }).where(eq(gaBuckets.id, item.bucketId));
     }
@@ -145,6 +147,7 @@ export class BookingsService {
     // An API instance whose clock runs ahead may already have given an expired seat of this hold to a new buyer.
     if (soldSeats.length !== hold.seatIds.length) throw new ConflictError('hold.expired', 'Time ran out, and these tickets went back on sale.');
 
+    await endBatchHolds(tx, [holdId], 'sold', now);
     const gaItems = await gaItemsOf(tx, [holdId]);
     for (const item of gaItems) {
       await tx
@@ -153,12 +156,16 @@ export class BookingsService {
         .where(eq(gaBuckets.id, item.bucketId));
     }
     await tx.update(holds).set({ status: 'confirmed', totalMinor }).where(eq(holds.id, holdId));
+    const cost = await pricesOf(tx, hold.eventId, holdId);
+    // What was paid stands on a ticket, and nothing was for those that are given away
+    const prices = totalMinor === 0 ? new Map([...cost.keys()].map((typeId) => [typeId, 0])) : cost;
     await issueTickets(tx, {
       orgId,
       eventId: hold.eventId,
       bookingId: booking.id,
       ownerId: hold.buyerId,
       soldAt: now,
+      prices,
       seats: soldSeats,
       generalAdmission: gaItems,
     });

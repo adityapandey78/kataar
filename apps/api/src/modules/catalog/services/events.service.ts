@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNotNull, isNull, ne, not, sql } from 'drizzle-orm';
-import type { AddedDates, EventSetup, PublicEventStatus } from '@kataar/shared';
+import { type AddedDates, type EventSetup, type PublicEventStatus, salesEndOf } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
 import { isOver } from '@/common/db/event-times.js';
@@ -9,17 +9,20 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
+import { assertBatchesFit, assertFewerThanPlaces, validateBatches } from '@/modules/catalog/domain/batches.js';
 import { agesOf, assertCanChange, assertGuessFits, assertNeverOnSale, assertNoneStopped, assertNotOpened, assertNotStopped, assertOpensInFuture, assertPublished, assertStillToCome, assertTimesFit, assertUnchanged, classify, type EventTimes, limited, nextStatusOnPublish, type SectionLimit, validateEventSettings, validateTicketTypes } from '@/modules/catalog/domain/event-rules.js';
 import { alongWith, assertFitInOneGo, assertHasDates, assertIsDate, assertPassFits, assertPassKeepsDates, isSameTime, type SharedSection } from '@/modules/catalog/domain/series.js';
 import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type { CreateEventDto, EventDateDto, EventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { saidIn } from '@/modules/catalog/dto/visit.dto.js';
+import { batchesFrom } from '@/modules/catalog/services/batches.service.js';
 import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
 import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
 import { findVenue } from '@/modules/catalog/services/venues.service.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
+import { copyBatches, insertBatches } from '@/modules/inventory/services/set-batches.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 
@@ -46,7 +49,7 @@ export class EventsService {
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const seriesId = input.passFor === undefined ? null : await this.seriesOf(tx, input.passFor);
-      const { limits, capacity } = await checkPricing(tx, input);
+      const { limits, capacity } = await checkPricing(tx, input, fields, this.clock.now());
       const poster = await this.posters.columnsFor(tx, input.posterId ?? null);
       const video = await this.videos.columnsFor(tx, input.videoId ?? null, input.videoWords ?? null);
       const ofSeries = seriesId === null ? {} : { id: idIn(seriesId), seriesId, isPass: true };
@@ -69,9 +72,9 @@ export class EventsService {
       const { event, others } = await this.setups.lock(tx, eventId, which);
       assertCanChange(event.status);
       assertUnchanged(event.version, input.version);
-      const { limits, capacity, timezone } = await checkPricing(tx, input);
-      const drafts = others.filter(({ status }) => status === 'draft');
       const times = { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt };
+      const { limits, capacity, timezone } = await checkPricing(tx, input, times, this.clock.now());
+      const drafts = others.filter(({ status }) => status === 'draft');
       for (const one of [event, ...drafts]) {
         const its = one === event ? times : alongWith(one, event, times, timezone);
         // Whoever keeps the end keeps what is known of it
@@ -139,14 +142,15 @@ export class EventsService {
       const drafts = [event, ...others.filter((other) => other.status === 'draft')];
       const ids = drafts.map(({ id }) => id);
       if (drafts.length > 1) assertFitInOneGo(await this.inventory.seatsOf(tx, ids), drafts.length);
-      for (const { id, onExplore, ...times } of drafts) {
-        // A draft may have waited past its own start
+      await this.setups.onEach(tx, event, drafts, async ({ id, onExplore, ticketTypes: types, ...times }) => {
+        // A draft may have waited past its own start, or past its early bird
         assertStillToCome(times, now);
+        assertBatchesFit(types, times, now);
         await tx.update(events).set({ status, publishedAt: now }).where(eq(events.id, id));
         await this.inventory.stockEvent(tx, orgId, id);
         if (onExplore) await this.checks.ask(tx, orgId, id);
         await this.setups.record(tx, principal, 'event.published', id);
-      }
+      });
       if (event.seriesId !== null) assertPassFits(await this.sharedSections(tx, event.seriesId));
       return this.setups.find(tx, eventId);
     });
@@ -187,6 +191,8 @@ export class EventsService {
         assertNotOpened(event.salesOpenAt, now);
         if (salesOpenAt !== null) assertOpensInFuture(opening, now);
         assertTimesFit({ ...event, salesOpenAt: opening });
+        // Nobody notices by themselves that no early bird is left. No sales have opened, so all of them can still get other times
+        for (const type of event.ticketTypes) validateBatches(type, type.batches, { opensAt: opening, endsAt: salesEndOf(event) });
         await tx.update(events).set({ salesOpenAt: opening, waitingRoom }).where(eq(events.id, event.id));
         await this.setups.record(tx, principal, 'event.opening_changed', event.id);
       },
@@ -279,24 +285,29 @@ async function assertNothingStopped(tx: Tx): Promise<void> {
   assertNoneStopped(stopped?.name ?? null);
 }
 
-async function checkPricing(tx: Tx, { venueId, ticketTypes: types, sectionLimits }: EventDto) {
+async function checkPricing(tx: Tx, { venueId, ticketTypes: types, sectionLimits }: EventDto, times: EventTimes, now: Date) {
   const { sections, timezone } = await findVenue(tx, venueId);
   validateTicketTypes(
     sections.map((section) => section.id),
     types,
   );
-  return { ...limited(sections, sectionLimits ?? []), timezone };
+  const { limits, capacity } = limited(sections, sectionLimits ?? []);
+  const inBatches = types.map((type) => ({ ...type, batches: batchesFrom(type.batches) }));
+  assertBatchesFit(inBatches, times, now);
+  for (const type of inBatches) assertFewerThanPlaces(type, type.batches, sections, limits);
+  return { limits, capacity, timezone };
 }
 
 async function priceSections(tx: Tx, orgId: string, eventId: string, types: EventDto['ticketTypes'], limits: SectionLimit[]): Promise<void> {
   const places = new Map(limits.map((limit) => [limit.sectionId, limit.places]));
-  for (const { name, priceMinor, currency, sectionIds } of types) {
+  for (const { name, priceMinor, currency, sectionIds, batches } of types) {
     const ticketType = oneRow(await tx.insert(ticketTypes).values({ orgId, eventId, name, priceMinor, currency }).returning({ id: ticketTypes.id }));
     await tx.insert(eventSections).values(sectionIds.map((sectionId) => ({ orgId, eventId, sectionId, ticketTypeId: ticketType.id, places: places.get(sectionId) ?? null })));
+    await insertBatches(tx, { orgId, eventId, ticketTypeId: ticketType.id }, batchesFrom(batches));
   }
 }
 
-/** Two statements, however many dates there are. A ticket type's name is unique in its event. */
+/** A few statements, however many dates there are. A ticket type's name is unique in its event. */
 async function copyPrices(tx: Tx, from: string, to: string[]): Promise<void> {
   if (to.length === 0) return;
   await tx.execute(sql`
@@ -312,4 +323,5 @@ async function copyPrices(tx: Tx, from: string, to: string[]): Promise<void> {
     join ticket_types type on type.id = priced.ticket_type_id
     join ticket_types copy on copy.name = type.name and copy.event_id = any(${sql.param(to)}::uuid[])
     where priced.event_id = ${from}`);
+  await copyBatches(tx, from, to);
 }

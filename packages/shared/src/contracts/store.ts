@@ -1,6 +1,7 @@
 import type { EventCategory, PlacesLeft, PublicEventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
+import type { TicketBatch } from './catalog.ts';
 import type { OutingLevel } from '../constants/visit.ts';
 import type { Picture } from './media.ts';
 import type { OrganizerProfile } from './organizer-profile.ts';
@@ -24,6 +25,8 @@ export interface EventSummary {
   type: EventType | null;
   /** Null once sales are open. */
   salesOpenAt: Date | null;
+  /** When the next batch opens. Null: something is on sale, or nothing has been yet. */
+  nextTicketsAt: Date | null;
   venue: { name: string; city: string | null; timezone: string };
 }
 
@@ -44,7 +47,7 @@ export interface ListedEvent extends EventSummary {
   minAge: number | null;
   /** Null: it is no part of a series. A list has one card for all dates of one. */
   series: OtherDates | null;
-  /** What a buyer pays for it in full, booking fee and GST included. */
+  /** What a buyer pays in full, booking fee and GST included, for what is on sale now. While nothing is, for what comes next. */
   cheapest: { priceMinor: number; currency: string };
   /** A word and not a number: it may be half a minute old, and how much was sold is the organizer's business. */
   left: PlacesLeft;
@@ -87,12 +90,23 @@ export interface EventSection {
   capacity: number;
   /** The way in for this section. Null: any. */
   gateId: string | null;
+  ticketTypeId: string;
   ticketType: string;
-  /** What a buyer pays in full, in the currency's smallest unit (paise). The organizer's own price is less by the booking fee. */
+  /** What a buyer pays in full, in the currency's smallest unit (paise), for the batch that is on sale now or comes next. The organizer's own price is less by the booking fee. */
   priceMinor: number;
   /** The part of it that is Kataar's booking fee, GST included. */
   bookingFeeMinor: number;
   currency: string;
+}
+
+/** A batch as buyers see it, also before it opens and once it is over. `priceMinor` is the full price, as in a section. */
+export interface SaleBatch extends TicketBatch {
+  id: string;
+  ticketTypeId: string;
+  /** The part of `priceMinor` that is Kataar's booking fee, GST included. */
+  bookingFeeMinor: number;
+  /** Tickets can still come back, when somebody who holds some does not pay. */
+  soldOut: boolean;
 }
 
 export interface EventDetails extends EventSummary, EventPeople, Visit {
@@ -127,5 +141,7 @@ export interface EventDetails extends EventSummary, EventPeople, Visit {
   /** Whether there is a map of the venue to choose from. */
   hasMap: boolean;
   sections: EventSection[];
+  /** Of every ticket type that has some, in the order they sell. `batchNow` says which one is on sale. */
+  batches: SaleBatch[];
   now: Date;
 }

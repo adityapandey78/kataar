@@ -6,7 +6,7 @@ import { allocateAcrossBuckets, type BucketAllocation } from '@/modules/inventor
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
 import type { GeneralAdmissionLine } from '@/modules/inventory/domain/hold-request.js';
 
-// Finding and locking what a new hold wants: seats first, in id order, then each section's buckets, in id order.
+// Finding and locking what a new hold wants: seats first, in id order, then the sections in id order, and each section's buckets in id order.
 
 /**
  * Locks the requested seats in seat-id order, skipping any another buyer has locked right now, and checks each is free.
@@ -20,6 +20,7 @@ export async function lockFreeSeats(tx: Tx, eventId: string, seatIds: string[], 
       seatIndex: eventSeats.seatIndex,
       status: eventSeats.status,
       holdExpiresAt: eventSeats.holdExpiresAt,
+      ticketTypeId: eventSeats.ticketTypeId,
       priceMinor: ticketTypes.priceMinor,
       currency: ticketTypes.currency,
     })
@@ -57,7 +58,7 @@ export async function gaPriceLines(tx: Tx, eventId: string, lines: GeneralAdmiss
   // Priced from the event's static section map, never from ga_buckets: every hold and sale rewrites those few rows,
   // and reading them here made concurrent buyers queue on the same pages (7.5 ms a query at 150 checkouts/s).
   const sections = await tx
-    .select({ sectionId: eventSections.sectionId, priceMinor: ticketTypes.priceMinor, currency: ticketTypes.currency })
+    .select({ sectionId: eventSections.sectionId, ticketTypeId: eventSections.ticketTypeId, priceMinor: ticketTypes.priceMinor, currency: ticketTypes.currency })
     .from(eventSections)
     .innerJoin(ticketTypes, eq(ticketTypes.id, eventSections.ticketTypeId))
     .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))

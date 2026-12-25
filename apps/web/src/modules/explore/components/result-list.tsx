@@ -25,9 +25,8 @@ interface Props {
 
 /** One question's answer, by its days or in another order. Back from an event finds the pages that were opened. */
 export function ResultList({ view, filters, query, first, without }: Props) {
-  const list = useList(resultsQuestion(query, first.nextCursor), { first });
-  // The first one as the server has just drawn it, and not as it was when the others were opened
-  const pages = [first, ...list.pages.slice(1)];
+  const list = useList(resultsQuestion(query, first.now), { first });
+  const { pages } = list;
   return (
     <LongList list={list} shown={onceEach(pages).length} what="events">
       <Laid view={view} filters={filters} pages={pages} isCut={new URLSearchParams(query).has('perDay')} now={first.now} without={without} />

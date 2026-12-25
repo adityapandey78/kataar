@@ -35,6 +35,8 @@ export interface DemoShow {
   queue?: true;
   /** Sales open by themselves, this many days from now. */
   opensInDays?: number;
+  /** Batches that sell one after the other before the price of the venue counts. For a show with one price. */
+  batches?: { name: string; priceMinor: number; quantity: number }[];
 }
 
 export const rowsOf = (count: number, seats: number, grow = 0) => Array.from({ length: count }, (_, i) => ({ label: String.fromCharCode(65 + i), seats: seats + i * grow }));
@@ -118,7 +120,7 @@ export const SHOWS: DemoShow[] = [
     description: 'A hundred and twelve chairs, one band and a set they will never play again. No phones, no recording, no second date.',
   },
   {
-    name: 'First Mango Festival', type: 'food-festivals', venueName: 'Roof Garden', city: 'Mumbai', startsAt: inDays(84, 16), hours: 6, venue: standingRoom(400, 79_900), groupsSold: 0, opensInDays: 2,
+    name: 'First Mango Festival', type: 'food-festivals', venueName: 'Roof Garden', city: 'Mumbai', startsAt: inDays(84, 16), hours: 6, venue: standingRoom(400, 79_900), groupsSold: 0, opensInDays: 2, batches: [{ name: 'Early bird', priceMinor: 59_900, quantity: 150 }],
     description: 'Forty kinds of mango, six bands and a chutney contest with real judges. Come hungry and in old clothes.',
   },
   // Created as a coming event, because nothing can be sold for a past one, and moved into the past afterwards
@@ -171,7 +173,7 @@ export const HARBOUR_SHOWS: DemoShow[] = [
     description: 'Songs at the foot of the old lighthouse, started at dusk and finished by torchlight. Bring a shawl.',
   },
   {
-    name: 'Late Ferry Disco', type: 'club-nights', venueName: 'Ferry Shed', city: 'Goa', startsAt: inDays(33, 22), hours: 4, venue: standingRoom(180, 79_900), groupsSold: 0,
+    name: 'Late Ferry Disco', type: 'club-nights', venueName: 'Ferry Shed', city: 'Goa', startsAt: inDays(33, 22), hours: 4, venue: standingRoom(180, 79_900), groupsSold: 0, boxOffice: 50, batches: [{ name: 'First boat', priceMinor: 49_900, quantity: 40 }, { name: 'Second boat', priceMinor: 64_900, quantity: 60 }],
     description: 'The last ferry leaves without you. Disco and boogie in a shed that still smells of rope, until two in the morning.',
   },
   {

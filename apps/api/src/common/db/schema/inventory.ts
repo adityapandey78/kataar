@@ -3,7 +3,7 @@ import { type AnyPgColumn, bigint, boolean, check, foreignKey, index, integer, p
 import { HOLD_STATUSES, PAID_BY } from '@kataar/shared';
 import { SEAT_STATUSES } from '@/common/constants/inventory.js';
 import { user } from '@/common/db/schema/auth.js';
-import { events, ticketTypes, venueSeats, venueSections } from '@/common/db/schema/catalog.js';
+import { events, ticketBatches, ticketTypes, venueSeats, venueSections } from '@/common/db/schema/catalog.js';
 import { buyerReads, tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 // Every inventory table carries event_id, so a hot event can later move to its own shard (PLAN.md section 2.1).
@@ -157,6 +157,61 @@ export const holdGaItems = pgTable(
 );
 
 export const paidBy = pgEnum('paid_by', PAID_BY);
+/** The tickets of a batch with a number, counted like standing places. A refund gives nothing back here: what is sold at this price stays sold at this price. */
+export const batchBuckets = pgTable(
+  'batch_buckets',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: tenantOrgId(),
+    eventId: eventId(),
+    batchId: uuid('batch_id')
+      .notNull()
+      .references(() => ticketBatches.id, { onDelete: 'cascade' }),
+    capacity: integer('capacity').notNull(),
+    held: integer('held').notNull().default(0),
+    sold: integer('sold').notNull().default(0),
+  },
+  (table) => [
+    index('batch_buckets_batch_idx').on(table.batchId),
+    check(
+      'batch_buckets_counts_valid',
+      sql`${table.held} >= 0 and ${table.sold} >= 0 and ${table.held} + ${table.sold} <= ${table.capacity}`,
+    ),
+    tenantIsolation(table.orgId),
+  ],
+);
+
+/** The batch a hold took its tickets of one type from, and what each costs: it keeps that price, whatever sells by now. Nothing for a type without batches. */
+export const holdBatches = pgTable(
+  'hold_batches',
+  {
+    orgId: tenantOrgId(),
+    eventId: eventId(),
+    holdId: uuid('hold_id')
+      .notNull()
+      .references(() => holds.id, { onDelete: 'cascade' }),
+    // The batch's. All tickets of one type in one hold are of one batch.
+    ticketTypeId: uuid('ticket_type_id').notNull(),
+    batchId: uuid('batch_id')
+      .notNull()
+      .references(() => ticketBatches.id, { onDelete: 'restrict' }),
+    // Null: the batch has no number.
+    bucketId: uuid('bucket_id').references(() => batchBuckets.id, { onDelete: 'restrict' }),
+    // When the hold runs out, as long as it counts as held in that bucket. So a hold is given back or sold once,
+    // and one look says whether a batch that is full still has tickets in holds that ran out.
+    heldUntil: timestamp('held_until', { withTimezone: true }),
+    quantity: integer('quantity').notNull(),
+    priceMinor: bigint('price_minor', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.holdId, table.ticketTypeId] }),
+    index('hold_batches_batch_idx').on(table.batchId),
+    index('hold_batches_held_idx').on(table.batchId, table.heldUntil).where(sql`${table.heldUntil} is not null`),
+    index('hold_batches_bucket_idx').on(table.bucketId).where(sql`${table.bucketId} is not null`),
+    check('hold_batches_quantity_positive', sql`${table.quantity} > 0`),
+    tenantIsolation(table.orgId),
+  ],
+);
 
 export const bookings = pgTable(
   'bookings',

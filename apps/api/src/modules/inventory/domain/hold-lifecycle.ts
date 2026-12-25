@@ -42,7 +42,7 @@ export function assertSalesOpen(salesOpenAt: Date | null, now: Date): void {
 
 /**
  * For an event with a waiting room, only the gate lets buyers in. A turn from before the opening does not count: the opening was
- * moved after the gate had already begun, and there is a new draw.
+ * moved after the gate had already begun, or it is that of a later batch, and there is a new draw.
  */
 export function assertAdmitted(event: { waitingRoom: boolean; salesOpenAt: Date | null }, admittedAt: Date | null): void {
   if (event.waitingRoom && (!admittedAt || admittedAt < (event.salesOpenAt ?? admittedAt))) throw new ConflictError('hold.not_admitted', 'This event has a waiting room. Wait for your turn there first');

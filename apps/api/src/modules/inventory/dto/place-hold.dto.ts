@@ -26,6 +26,12 @@ export class PlaceHoldDto {
   @Type(() => GeneralAdmissionLineDto)
   generalAdmission?: GeneralAdmissionLineDto[];
 
+  /** What the buyer has seen that these tickets cost together, in full. From an organizer: at their own prices. When they cost more by now, nothing is held. Left out: they are held at what they cost. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  expectedTotalMinor?: number;
+
   /** The buyer had been on Explore. Only counted. */
   @IsOptional()
   @IsBoolean()

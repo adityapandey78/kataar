@@ -6,11 +6,12 @@ import { type HoldRequestInput, type NormalizedHoldRequest, normalizeHoldRequest
 const limits = { maxTicketsPerHold: 10 };
 
 describe('normalizeHoldRequest', () => {
-  it('sorts seat ids so concurrent holds always lock rows in the same order', () => {
-    expect(normalizeHoldRequest({ seatIds: ['c', 'a', 'b'] }, limits)).toEqual({
+  it('sorts seats and sections so concurrent holds always lock rows in the same order', () => {
+    const generalAdmission = [{ sectionId: 'lawn', quantity: 1 }, { sectionId: 'floor', quantity: 2 }];
+    expect(normalizeHoldRequest({ seatIds: ['c', 'a', 'b'], generalAdmission }, limits)).toEqual({
       seatIds: ['a', 'b', 'c'],
-      generalAdmission: [],
-      totalTickets: 3,
+      generalAdmission: [{ sectionId: 'floor', quantity: 2 }, { sectionId: 'lawn', quantity: 1 }],
+      totalTickets: 6,
     });
   });
 
@@ -65,7 +66,8 @@ function expectedOutcome(request: Required<HoldRequestInput>, maxTicketsPerHold:
   const totalTickets = request.seatIds.length + request.generalAdmission.reduce((sum, line) => sum + line.quantity, 0);
   if (totalTickets === 0) return { error: 'hold.empty' };
   if (totalTickets > maxTicketsPerHold) return { error: 'hold.too_many_tickets' };
-  return { ok: { seatIds: request.seatIds.toSorted(), generalAdmission: request.generalAdmission, totalTickets } };
+  const generalAdmission = request.generalAdmission.toSorted((a, b) => (a.sectionId < b.sectionId ? -1 : 1));
+  return { ok: { seatIds: request.seatIds.toSorted(), generalAdmission, totalTickets } };
 }
 
 describe('quantitiesBySection', () => {

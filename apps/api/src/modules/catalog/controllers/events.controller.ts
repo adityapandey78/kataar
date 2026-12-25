@@ -3,11 +3,12 @@ import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
-import { AddDatesDto, ChangeDateDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, ChangeVideoDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { AddDatesDto, ChangeBatchesDto, ChangeDateDto, ChangeDescriptionDto, ChangeEndDto, ChangeEventDto, ChangeExploreDto, ChangeOpeningDto, ChangePosterDto, ChangeRulesDto, ChangeTypeDto, ChangeVideoDto, PublishEventDto, WhichDatesDto } from '@/modules/catalog/dto/change-event.dto.js';
 import { CreateEventDto } from '@/modules/catalog/dto/create-event.dto.js';
 import { PeopleDto } from '@/modules/catalog/dto/event-people.dto.js';
-import { CancellationsService } from '@/modules/catalog/services/cancellations.service.js';
 import { VisitDto } from '@/modules/catalog/dto/visit.dto.js';
+import { BatchesService } from '@/modules/catalog/services/batches.service.js';
+import { CancellationsService } from '@/modules/catalog/services/cancellations.service.js';
 import { DetailsService } from '@/modules/catalog/services/details.service.js';
 import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { EventsService } from '@/modules/catalog/services/events.service.js';
@@ -24,6 +25,7 @@ export class EventsController {
     private readonly people: PeopleService,
     private readonly cancellations: CancellationsService,
     private readonly moves: MovesService,
+    private readonly batches: BatchesService,
   ) {}
 
   @Post()
@@ -89,6 +91,12 @@ export class EventsController {
   @Put(':id/opening')
   changeOpening(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Query() { dates }: WhichDatesDto, @Body() body: ChangeOpeningDto) {
     return this.events.changeOpening(principal, id, body, dates);
+  }
+
+  /** Those that have not opened. */
+  @Put(':id/batches')
+  changeBatches(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string, @Body() body: ChangeBatchesDto) {
+    return this.batches.change(principal, id, body);
   }
 
   /** Says when it ends, or that what the form has guessed is right. */

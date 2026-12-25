@@ -1282,6 +1282,134 @@
         }
       }
     },
+    "/v1/events/{id}/batches": {
+      "put": {
+        "operationId": "events.changeBatches",
+        "tags": [
+          "events"
+        ],
+        "summary": "Change the batches of a ticket that have not opened, also while on sale",
+        "description": "Send all batches of the ticket. Those that buyers could already have go back as they are. More can be added before the last one, and the price of the ticket is that of the last.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticketType": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "The name of the ticket. It has to have batches already."
+                  },
+                  "batches": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80,
+                          "description": "Buyers see it, such as Early bird."
+                        },
+                        "priceMinor": {
+                          "type": "integer",
+                          "description": "Never lower than that of the batch before it. Of the last one: the `priceMinor` of its ticket type."
+                        },
+                        "opensAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Null or left out: as soon as the one before is over. If that is still on sale at this time, it opens after it."
+                        },
+                        "endsAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Every batch but the last has an end, a `quantity` or both. The last one sells the rest."
+                        },
+                        "quantity": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 200000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "How many tickets there are at this price. All batches together: fewer than the type has places."
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "priceMinor"
+                      ]
+                    },
+                    "maxItems": 10,
+                    "description": "Tickets that go on sale one batch after the other. Left out: all at one price."
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now."
+                  }
+                },
+                "required": [
+                  "ticketType",
+                  "batches"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change the batches of a ticket that have not opened, also while on sale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/v1/events/{id}/end": {
       "put": {
         "operationId": "events.changeEnd",
@@ -3057,6 +3185,103 @@
                         ]
                       }
                     },
+                    "batches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "ticketTypeId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "ticketType": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "priceMinor": {
+                            "type": "integer",
+                            "description": "In the currency's smallest unit, such as paise."
+                          },
+                          "currency": {
+                            "type": "string",
+                            "description": "ISO 4217, such as INR."
+                          },
+                          "opensAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "endsAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "anyOf": [
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "soldOut": {
+                            "type": "boolean"
+                          },
+                          "sold": {
+                            "type": "integer",
+                            "description": "Also those that were refunded: nobody else can have them at this price."
+                          },
+                          "held": {
+                            "type": "integer"
+                          },
+                          "mayChange": {
+                            "type": "string",
+                            "enum": [
+                              "nothing",
+                              "times",
+                              "all"
+                            ],
+                            "description": "On an event that is on sale. nothing: buyers can have it online or have it, or it has ended. times: it has not opened online, but it or one behind it has to stay, because somebody has tickets or that one is over. So its name, price, number and place in the list stay. all: nobody has any."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "ticketTypeId",
+                          "ticketType",
+                          "name",
+                          "priceMinor",
+                          "currency",
+                          "opensAt",
+                          "endsAt",
+                          "quantity",
+                          "soldOut",
+                          "sold",
+                          "held",
+                          "mayChange"
+                        ]
+                      },
+                      "description": "In the order they sell. None for a ticket with one price."
+                    },
                     "place": {
                       "type": "object",
                       "properties": {
@@ -3137,6 +3362,7 @@
                     "maxTicketsPerHold",
                     "maxTicketsPerPerson",
                     "sections",
+                    "batches",
                     "place",
                     "fromExplore",
                     "waiting",
@@ -5140,6 +5366,67 @@
                     "format": "uuid"
                   },
                   "maxItems": 100
+                },
+                "batches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Buyers see it, such as Early bird."
+                      },
+                      "priceMinor": {
+                        "type": "integer",
+                        "description": "Never lower than that of the batch before it. Of the last one: the `priceMinor` of its ticket type."
+                      },
+                      "opensAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null or left out: as soon as the one before is over. If that is still on sale at this time, it opens after it."
+                      },
+                      "endsAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Every batch but the last has an end, a `quantity` or both. The last one sells the rest."
+                      },
+                      "quantity": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "How many tickets there are at this price. All batches together: fewer than the type has places."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "priceMinor"
+                    ]
+                  },
+                  "maxItems": 10,
+                  "description": "Tickets that go on sale one batch after the other. Left out: all at one price."
                 }
               },
               "required": [
@@ -6104,6 +6391,61 @@
                     "type": "string",
                     "format": "uuid"
                   }
+                },
+                "batches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "priceMinor": {
+                        "type": "integer",
+                        "description": "In the currency's smallest unit, such as paise."
+                      },
+                      "opensAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "endsAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "quantity": {
+                        "anyOf": [
+                          {
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "priceMinor",
+                      "opensAt",
+                      "endsAt",
+                      "quantity"
+                    ]
+                  },
+                  "description": "In the order they sell. Empty: all at one price."
                 }
               },
               "required": [
@@ -6111,7 +6453,8 @@
                 "name",
                 "priceMinor",
                 "currency",
-                "sectionIds"
+                "sectionIds",
+                "batches"
               ]
             }
           },
@@ -7136,6 +7479,67 @@
                     "format": "uuid"
                   },
                   "maxItems": 100
+                },
+                "batches": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Buyers see it, such as Early bird."
+                      },
+                      "priceMinor": {
+                        "type": "integer",
+                        "description": "Never lower than that of the batch before it. Of the last one: the `priceMinor` of its ticket type."
+                      },
+                      "opensAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Null or left out: as soon as the one before is over. If that is still on sale at this time, it opens after it."
+                      },
+                      "endsAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "Every batch but the last has an end, a `quantity` or both. The last one sells the rest."
+                      },
+                      "quantity": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "How many tickets there are at this price. All batches together: fewer than the type has places."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "priceMinor"
+                    ]
+                  },
+                  "maxItems": 10,
+                  "description": "Tickets that go on sale one batch after the other. Left out: all at one price."
                 }
               },
               "required": [
@@ -7264,6 +7668,11 @@
               ]
             },
             "maxItems": 20
+          },
+          "expectedTotalMinor": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "What these tickets cost together when your buyer chose them: at your own prices, without the booking fee, like `totalMinor` of a hold. When they cost more by now, nothing is held, and the answer is 409 `hold.price_changed` with the new total. Left out: they are held at what they cost."
           },
           "fromExplore": {
             "type": "boolean",

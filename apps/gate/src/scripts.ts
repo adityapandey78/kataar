@@ -21,14 +21,22 @@ export const JOIN = `
 export const DRAW = `
   redis.call('HSETNX', KEYS[1], 'size', redis.call('GET', KEYS[2]) or 0)${KEEP}`;
 
-// KEYS: queue, event, admitted, inside, calls, waits. ARGV: now, how far a gate's clock may be behind. For an opening that was moved after
-// the draw: everyone who has a number by then is to be in the next one. The seed stays, so that nobody's place becomes worthless.
+// KEYS: queue, event, admitted, inside, calls, waits, places, last. ARGV: now, how far a gate's clock may be behind. For an opening that was
+// moved after the draw: everyone who has a number by then is to be in the next one. The seed stays, so that nobody's place becomes worthless.
+// When it opens again after having sold, for the next batch, the queue starts anew: everybody knows the old seed, and most have gone.
 export const UNDO_DRAW = `
   local event = redis.call('GET', KEYS[2])
-  local opensAt = event and cjson.decode(event).opensAt
+  event = event and cjson.decode(event)
+  local opensAt = event and event.opensAt
   if type(opensAt) ~= 'number' or opensAt <= tonumber(ARGV[1]) + tonumber(ARGV[2]) then return end
   redis.call('HDEL', KEYS[1], 'size', 'called', 'arrived', 'rate')
-  redis.call('DEL', KEYS[3], KEYS[4], KEYS[5], KEYS[6])`;
+  redis.call('DEL', KEYS[3], KEYS[4], KEYS[5])
+  if event.opensAgain then
+    redis.call('HDEL', KEYS[1], 'seed')
+    redis.call('DEL', KEYS[7], KEYS[8])
+  else
+    redis.call('DEL', KEYS[6])
+  end`;
 
 // KEYS: queue, calls. ARGV: keep until, called before, called now, rate, the oldest call to remember, now, this call.
 // Only one of two processes that read the same number may raise it.

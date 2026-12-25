@@ -13,11 +13,14 @@ interface SectionSeats {
 interface HoldRequest {
   seatIds: string[];
   generalAdmission: { sectionId: string; quantity: number }[];
+  /** What their page says that all of it costs. Nothing is held when it is more by now. */
+  expectedTotalMinor: number;
   /** They had been on Explore before. Only counted. */
   fromExplore?: boolean;
 }
 
-export const getEvent = (storeSlug: string, eventId: string) => api<EventDetails>('GET', eventPath(storeSlug, eventId));
+/** An API from before there were batches says nothing of them. It is still there while a new version goes out. */
+export const getEvent = async (storeSlug: string, eventId: string) => ({ batches: [], ...(await api<object>('GET', eventPath(storeSlug, eventId))) }) as unknown as EventDetails;
 
 export const getSeries = (storeSlug: string, seriesId: string) => api<SeriesDates>('GET', `/v1/store/${storeSlug}/series/${seriesId}`);
 

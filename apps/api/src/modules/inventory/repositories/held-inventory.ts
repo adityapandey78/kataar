@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '@/common/db/db.js';
-import { eventSeats, gaBuckets, holdGaItems } from '@/common/db/schema/index.js';
+import { eventSeats, gaBuckets, holdBatches, holdGaItems, ticketTypes } from '@/common/db/schema/index.js';
+import { endBatchHolds } from '@/modules/inventory/repositories/batch-buckets.js';
 
 // What holds have already taken.
 
@@ -19,7 +20,7 @@ export function seatsStillHeldBy(eventId: string, heldSeats: HeldSeats[]) {
 }
 
 /** Gives back the seats and general admission places of holds that will not be confirmed. Returns the freed seats' indexes. */
-export async function freeHeldInventory(tx: Tx, eventId: string, heldSeats: HeldSeats[]): Promise<number[]> {
+export async function freeHeldInventory(tx: Tx, eventId: string, heldSeats: HeldSeats[], now: Date): Promise<number[]> {
   let freed: { seatIndex: number }[] = [];
   if (heldSeats.some((hold) => hold.seatIds.length > 0)) {
     freed = await tx
@@ -28,13 +29,17 @@ export async function freeHeldInventory(tx: Tx, eventId: string, heldSeats: Held
       .where(seatsStillHeldBy(eventId, heldSeats))
       .returning({ seatIndex: eventSeats.seatIndex });
   }
-  for (const item of await gaItemsOf(tx, heldSeats.map((hold) => hold.id))) {
+  const holdIds = heldSeats.map((hold) => hold.id);
+  const places = await gaItemsOf(tx, holdIds);
+  // After everything that is only read: every buyer wants the few rows that count a batch
+  await endBatchHolds(tx, holdIds, 'free', now);
+  for (const item of places) {
     await tx.update(gaBuckets).set({ held: sql`${gaBuckets.held} - ${item.quantity}` }).where(eq(gaBuckets.id, item.bucketId));
   }
   return freed.map((seat) => seat.seatIndex);
 }
 
-/** General admission places taken by the holds, one row per bucket, in bucket-id order (the lock order everywhere). */
+/** General admission places taken by the holds, one row per bucket, by section and then by bucket: the order in which every transaction locks them. */
 export function gaItemsOf(tx: Tx, holdIds: string[]) {
   return tx
     .select({
@@ -47,5 +52,15 @@ export function gaItemsOf(tx: Tx, holdIds: string[]) {
     .innerJoin(gaBuckets, eq(gaBuckets.id, holdGaItems.bucketId))
     .where(inArray(holdGaItems.holdId, holdIds))
     .groupBy(holdGaItems.bucketId, gaBuckets.sectionId, gaBuckets.ticketTypeId)
-    .orderBy(holdGaItems.bucketId);
+    .orderBy(gaBuckets.sectionId, holdGaItems.bucketId);
+}
+
+/** What a ticket of each type costs in this hold: the price of the batch it is from, or that of the type. */
+export async function pricesOf(tx: Tx, eventId: string, holdId: string): Promise<Map<string, number>> {
+  const types = await tx
+    .select({ id: ticketTypes.id, priceMinor: sql<number>`coalesce(${holdBatches.priceMinor}, ${ticketTypes.priceMinor})`.mapWith(Number) })
+    .from(ticketTypes)
+    .leftJoin(holdBatches, and(eq(holdBatches.holdId, holdId), eq(holdBatches.ticketTypeId, ticketTypes.id)))
+    .where(eq(ticketTypes.eventId, eventId));
+  return new Map(types.map(({ id, priceMinor }) => [id, priceMinor]));
 }

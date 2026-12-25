@@ -13,6 +13,7 @@ export interface HoldRequestInput {
 export interface NormalizedHoldRequest {
   /** Sorted, so every transaction locks seat rows in the same order. */
   seatIds: string[];
+  /** By section id, for the same reason: two buyers who name the same sections in opposite order would stop each other. */
   generalAdmission: GeneralAdmissionLine[];
   totalTickets: number;
 }
@@ -42,11 +43,13 @@ export function normalizeHoldRequest(
     });
   }
 
-  return { seatIds: seatIds.toSorted(), generalAdmission, totalTickets };
+  return { seatIds: seatIds.toSorted(), generalAdmission: generalAdmission.toSorted(bySection), totalTickets };
 }
+
+const bySection = (a: GeneralAdmissionLine, b: GeneralAdmissionLine) => a.sectionId.localeCompare(b.sectionId);
 
 export function quantitiesBySection(items: { sectionId: string; quantity: number }[]) {
   const totals = new Map<string, number>();
   for (const item of items) totals.set(item.sectionId, (totals.get(item.sectionId) ?? 0) + item.quantity);
-  return [...totals].map(([sectionId, quantity]) => ({ sectionId, quantity })).toSorted((a, b) => a.sectionId.localeCompare(b.sectionId));
+  return [...totals].map(([sectionId, quantity]) => ({ sectionId, quantity })).toSorted(bySection);
 }

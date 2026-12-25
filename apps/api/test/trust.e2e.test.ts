@@ -62,10 +62,10 @@ describe('trust', () => {
   const found = async (place: string) => (await get<Discovery>(`/v1/discover?city=${encodeURIComponent(place)}`)).events.map(({ id }) => id);
   const forget = () => t.clock.advance(16);
 
-  async function selling({ approved = true, place = city(), ...event }: { approved?: boolean; place?: string } & Record<string, unknown> = {}) {
+  async function selling({ approved = true, place = city(), ...event }: { approved?: boolean; place?: string } & Record<string, unknown> = {}, { price = FREE, batches = [] as object[] } = {}) {
     const organizer = await createOrganizer(t, 'trust');
     await organizer.owner.request('PUT', '/v1/organizer-profile', { body: WHO });
-    const published = await publishedEvent(organizer.api, { ...smallTheatre, city: place }, event, FREE);
+    const published = await publishedEvent(organizer.api, { ...smallTheatre, city: place }, event, price, batches);
     if (approved) await kataar('approve', organizer.slug);
     return { organizer, place, ...published, address: `/v1/store/${organizer.slug}/events/${published.event.id}` };
   }
@@ -79,7 +79,7 @@ describe('trust', () => {
     expect(hold.statusCode).toBe(201);
     const { id } = hold.json<{ id: string }>();
     const claim = () => buyer.request('POST', `${show.address.replace(/\/events\/.*/, '')}/holds/${id}/claim`);
-    return { email, buyer, claim };
+    return { email, buyer, claim, id };
   }
 
   describe('the check of an organizer', () => {
@@ -506,6 +506,18 @@ describe('trust', () => {
       await kataar('stop', show.event.id, 'It may not be real.');
       const told = await mailed(holder.email, 'Please read this before you go to Paid Moonrise');
       expect(told.text).toContain('The ₹1,035.40 you paid is not paid out');
+    });
+
+    it('and what was paid for the batch that sold then, when the event moves after that batch has sold out', async () => {
+      const show = await selling({ name: 'Early Moonrise' }, { price: 99_900, batches: [{ name: 'Early bird', priceMinor: 50_000, quantity: 2 }] });
+      const { email, buyer, id } = await holderOf(show, 2);
+      const { totalMinor, bookingFeeMinor } = (await buyer.request('GET', `/v1/store/${show.organizer.slug}/holds/${id}`)).json<{ totalMinor: number; bookingFeeMinor: number }>();
+      expect((await show.organizer.api('POST', `/v1/holds/${id}/confirm`)).statusCode).toBe(200);
+      // As if they had paid it through Kataar, like above
+      await ownerQuery(`insert into checkouts (org_id, hold_id, provider, status, amount_minor, currency, fee_bps, booking_id) select org_id, hold_id, 'razorpay', 'completed', $2, currency, 200, id from bookings where event_id = $1`, [show.event.id, totalMinor + bookingFeeMinor]);
+      const startsAt = '2030-02-15T14:30:00.000Z';
+      expect((await show.organizer.owner.request('PUT', `/v1/events/${show.event.id}/date`, { body: { startsAt } })).statusCode).toBe(200);
+      expect((await mailed(email, /Early Moonrise/)).text).toContain('you get all of your ₹1,035.40 back');
     });
 
     it('are told to the organizer also when they are those of the other dates, and the one that was named is cancelled', async () => {

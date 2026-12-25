@@ -5,7 +5,7 @@ import { type OrderList, type OrderRow, type OrderStatus, type OrderView } from 
 import type { Tx } from '@/common/db/db.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import { reference } from '@/common/db/reference.js';
-import { bookings, checkouts, events, holds, refunds, tickets, ticketTypes, user, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
+import { bookings, checkouts, events, holdBatches, holds, refunds, tickets, ticketTypes, user, venues, venueSeats, venueSections } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
@@ -153,13 +153,15 @@ function ticketLines(tx: Tx, holdId: string): Promise<OrderView['lines']> {
       section: venueSections.name,
       seat: { row: venueSeats.rowLabel, number: venueSeats.seatNumber },
       ticketType: ticketTypes.name,
-      // What was given away cost nothing, whatever stands on the price list
-      priceMinor: sql<number>`case when ${bookings.paidBy} = 'free' then 0 else ${ticketTypes.priceMinor} end`.mapWith(Number),
+      // What was given away cost nothing. The version before this one writes no price on the ticket: what its hold had of a batch was kept with the hold,
+      // and without batches a type has one price
+      priceMinor: sql<number>`case when ${bookings.paidBy} = 'free' then 0 else coalesce(${tickets.priceMinor}, ${holdBatches.priceMinor}, ${ticketTypes.priceMinor}) end`.mapWith(Number),
       cancelled: sql<boolean>`${tickets.cancelledAt} is not null`,
     })
     .from(bookings)
     .innerJoin(tickets, eq(tickets.bookingId, bookings.id))
     .innerJoin(ticketTypes, eq(ticketTypes.id, tickets.ticketTypeId))
+    .leftJoin(holdBatches, and(eq(holdBatches.holdId, bookings.holdId), eq(holdBatches.ticketTypeId, tickets.ticketTypeId)))
     .innerJoin(venueSections, eq(venueSections.id, tickets.sectionId))
     .leftJoin(venueSeats, eq(venueSeats.id, tickets.seatId))
     .where(eq(bookings.holdId, holdId))

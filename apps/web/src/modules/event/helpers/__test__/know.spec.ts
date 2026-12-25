@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { atAGlance, gatesOf } from '@/modules/event/helpers/know';
 
 const gate = (id: string) => ({ id, name: `Gate ${id}`, note: null, coordinates: null });
-const section = (name: string, gateId: string | null) => ({ id: name, name, gateId, kind: 'reserved' as const, capacity: 10, ticketType: 'Standard', priceMinor: 100, bookingFeeMinor: 0, currency: 'INR' });
+const section = (name: string, gateId: string | null) => ({ id: name, name, gateId, kind: 'reserved' as const, capacity: 10, ticketTypeId: 'standard', ticketType: 'Standard', priceMinor: 100, bookingFeeMinor: 0, currency: 'INR' });
 
 describe('what a buyer has to know', () => {
   it('is one line at the top, and none when nobody said anything', () => {

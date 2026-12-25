@@ -1,9 +1,10 @@
 import { asBuyerPays, MAX_AGE, outingLevelOf } from '@kataar/shared';
 import type { Sales, Show } from '@/common/services/sales';
 import type { ListedEvent } from '@/common/types/event';
-import { CURRENCY, type EventForm, eventKindOf, openingOf, ticketTypes } from '@/modules/shows/helpers/event-form';
-import { datesOf, dayOf } from '@/modules/shows/helpers/series-form';
+import { type EventForm, eventKindOf, openingOf, ticketTypes } from '@/modules/shows/helpers/event-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
+import { CURRENCY, priceToMinor } from '@/modules/shows/helpers/price';
+import { datesOf, dayOf } from '@/modules/shows/helpers/series-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 import { wallClock } from '@/common/helpers/wall-clock';
 import type { Venue } from '@/modules/shows/services/shows-api';
@@ -30,8 +31,9 @@ export function cardOfForm(form: EventForm, venue: Venue, id: string): ListedEve
     level: outingLevelOf({ ...kind, level: form.visit.level }),
     minAge: wholeNumber(form.minAge, MAX_AGE),
     salesOpenAt: opening === null ? null : new Date(opening).toISOString(),
+    nextTicketsAt: null,
     venue,
-    cheapest: cheapestOf(ticketTypes(form, venue).map(({ priceMinor }) => ({ priceMinor, currency: CURRENCY }))),
+    cheapest: cheapestOf(ticketTypes(form, venue).map(({ priceMinor, batches }) => ({ priceMinor: batches[0] ? priceToMinor(batches[0].price)! : priceMinor, currency: CURRENCY }))),
     left: 'many',
     // Which one of a series it is, only a real one knows
     series: form.shape === 'series' ? { id, ...othersOf(datesOf(form).map(dayOf)) } : null,
@@ -57,6 +59,7 @@ export const cardOfSales = ({ now, show, category, type, level, minAge, sections
   level: outingLevelOf({ category, type, level }),
   minAge,
   salesOpenAt: show.salesOpenAt && show.salesOpenAt > now ? show.salesOpenAt : null,
+  nextTicketsAt: null,
   venue: { ...show.venue, city: place.city },
   cheapest: cheapestOf(sections),
   left: 'many',

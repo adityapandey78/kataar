@@ -25,3 +25,10 @@ export const PLACES_LEFT = ['many', 'few', 'none'] as const;
 export type PlacesLeft = (typeof PLACES_LEFT)[number];
 /** From this share of the house down, what is left is few. */
 export const FEW_LEFT = 0.1;
+
+/**
+ * What of a batch can still change once its event is on sale, from the least to the most. `nothing`: buyers can have it online, or have it, or it has ended. `times`: none of
+ * that, but it or one behind it has to stay, mostly because the door has sold tickets by its name, price, number and place in the list. `all`: nobody has any.
+ */
+export const BATCH_CHANGES = ['nothing', 'times', 'all'] as const;
+export type BatchChange = (typeof BATCH_CHANGES)[number];

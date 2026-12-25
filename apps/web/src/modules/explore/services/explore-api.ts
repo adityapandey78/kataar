@@ -2,9 +2,9 @@ import type { Json, Suggestions } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { Results, SuggestionsAnswer } from '@/modules/explore/types';
 
-/** The pages after the one the server drew. `after`: where that one ended, so that a list that has changed since is not continued with the old pages. */
-export const resultsQuestion = (query: string, after: string | null) => ({
-  key: ['explore', query, after],
+/** The pages after the one the server drew. `drawnAt`: its `now`, so that a list that was drawn anew does not go on with old pages and old prices. */
+export const resultsQuestion = (query: string, drawnAt: string) => ({
+  key: ['explore', query, drawnAt],
   ask: (cursor: string | null) => api<Results>('GET', `/v1/discover?${query}${cursor ? `&cursor=${cursor}` : ''}`),
 });
 

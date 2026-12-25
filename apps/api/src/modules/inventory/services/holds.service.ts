@@ -1,5 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, inArray, lte } from 'drizzle-orm';
+import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import type { HoldView } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { Tx } from '@/common/db/db.js';
@@ -8,11 +8,15 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Buyer, Principal } from '@/common/types/principal.js';
 import { buyerScope } from '@/modules/auth/helpers/permissions.js';
+import { assertBuyersCanHave, assertPriceSeen, type Batch, bestBatch, type OverBatch } from '@/modules/inventory/domain/batches.js';
 import { assertBuyerMayHold, assertWithinPersonLimit, unpaidSince } from '@/modules/inventory/domain/buyer-limits.js';
 import { assertAdmitted, assertConfirmable, assertEventOnSale, assertNoOpenPayment, assertNotCancelled, assertNotStopped, assertSalesOpen, assertStillSelling, releaseAction, visibleHoldStatus } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { normalizeHoldRequest, quantitiesBySection } from '@/modules/inventory/domain/hold-request.js';
-import { holdTotal } from '@/modules/inventory/domain/pricing.js';
+import { byTicketType, holdTotal } from '@/modules/inventory/domain/pricing.js';
+import { openingAt } from '@/modules/inventory/domain/stretches.js';
 import type { PlaceHoldDto } from '@/modules/inventory/dto/place-hold.dto.js';
+import { takeFromBatches } from '@/modules/inventory/repositories/batch-buckets.js';
+import { type BatchLine, batchesByType, keepPrices } from '@/modules/inventory/repositories/batches.js';
 import { gaPriceLines, lockFreeSeats, takeAcrossBuckets, takeFromOneBucket } from '@/modules/inventory/repositories/free-inventory.js';
 import { freeHeldInventory, gaItemsOf } from '@/modules/inventory/repositories/held-inventory.js';
 import { buyerRecord, findActiveHold, haltOf, lockHold, ownHold } from '@/modules/inventory/repositories/holds.js';
@@ -21,6 +25,8 @@ import { HoldSpeed } from '@/modules/inventory/services/hold-speed.js';
 import { LiveSeats } from '@/modules/inventory/services/live-seats.js';
 import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
+/** How often one request takes back holds that ran out and may be in its way, and tries again. */
+const TRIES_AGAIN = 2;
 /** How many expired holds one transaction takes back, and how many of those one call does at most. */
 const RECLAIM_BATCH = 100;
 const MAX_RECLAIM_BATCHES = 20;
@@ -57,12 +63,13 @@ export class HoldsService {
     return hold;
   }
 
-  /** When expired holds may be what is in the way, takes them back and tries once more. */
-  private async placeOrReclaim(orgId: string, eventId: string, buyerId: string | null, input: PlaceHoldDto, admittedAt: Date | null) {
+  /** When expired holds may be what is in the way, takes them back and tries again. */
+  private async placeOrReclaim(orgId: string, eventId: string, buyerId: string | null, input: PlaceHoldDto, admittedAt: Date | null, triesLeft = TRIES_AGAIN): ReturnType<HoldsService['placeOnce']> {
+    const again = () => this.placeOrReclaim(orgId, eventId, buyerId, input, admittedAt, triesLeft - 1);
     try {
-      return await this.placeOnce(orgId, eventId, buyerId, input, admittedAt);
+      return await this.placeOnce(orgId, eventId, buyerId, input, admittedAt, triesLeft === 0);
     } catch (error) {
-      if (!(error instanceof ConflictError)) throw error;
+      if (!(error instanceof ConflictError) || triesLeft === 0) throw error;
       let reclaimed = 0;
       switch (error.code) {
         // Whoever may not hold anything costs as little as possible, and hears why and not of a hold that ran out
@@ -74,7 +81,13 @@ export class HoldsService {
         case 'hold.person_limit':
         case 'hold.admission_used':
         case 'hold.too_many_unpaid':
+        case 'hold.between_batches':
+        case 'hold.too_few_in_batch':
+        case 'hold.price_changed':
           throw error;
+        case 'hold.batch_has_lapsed':
+          await this.reclaimExpiredHolds(orgId, eventId);
+          return again();
         case 'hold.sold_out':
           reclaimed = await this.reclaimExpiredHolds(orgId, eventId);
           break;
@@ -87,7 +100,7 @@ export class HoldsService {
         const active = buyerId === null ? null : await this.tenantDb.withTenant(orgId, (tx) => findActiveHold(tx, eventId, buyerId));
         throw active ? alreadyActive(active) : error;
       }
-      return this.placeOnce(orgId, eventId, buyerId, input, admittedAt);
+      return again();
     }
   }
 
@@ -156,7 +169,7 @@ export class HoldsService {
           return null;
         case 'free_inventory': {
           assertNoOpenPayment(hold, this.clock.now(), null);
-          const seatIndexes = await freeHeldInventory(tx, hold.eventId, [{ id: holdId, seatIds: hold.seatIds }]);
+          const seatIndexes = await freeHeldInventory(tx, hold.eventId, [{ id: holdId, seatIds: hold.seatIds }], this.clock.now());
           await tx.update(holds).set({ status: 'released' }).where(eq(holds.id, holdId));
           return { eventId: hold.eventId, seatIndexes };
         }
@@ -165,37 +178,66 @@ export class HoldsService {
     if (freed) this.liveSeats.mark(freed.eventId, freed.seatIndexes, 'free');
   }
 
-  private async placeOnce(orgId: string, eventId: string, buyerId: string | null, input: PlaceHoldDto, admittedAt: Date | null) {
+  private async placeOnce(orgId: string, eventId: string, buyerId: string | null, input: PlaceHoldDto, admittedAt: Date | null, isLastTry: boolean) {
     const now = this.clock.now();
     const { seatIndexes, ...placed } = await this.tenantDb.withTenant(orgId, async (tx) => {
       const event = await findEventOnSale(tx, eventId);
+      const types = event.hasBatches ? await batchesByType(tx, eventId, now) : new Map<string, Batch[]>();
       const request = normalizeHoldRequest(input, event);
       const assertMayHold = async (buyer: string) =>
         assertBuyerMayHold(event, await buyerRecord(tx, eventId, buyer, event.waitingRoom ? admittedAt : null, unpaidSince(now, event.holdTtlSeconds)), request.totalTickets);
       if (buyerId !== null) {
         assertSalesOpen(event.salesOpenAt, now);
         assertStillSelling(event, now);
-        assertAdmitted(event, admittedAt);
+        assertAdmitted({ ...event, salesOpenAt: openedAt(event, types, now) }, admittedAt);
         await assertNoActiveHold(tx, eventId, buyerId);
         // Before a seat is locked, or whoever is refused could keep it from others by asking on
         await assertMayHold(buyerId);
       }
 
-      // 1. Check everything the buyer asked for is free, and price it.
+      // 1. Check everything the buyer asked for is free, and price it at what it costs at best. A total that is less than that waits for nothing.
       const seats = await lockFreeSeats(tx, eventId, request.seatIds, now);
-      const gaLines = await gaPriceLines(tx, eventId, request.generalAdmission);
-      const { totalMinor, bookingFeeMinor, currency } = holdTotal([...seats.map((seat) => ({ ...seat, quantity: 1 })), ...gaLines]);
+      const places = await gaPriceLines(tx, eventId, request.generalAdmission);
+      const lines = byTicketType([...seats.map((seat) => ({ ...seat, quantity: 1 })), ...places]);
+      const assertSeen = (over: OverBatch[]) => {
+        const total = holdTotal(lines);
+        // A buyer has seen what they pay. An organizer has their own prices, and at the door nobody pays a fee
+        const seen = buyerId === null ? total.totalMinor : total.totalMinor + total.bookingFeeMinor;
+        assertPriceSeen(input.expectedTotalMinor, { totalMinor: seen, currency: total.currency, over });
+        return total;
+      };
+      const overAlready: OverBatch[] = [];
+      for (const line of lines) {
+        const batches = types.get(line.ticketTypeId) ?? [];
+        if (batches.length === 0) continue;
+        const { batch, over } = bestBatch(batches, { now, isLastTry });
+        if (buyerId !== null) assertBuyersCanHave(batch, over, now);
+        overAlready.push(...over);
+        line.priceMinor = batch.priceMinor;
+      }
+      assertSeen(overAlready);
 
-      // 2. Take it.
+      // 2. Take the tickets of its batches, because what they cost depends on it.
+      const over: OverBatch[] = [];
+      const fromBatches: BatchLine[] = [];
+      for (const line of lines) {
+        const batches = types.get(line.ticketTypeId) ?? [];
+        if (batches.length === 0) continue;
+        const from = await takeFromBatches(tx, batches, { quantity: line.quantity, now, isBuyer: buyerId !== null, isLastTry });
+        over.push(...from.over);
+        line.priceMinor = from.batch.priceMinor;
+        fromBatches.push({ ...line, batchId: from.batch.id, bucketId: from.bucketId });
+      }
+      const total = assertSeen(over);
+
+      // 3. Take the rest.
       const [hold] = await tx
         .insert(holds)
         .values({
           orgId,
           eventId,
           buyerId,
-          totalMinor,
-          bookingFeeMinor,
-          currency,
+          ...total,
           seatIds: request.seatIds,
           admittedAt,
           fromExplore: buyerId !== null && input.fromExplore === true,
@@ -214,6 +256,7 @@ export class HoldsService {
           .set({ status: 'held', holdId: hold.id, holdExpiresAt: hold.expiresAt })
           .where(and(eq(eventSeats.eventId, eventId), inArray(eventSeats.seatId, request.seatIds)));
       }
+      if (fromBatches.length > 0) await keepPrices(tx, hold, fromBatches);
       for (const line of request.generalAdmission) {
         const allocation = (await takeFromOneBucket(tx, eventId, line)) ?? (await takeAcrossBuckets(tx, eventId, line));
         await tx.insert(holdGaItems).values(allocation.map((part) => ({ orgId, eventId, holdId: hold.id, ...part })));
@@ -222,9 +265,7 @@ export class HoldsService {
       return {
         ...hold,
         eventId,
-        totalMinor,
-        bookingFeeMinor,
-        currency,
+        ...total,
         seatIds: request.seatIds,
         generalAdmission: request.generalAdmission,
         seatIndexes: seats.map((seat) => seat.seatIndex),
@@ -265,7 +306,7 @@ export class HoldsService {
         .for('update', { skipLocked: true });
       if (expired.length === 0) return 0;
 
-      await freeHeldInventory(tx, eventId, expired);
+      await freeHeldInventory(tx, eventId, expired, now);
       await tx.update(holds).set({ status: 'expired' }).where(inArray(holds.id, expired.map((hold) => hold.id)));
       return expired.length;
     });
@@ -274,12 +315,19 @@ export class HoldsService {
 
 async function findEventOnSale(tx: Tx, eventId: string) {
   const [event] = await tx
-    .select({ status: events.status, startsAt: events.startsAt, salesEndAt: events.salesEndAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold, maxTicketsPerPerson: events.maxTicketsPerPerson, salesOpenAt: events.salesOpenAt, waitingRoom: events.waitingRoom })
+    .select({ status: events.status, startsAt: events.startsAt, salesEndAt: events.salesEndAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerHold: events.maxTicketsPerHold, maxTicketsPerPerson: events.maxTicketsPerPerson, salesOpenAt: events.salesOpenAt, waitingRoom: events.waitingRoom, hasBatches: sql<boolean>`exists (select 1 from ticket_batches batch where batch.event_id = events.id)` })
     .from(events)
     .where(eq(events.id, eventId));
   if (!event) throw new NotFoundException('Event not found');
   assertEventOnSale(event.status);
   return event;
+}
+
+/** When buyers could buy again after a time in which they could not. While nothing is on sale, that is what they hear, and not that they need another turn. */
+function openedAt({ salesOpenAt, holdTtlSeconds }: { salesOpenAt: Date | null; holdTtlSeconds: number }, types: Map<string, Batch[]>, now: Date): Date | null {
+  if (types.size === 0) return salesOpenAt;
+  const { at } = openingAt(salesOpenAt, [...types.values()], now, holdTtlSeconds * 1000);
+  return at && at > now ? salesOpenAt : at;
 }
 
 const alreadyActive = (details?: { holdId: string; expiresAt: Date }) =>

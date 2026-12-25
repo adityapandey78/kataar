@@ -1,12 +1,14 @@
 import { expect, test, type Browser } from '@playwright/test';
 import type { EventAvailability, EventDetails, EventSetup, Json, OrderList, TillView } from '@kataar/shared';
-import { buySeat, chooseDay, fakeRazorpay, lastMailTo, openDashboard, pickSeat, rewrite, type Show, showOnSale, signInFromHere, standsStill, uniqueEmail } from '@e2e/support';
+import { buySeat, chooseDay, fakeRazorpay, lastMailTo, openDashboard, openSeats, pickSeat, rewrite, type Show, showOnSale, signInFromHere, standsStill, takeSeats, uniqueEmail } from '@e2e/support';
 
 /** Half past seven in the evening on the tenth, the month after next: near enough for our calendar, and with free days after it. */
 function tenthOfAMonth(): string {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 2, 10, 14)).toISOString();
 }
+
+const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
 /** Somebody who has bought row A, seat 1, in a browser of their own. */
 async function buyerOf(show: Show, browser: Browser) {
@@ -131,7 +133,10 @@ test('Undo brings back all that was said about a draft', async ({ page }) => {
       level: 'fitness', included: ['guide'], notIncluded: ['The bus'], bring: ['2 litres of water'], weather: 'may_move', openingHours: '6 am to 6 pm', setting: 'outdoors', forChildren: true,
       performers: [{ name: 'Meera Joshi', role: 'Guide' }, { name: 'Arjun Rao' }],
       sponsors: [{ name: 'A Tea House', link: 'https://example.com/tea' }],
-      ticketTypes: [{ name: 'Walker', priceMinor: 75_000, currency: 'INR', sectionIds: [floor] }],
+      ticketTypes: [{
+        name: 'Walker', priceMinor: 75_000, currency: 'INR', sectionIds: [floor],
+        batches: [{ name: 'Early bird', priceMinor: 50_000, quantity: 20, endsAt: at(-100) }, { name: 'Second', priceMinor: 60_000, opensAt: at(-90), quantity: 30 }, { name: 'Regular', priceMinor: 75_000 }],
+      }],
     },
   });
   expect(made.status(), await made.text()).toBe(201);
@@ -205,6 +210,67 @@ test('a sale whose answer is lost is asked for again, never sold twice, and paid
   await expect(page.getByText('If you have the money already, do not take it twice.', { exact: false }).first()).toBeVisible();
   await expect(hold).toBeVisible();
   expect(await till()).toMatchObject([{ paidBy: 'upi', orders: 2 }]);
+});
+
+test('at the door the batch that counts sells before it opens too, and page, ticket, till and a question asked again say the same price', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.print = () => document.body.setAttribute('data-printed', 'yes');
+  });
+  const batches = [{ name: 'Early bird', priceMinor: 30_000, quantity: 2 }, { name: 'Regular', priceMinor: 50_000, opensAt: inHours(20) }];
+  const show = await showOnSale({ venue: { sections: [{ name: 'Stalls', kind: 'general_admission', capacity: 100, priceMinor: 50_000 }] }, startsAt: tenthOfAMonth(), batches });
+  const { ticketTypes } = (await (await show.organizer.get(`/v1/events/${show.eventId}`)).json()) as Json<EventSetup>;
+  /** As from the counter next to this one. */
+  const elsewhere = async () => expect((await show.organizer.post(`/v1/events/${show.eventId}/holds`, { data: { generalAdmission: [{ sectionId: ticketTypes[0]!.sectionIds[0], quantity: 1 }] } })).status()).toBe(201);
+  await openDashboard(page, show, `/shows/${show.eventId}/box-office`);
+  const [hold, total] = [page.getByRole('button', { name: 'Hold 1 ticket' }), page.locator('.sticky').getByText(/^₹/)];
+  await expect(page.getByText('Early bird').first()).toBeVisible();
+  await expect(total).toHaveText('₹300');
+
+  // The answer is lost, and somebody else gets the other one meanwhile. Asked again, it is still the ticket that was held for the lower price
+  await page.route('**/v1/events/*/holds', async (route) => {
+    await route.fetch();
+    await route.abort();
+  }, { times: 1 });
+  await hold.click();
+  await expect(page.getByText('We could not tell whether they are held', { exact: false }).first()).toBeVisible();
+  await elsewhere();
+  await expect(total).toHaveText('₹500');
+  await expect(page.getByText('Regular').first()).toBeVisible();
+  await hold.click();
+  const payment = page.getByRole('form', { name: 'Take the payment' });
+  await expect(payment.getByText('₹300')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.toast')).toContainText('Sold: 1 ticket, ₹300, cash');
+  await page.getByRole('button', { name: /^Print the tickets/ }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes');
+  await expect(page.locator('.paper-ticket')).toContainText('₹300');
+  const till = async () => ((await (await show.organizer.get('/v1/reports/till')).json()) as Json<TillView>).ways;
+  expect(await till()).toMatchObject([{ paidBy: 'cash', tickets: 1, soldMinor: 30_000 }]);
+
+  await hold.click();
+  await expect(payment.getByText('₹500')).toBeVisible();
+  await page.getByRole('button', { name: 'Sell 1 ticket' }).click();
+  await expect(page.locator('.toast')).toContainText('Sold: 1 ticket, ₹500, cash');
+  expect(await till()).toMatchObject([{ paidBy: 'cash', tickets: 2, soldMinor: 80_000 }]);
+});
+
+test('whoever sells at the door is told before a ticket costs more than they have said', async ({ page }) => {
+  const batches = [{ name: 'Early bird', priceMinor: 150_000, quantity: 3 }, { name: 'Regular', priceMinor: 250_000 }];
+  const show = await showOnSale({ startsAt: tenthOfAMonth(), batches });
+  // The page hears once that every seat is free, and nothing after that
+  const allFree = JSON.stringify({ seats: Buffer.alloc(64, 0xff).toString('base64'), places: {}, fullBatches: [] });
+  await page.route('**/live', (route) => route.fulfill({ contentType: 'text/event-stream', headers: { 'access-control-allow-origin': '*' }, body: `event: snapshot\ndata: ${allFree}\n\n` }));
+  await openDashboard(page, show, `/shows/${show.eventId}/box-office`);
+  await openSeats(page);
+  await page.getByRole('gridcell', { name: /^Row B, seat 10\b/ }).click();
+  await takeSeats(show, 0, 3);
+  const hold = page.getByRole('button', { name: 'Hold 1 ticket' });
+  await hold.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'Early bird has just sold out' })).toContainText('1 ticket is ₹2,500 now, not ₹1,500. Nothing is held yet.');
+  await expect(hold).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('form', { name: 'Take the payment' }).getByText('₹2,500')).toBeVisible();
 });
 
 test('twenty tickets are sold at the door, one after another, with the keyboard alone', async ({ page }) => {

@@ -61,7 +61,7 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 | `pnpm test` | Tests of those rules, unit and property tests, then integration and e2e tests against real Postgres, Valkey and Kafka containers |
 | `pnpm test:e2e` | Builds, then buys tickets in Chrome as a phone and a desktop against a throwaway stack (own ports, fake payment provider) |
 | `pnpm --filter @kataar/web test:speed` | Frame rate of the 50,000-seat map; needs a real graphics card and a build ([results](docs/benchmarks/phase-3.md)) |
-| `pnpm load:contention` / `pnpm load:throughput` | k6 load tests against a running API ([results](docs/benchmarks/phase-1.md)) |
+| `pnpm load:contention` / `pnpm load:throughput` | k6 load tests against a running API ([results](docs/benchmarks/phase-1.md)). `BATCH=500` sells the first 500 tickets cheaper ([results](docs/benchmarks/phase-5.5.md)) |
 | `node load/viewers.mjs` | Live seat map viewers against a running API ([results](docs/benchmarks/phase-3.md)) |
 | `pnpm load:checkout` | k6 checkout load test against a running API and the fake payment provider ([results](docs/benchmarks/phase-2.md)) |
 | `pnpm --filter @kataar/api db:generate --name <change>` | Create a migration from schema changes |

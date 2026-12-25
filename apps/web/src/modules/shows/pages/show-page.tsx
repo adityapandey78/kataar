@@ -28,6 +28,7 @@ import { useServerClock } from '@/common/hooks/use-server-time';
 import { type Orders, ordersQuestion, type Sales, salesQuestion } from '@/common/services/sales';
 import { DatesPanel } from '@/modules/shows/components/dates-panel';
 import { AboutPanel } from '@/modules/shows/components/about-panel';
+import { BatchesPanel } from '@/modules/shows/components/batches-panel';
 import { CancelEvent, RefundsUnderway } from '@/modules/shows/components/cancel-event';
 import { DatePanel } from '@/modules/shows/components/date-panel';
 import { ExplorePanel } from '@/modules/shows/components/explore-panel';
@@ -54,7 +55,7 @@ import { newsNotice } from '@/modules/shows/helpers/notices';
 import { draftDeleted, endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import { addDates, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, changeVisit, createShow, datesQuestion, deleteShow, fairnessQuestion, fetchCancellation, fetchDates, moveShow, placeQuestion, publishShow, roomQuestion, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
+import { addDates, changeBatches, changeDescription, changeExplore, changePeople, changePoster, changeRules, changeOpening, changeType, changeVisit, createShow, datesQuestion, deleteShow, fairnessQuestion, fetchCancellation, fetchDates, moveShow, placeQuestion, publishShow, roomQuestion, sayAllAges, sayEnd } from '@/modules/shows/services/shows-api';
 
 /** Sales open with the event, or later. Both are written the same way, so they compare as they are. */
 const onSaleSince = (publishedAt: string, salesOpenAt: string | null) => (salesOpenAt && salesOpenAt > publishedAt ? salesOpenAt : publishedAt);
@@ -179,6 +180,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
               timezone={show.venue.timezone}
               now={Date.parse(sales.now)}
               hourCycle={account.preferences.hourCycle}
+              keepsBatches={sales.batches.some(({ opensAt, endsAt }) => [opensAt, endsAt].some((at) => at !== null && at > sales.now))}
               onAsk={() => fetchCancellation(show.id)}
               onMove={(to) => moveShow(show.id, show, to).finally(reloadAll)}
             />
@@ -187,6 +189,7 @@ export function ShowPage({ eventId }: { eventId: string }) {
             <SectionLines sections={sales.sections} />
             {(sales.waiting > 0 || (selling && show.available === 0)) && <p className="mt-4 text-mute">{sales.waiting > 0 ? `At least ${formatCount(sales.waiting)}` : `Fewer than ${WAITING_STEP}`} people wait for places.</p>}
           </Panel>
+          <BatchesPanel sales={sales} mayChange={selling && mayChange} hourCycle={account.preferences.hourCycle} onSave={(ticketType, seen, batches) => changeBatches(show.id, ticketType, seen, batches).finally(reloadAll)} />
           {state !== 'over' && dates.data !== undefined && (
             <DatesPanel
               show={show}

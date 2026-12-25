@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, pgTable, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigint, check, index, pgTable, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { user } from '@/common/db/schema/auth.js';
 import { events, ticketTypes, venueSeats, venueSections } from '@/common/db/schema/catalog.js';
 import { bookings } from '@/common/db/schema/inventory.js';
@@ -27,6 +27,10 @@ export const tickets = pgTable(
       .references(() => venueSections.id, { onDelete: 'restrict' }),
     // Null for general admission.
     seatId: uuid('seat_id').references(() => venueSeats.id, { onDelete: 'restrict' }),
+    // What was paid for it, in its type's currency. Null for one sold during a deploy by the version that did not know this column:
+    // its type's price is what was paid.
+    // ponytail: becomes not null in the release after this one, once no such version runs and the null ones are filled in again.
+    priceMinor: bigint('price_minor', { mode: 'number' }),
     issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
   },
@@ -35,6 +39,7 @@ export const tickets = pgTable(
     uniqueIndex('tickets_valid_seat_unique').on(table.eventId, table.seatId).where(sql`${table.cancelledAt} is null and ${table.seatId} is not null`),
     index('tickets_booking_idx').on(table.bookingId),
     index('tickets_owner_idx').on(table.ownerId).where(sql`${table.ownerId} is not null`),
+    check('tickets_price_not_negative', sql`${table.priceMinor} >= 0`),
     tenantIsolation(table.orgId),
   ],
 );

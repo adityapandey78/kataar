@@ -263,23 +263,24 @@ Event: `draft --publish--> on_sale`. `closed` exists in the enum for Phase 5; no
    locked seat that `isSeatFree` rejects is taken. Taken seats: `409 hold.seats_unavailable` with their ids.
 5. `gaPriceLines`: the price of each GA section from its buckets' ticket type; a section that is not GA in this event
    is `422 hold.unknown_section`.
+   Then the tickets of a type that is sold in batches are taken from its batch, type by type, because what they cost depends on it (Phase 5.5, D2 and D3).
 6. `holdTotal`: sum in BigInt, one currency, refuse totals above `Number.MAX_SAFE_INTEGER`.
 7. Insert the hold with `seat_ids`, total, currency and `expires_at = now + hold_ttl_seconds`; mark the seats `held`.
-8. For each GA line: **fast path** `takeFromOneBucket`, one random bucket with enough room, `FOR UPDATE SKIP LOCKED`,
+8. For each GA line, by section id: **fast path** `takeFromOneBucket`, one random bucket with enough room, `FOR UPDATE SKIP LOCKED`,
    increment `held`. If none: **slow path** `takeAcrossBuckets`, lock every bucket of the section `FOR UPDATE` in id
    order (waiting, never skipping), `allocateAcrossBuckets` greedily, or `409 hold.sold_out` with the section id.
    Insert `hold_ga_items`.
 9. Commit and return `201` with the hold.
 10. If the whole attempt failed with `hold.sold_out`, run `reclaimExpiredHolds` in its own transaction and, if it took
-    any hold back, try once more.
+    any hold back, try again, twice at most. The same when a batch has too few tickets and some of its are in holds that ran out.
 
 **Reclaim expired holds** (`reclaimExpiredHolds`)
 
 1. Select up to 100 `active` holds of the event with `expires_at <= now`, ordered by id, `FOR UPDATE SKIP LOCKED`
    (two reclaimers take different holds; a hold being confirmed is skipped).
 2. `freeHeldInventory`: seats among their `seat_ids` that still carry one of their ids go back to `available`
-   (`seatsStillHeldBy`, so a seat re-held by a newer hold is untouched); GA places go back, bucket by bucket in id
-   order.
+   (`seatsStillHeldBy`, so a seat re-held by a newer hold is untouched); then tickets go back to their batch, by type,
+   batch and bucket (Phase 5.5, D3); then GA places, by section and bucket id.
 3. Mark them `expired`.
 
 **Confirm** (`BookingsService.confirm`)
@@ -304,8 +305,9 @@ anything above 16,000 is capped at 64 buckets.
 `allocateAcrossBuckets(available, quantity)`: take from each bucket in the given order until the quantity is met,
 or return null if the section has too few places.
 
-Lock order everywhere buckets are locked or updated in bulk (slow path, confirm, free) is bucket id order, so two
-transactions can never wait for each other in a cycle.
+Lock order everywhere (hold, confirm, free, refund) is section id, then bucket id, so two transactions can never wait
+for each other in a cycle. Until 2026-12-25 a hold took the sections as the buyer named them: of 80 buyers who named
+two sections in opposite order, 72 read "try again" (`inventory-concurrency.test.ts`).
 
 ### 3.5 Errors
 
@@ -446,7 +448,7 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
   capacity`. The fast path picks one random bucket that fits the whole quantity, skip-locked, so concurrent buyers
   spread over rows. Near sell-out, when no single unlocked bucket fits, the slow path locks every bucket of the section
   in id order, waits, and spreads the quantity across what is left. If the section looks sold out, the request reclaims
-  expired holds (up to 100) in a separate transaction and retries once.
+  expired holds (up to 100) in a separate transaction and retries, twice at most. Sections are always taken in the order of their ids (Phase 5.5).
 - **Alternatives considered:** one row (hot row); Valkey counters (fast, but then Postgres is no longer the truth and
   the CHECK guarantee is lost); always spreading across buckets (every buyer would lock every bucket).
 - **Consequences:** near sell-out the slow path serializes buyers of that section, which is acceptable because few

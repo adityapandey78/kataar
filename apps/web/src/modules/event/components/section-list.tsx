@@ -11,17 +11,18 @@ import { Stepper } from '@/modules/event/components/stepper';
 
 const FEW = 20;
 
-type Props = Pick<EventScreenProps, 'event' | 'availability' | 'quantities' | 'selection' | 'busy' | 'onOpenSection' | 'onQuantity'> & {
+type Props = Pick<EventScreenProps, 'event' | 'batches' | 'availability' | 'quantities' | 'selection' | 'busy' | 'onOpenSection' | 'onQuantity'> & {
   canChoose: boolean;
   closed: boolean;
   /** Whether it is known which places are free. For someone in the waiting room it is not. */
   known: boolean;
 };
 
-export function SectionList({ event, availability, quantities, selection, busy, canChoose, closed, known, onOpenSection, onQuantity }: Props) {
+export function SectionList({ event, batches, availability, quantities, selection, busy, canChoose, closed, known, onOpenSection, onQuantity }: Props) {
   const colours = event.hasMap && priceColours(event.sections); // the map's legend
   const roomLeft = event.maxTicketsPerHold - selection.count;
   const feePaid = event.sections.some(({ bookingFeeMinor }) => bookingFeeMinor > 0);
+  const openBatch = ({ ticketTypeId }: EventSection) => batches.find((list) => list.ticketTypeId === ticketTypeId)?.lines.find(({ is }) => is === 'open')?.name;
   return (
     <>
       <ul>
@@ -36,7 +37,7 @@ export function SectionList({ event, availability, quantities, selection, busy, 
                 <h3 className={`text-xl leading-tight font-bold tracking-[-0.01em] lg:text-2xl ${quiet ? 'text-mute' : ''}`}>{section.name}</h3>
                 <p className="mt-1 text-mute">
                   {colours && <span aria-hidden className="mr-2 inline-block size-3 rounded-[3px]" style={{ background: colours[section.id] }} />}
-                  {(colours || section.ticketType !== section.name) && section.ticketType}
+                  {[(colours || section.ticketType !== section.name) && section.ticketType, openBatch(section)].filter(Boolean).join(', ')}
                   {!closed && known && <PlacesLeft section={section} left={left} coming={coming} />}
                   {!closed && !known && <span className="figures block">{plural(section.capacity, nounOf(section))} in all</span>}
                 </p>

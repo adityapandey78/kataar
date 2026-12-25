@@ -111,6 +111,19 @@ export interface ChangedEvent {
     /** ISO 4217, such as INR. */
     currency: string;
     sectionIds: string[];
+    /** Tickets that go on sale one batch after the other. Left out: all at one price. */
+    batches?: {
+      /** Buyers see it, such as Early bird. */
+      name: string;
+      /** Never lower than that of the batch before it. Of the last one: the `priceMinor` of its ticket type. */
+      priceMinor: number;
+      /** Null or left out: as soon as the one before is over. If that is still on sale at this time, it opens after it. */
+      opensAt?: string | null;
+      /** Every batch but the last has an end, a `quantity` or both. The last one sells the rest. */
+      endsAt?: string | null;
+      /** How many tickets there are at this price. All batches together: fewer than the type has places. */
+      quantity?: number | null;
+    }[];
   }[];
   /** Standing sections that sell fewer places than they have. */
   sectionLimits?: {
@@ -274,6 +287,15 @@ export interface Event {
     /** ISO 4217, such as INR. */
     currency: string;
     sectionIds: string[];
+    /** In the order they sell. Empty: all at one price. */
+    batches: {
+      name: string;
+      /** In the currency's smallest unit, such as paise. */
+      priceMinor: number;
+      opensAt: string | null;
+      endsAt: string | null;
+      quantity: number | null;
+    }[];
   }[];
   sectionLimits: {
     sectionId: string;
@@ -470,6 +492,19 @@ export interface NewEvent {
     /** ISO 4217, such as INR. */
     currency: string;
     sectionIds: string[];
+    /** Tickets that go on sale one batch after the other. Left out: all at one price. */
+    batches?: {
+      /** Buyers see it, such as Early bird. */
+      name: string;
+      /** Never lower than that of the batch before it. Of the last one: the `priceMinor` of its ticket type. */
+      priceMinor: number;
+      /** Null or left out: as soon as the one before is over. If that is still on sale at this time, it opens after it. */
+      opensAt?: string | null;
+      /** Every batch but the last has an end, a `quantity` or both. The last one sells the rest. */
+      endsAt?: string | null;
+      /** How many tickets there are at this price. All batches together: fewer than the type has places. */
+      quantity?: number | null;
+    }[];
   }[];
   /** Standing sections that sell fewer places than they have. */
   sectionLimits?: {
@@ -494,6 +529,8 @@ export interface NewHold {
     sectionId: string;
     quantity: number;
   }[];
+  /** What these tickets cost together when your buyer chose them: at your own prices, without the booking fee, like `totalMinor` of a hold. When they cost more by now, nothing is held, and the answer is 409 `hold.price_changed` with the new total. Left out: they are held at what they cost. */
+  expectedTotalMinor?: number;
   /** Only for buyers, and only counted: they had been on Explore. */
   fromExplore?: boolean;
 }
@@ -1213,6 +1250,32 @@ class Events {
   }
 
   /**
+   * Change the batches of a ticket that have not opened, also while on sale.
+   * Send all batches of the ticket. Those that buyers could already have go back as they are. More can be added before the last one, and the price of the ticket is that of the last.
+   */
+  changeBatches(id: string, body: {
+    /** The name of the ticket. It has to have batches already. */
+    ticketType: string;
+    /** Tickets that go on sale one batch after the other. Left out: all at one price. */
+    batches: {
+      /** Buyers see it, such as Early bird. */
+      name: string;
+      /** Never lower than that of the batch before it. Of the last one: the `priceMinor` of its ticket type. */
+      priceMinor: number;
+      /** Null or left out: as soon as the one before is over. If that is still on sale at this time, it opens after it. */
+      opensAt?: string | null;
+      /** Every batch but the last has an end, a `quantity` or both. The last one sells the rest. */
+      endsAt?: string | null;
+      /** How many tickets there are at this price. All batches together: fewer than the type has places. */
+      quantity?: number | null;
+    }[];
+    /** The `version` you read. When the event has changed since, the answer is 409. Left out: whatever is there now. */
+    version?: string;
+  }, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/batches`, { body, ...options });
+  }
+
+  /**
    * Say when an event ends, also while on sale.
    * Once: for an event that does not say it, or whose end was only a guess (`endIsGuess`). Send the same end to say that it is right.
    */
@@ -1463,6 +1526,26 @@ class Events {
       priceMinor: number;
       /** ISO 4217, such as INR. */
       currency: string;
+    }[];
+    /** In the order they sell. None for a ticket with one price. */
+    batches: {
+      id: string;
+      ticketTypeId: string;
+      ticketType: string;
+      name: string;
+      /** In the currency's smallest unit, such as paise. */
+      priceMinor: number;
+      /** ISO 4217, such as INR. */
+      currency: string;
+      opensAt: string | null;
+      endsAt: string | null;
+      quantity: number | null;
+      soldOut: boolean;
+      /** Also those that were refunded: nobody else can have them at this price. */
+      sold: number;
+      held: number;
+      /** On an event that is on sale. nothing: buyers can have it online or have it, or it has ended. times: it has not opened online, but it or one behind it has to stay, because somebody has tickets or that one is over. So its name, price, number and place in the list stay. all: nobody has any. */
+      mayChange: 'nothing' | 'times' | 'all';
     }[];
     place: {
       venueId: string;

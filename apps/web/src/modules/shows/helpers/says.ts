@@ -3,8 +3,8 @@ import { formatMoney, plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { type Message, toast, undo } from '@/common/helpers/toast';
 import { isUnanswered, messageOf } from '@/common/services/api';
-import { CURRENCY, priceToMinor } from '@/modules/shows/helpers/event-form';
 import type { Setup } from '@/modules/shows/services/shows-api';
+import { CURRENCY, priceToMinor } from '@/modules/shows/helpers/price';
 
 // What a toast says after each operation on events, venues and maps, and what the page says when no answer came
 
@@ -40,8 +40,9 @@ export function changesSaved(name: string): Says {
   };
 }
 
-/** Making it anew is refused once it would have begun, or its sales would have ended. The dates of a series are made from each other, so one of them cannot come back alone. */
-const canComeBack = (before: Setup): boolean => before.seriesId === null && [before.startsAt, salesEndOf(before)].every((moment) => Date.parse(moment) > Date.now());
+/** Making it anew is refused once it would have begun, or its sales or one of its batches would have ended. The dates of a series are made from each other, so one of them cannot come back alone. */
+const canComeBack = (before: Setup): boolean =>
+  before.seriesId === null && [before.startsAt, salesEndOf(before), ...before.ticketTypes.flatMap(({ batches }) => batches.flatMap(({ endsAt }) => endsAt ?? []))].every((moment) => Date.parse(moment) > Date.now());
 
 /** `putBack` makes it once more. */
 export const draftDeleted = (name: string, putBack: (before: Setup) => Promise<Pick<Setup, 'id'>>): Says<Setup | null> => ({
@@ -138,6 +139,12 @@ export const exploreSaved = (name: string, on: boolean): Says => ({
     : { words: `Off Explore: ${name}`, spoken: `${name} is off Explore within a minute. Your link and all tickets keep working.` },
   failed: { words: `Not changed: ${name} on Explore`, spoken: `Whether Explore shows ${name} was not changed.` },
   unsure: unsureIfWorked(name),
+});
+
+export const batchesSaved = (name: string): Says => ({
+  done: { words: `Saved: the batches of ${name}`, spoken: `Saved. Buyers of ${name} see the new batches at once.` },
+  failed: { words: `Not saved: the batches of ${name}`, spoken: `The batches of ${name} were not saved.` },
+  unsure: unsureIfSaved(`the batches of ${name}`),
 });
 
 export const endSaved = (name: string): Says => ({

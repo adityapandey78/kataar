@@ -65,12 +65,13 @@ export interface PublishedEvent {
   event: EventResponse;
 }
 
-/** Creates a venue and an event priced from `eventFor`, and puts it on sale. */
+/** Creates a venue and an event priced from `eventFor`, and puts it on sale. `floorBatches` sell before the price of the floor counts. */
 export async function publishedEvent(
   api: Organizer['api'],
   venueBody: object = smallTheatre,
   eventOverrides: Record<string, unknown> = {},
   floorPriceMinor = 99_900,
+  floorBatches: object[] = [],
 ): Promise<PublishedEvent> {
   const venue = await api('POST', '/v1/venues', venueBody);
   if (venue.statusCode !== 201) throw new Error(`Venue failed: ${venue.body}`);
@@ -80,6 +81,7 @@ export async function publishedEvent(
     priceMinor: section.kind === 'reserved' ? 250_000 : floorPriceMinor,
     currency: 'INR',
     sectionIds: [section.id],
+    ...(section.kind !== 'reserved' && floorBatches.length > 0 && { batches: [...floorBatches, { name: 'Regular', priceMinor: floorPriceMinor }] }),
   }));
   const event = await api('POST', '/v1/events', { ...eventFor(venueJson), ticketTypes, ...eventOverrides });
   if (event.statusCode !== 201) throw new Error(`Event failed: ${event.body}`);

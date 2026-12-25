@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type Json, MAX_SAVED_EVENTS, MAX_TICKET_WAITS, type WishedEvents, type Wishes } from '@kataar/shared';
+import { asBuyerPays, type Json, MAX_SAVED_EVENTS, MAX_TICKET_WAITS, type WishedEvents, type Wishes } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { publishedEvent, standingClub } from '@test/fixtures.js';
 import { Client, createOrganizer, createTestApp, type Organizer, ownerQuery, signInWithCode, type TestApp, uniqueEmail } from '@test/support.js';
@@ -185,6 +185,20 @@ describe('what a person keeps for later (e2e)', () => {
       t.clock.advance(2 * 60 * 60);
       expect(await refused(over)).toEqual([409, 'wish.over']);
       expect((await wishes(me)).waits).toEqual([]);
+    });
+
+    it('is refused while only a batch is gone, because the event is not sold out', async () => {
+      const me = await person();
+      const opensAt = inHours(24);
+      const { venue } = await publishedEvent(organizer.api, standingClub(100));
+      const batches = [{ name: 'Early bird', priceMinor: 100, quantity: 1 }, { name: 'Regular', priceMinor: 200, opensAt }];
+      const made = await organizer.api('POST', '/v1/events', { venueId: venue.id, name: 'In batches', startsAt: inHours(48), ticketTypes: [{ name: 'Floor', priceMinor: 200, currency: 'INR', sectionIds: [venue.sections[0]!.id], batches }] });
+      const { id } = made.json<{ id: string }>();
+      await organizer.api('POST', `/v1/events/${id}/publish`);
+      await organizer.api('POST', `/v1/events/${id}/holds`, { generalAdmission: [{ sectionId: venue.sections[0]!.id, quantity: 1 }] });
+      expect((await wait(me, id)).json()).toMatchObject({ statusCode: 409, code: 'wait.has_places' });
+      await save(me, id);
+      expect(await kept(me)).toMatchObject([{ id, left: 'many', nextTicketsAt: opensAt, cheapest: { priceMinor: asBuyerPays(200).priceMinor } }]);
     });
 
     it('is counted for the organizer in fives, so that no number points at one person', async () => {

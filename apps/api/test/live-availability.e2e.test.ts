@@ -46,7 +46,7 @@ class Viewer {
     switch (message.match(/^event: (.*)$/m)?.[1]) {
       case 'snapshot': {
         const snapshot = body as LiveMessages['snapshot'];
-        this.state = { seats: Buffer.from(snapshot.seats, 'base64'), places: snapshot.places };
+        this.state = { seats: Buffer.from(snapshot.seats, 'base64'), places: snapshot.places, fullBatches: snapshot.fullBatches };
         return;
       }
       case 'delta': {
@@ -117,7 +117,7 @@ describe('live availability (e2e)', () => {
     const viewer = await watch(onSale);
     expect(viewer.response.headers.get('content-type')).toBe('text/event-stream');
     expect(viewer.response.headers.get('access-control-allow-origin')).toBe(WEB_ORIGIN);
-    expect(viewer.state).toEqual({ seats: packSeats('1111111111'), places: { [sections(onSale)[1] ?? '']: 300 } });
+    expect(viewer.state).toEqual({ seats: packSeats('1111111111'), places: { [sections(onSale)[1] ?? '']: 300 }, fullBatches: [] });
 
     const { seatIds } = await seatIdsOf(onSale);
     const placedAt = Date.now();
@@ -129,6 +129,24 @@ describe('live availability (e2e)', () => {
     await organizer.api('DELETE', `/v1/holds/${id}`);
     await eventually(() => viewer.free(3));
     expect(viewer.state?.seats).toEqual(new Uint8Array(packSeats('1111111111')));
+  });
+
+  it('says when a batch has no ticket left, and when it has some again', async () => {
+    const { venue } = await publishedEvent(organizer.api);
+    const batches = [{ name: 'First', priceMinor: 100, quantity: 2 }, { name: 'Rest', priceMinor: 200 }];
+    const ticketTypes = [{ name: 'All', priceMinor: 200, currency: 'INR', sectionIds: venue.sections.map(({ id }) => id), batches }];
+    const event = (await organizer.api('POST', '/v1/events', { venueId: venue.id, name: 'Two first', startsAt: '2030-01-15T14:30:00.000Z', ticketTypes })).json<PublishedEvent['event']>();
+    await organizer.api('POST', `/v1/events/${event.id}/publish`);
+    const onSale = { venue, event };
+    const viewer = await watch(onSale);
+    const [first] = (await (await fetch(`${baseUrl}/${event.id}`)).json() as { batches: { id: string }[] }).batches;
+
+    const { id } = await hold(onSale, { generalAdmission: [{ sectionId: sections(onSale)[1], quantity: 2 }] });
+    await eventually(() => viewer.state?.fullBatches.length === 1);
+    expect(viewer.state?.fullBatches).toEqual([first!.id]);
+    await organizer.api('DELETE', `/v1/holds/${id}`);
+    await eventually(() => viewer.state?.fullBatches.length === 0);
+    expect(viewer.deltas.filter(({ fullBatches }) => fullBatches)).toHaveLength(2);
   });
 
   it('keeps standing counts current', async () => {

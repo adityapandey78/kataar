@@ -21,13 +21,14 @@ interface Props {
   timezone: string;
   now: number;
   hourCycle: HourCycle;
+  keepsBatches: boolean;
   /** Whom a new date concerns, right before they are asked. */
   onAsk(): Promise<Concerned>;
   onMove(to: NewDate): Promise<unknown>;
 }
 
 /** The date of an event that is on sale. Everybody with a ticket hears of a new one, so it asks first and says how many they are. */
-export function DatePanel({ name, times, timezone, now, hourCycle, onAsk, onMove }: Props) {
+export function DatePanel({ name, times, timezone, now, hourCycle, keepsBatches, onAsk, onMove }: Props) {
   // Null while nobody is changing it
   const [form, setForm] = useState<TimesForm | null>(null);
   const [tried, setTried] = useState(false);
@@ -67,7 +68,7 @@ export function DatePanel({ name, times, timezone, now, hourCycle, onAsk, onMove
           setTried(true);
           if (!to || !isEmpty(errors)) return;
           moving.clearError();
-          await asking.run(async () => setQuestion(moveWords(await onAsk(), formatDayTime(times.startsAt, timezone), formatDayTime(to.startsAt, timezone))));
+          await asking.run(async () => setQuestion(moveWords(await onAsk(), formatDayTime(times.startsAt, timezone), formatDayTime(to.startsAt, timezone), keepsBatches)));
         }}
       >
         <WhenFields inSeries form={form} errors={tried ? errors : {}} change={(part) => setForm({ ...form, ...part })} leaveField={() => {}} hourCycle={hourCycle} />

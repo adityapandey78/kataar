@@ -3,6 +3,7 @@
 // k6 copies setup data into every virtual user, so buyers pick from a random 5,000-seat sample, not all 50,000 ids.
 // The highest step whose hold p99 stays under 50 ms is the single-primary baseline (PLAN.md section 2.1).
 // API_URLS=url1,url2 spreads buyers over several API processes, each virtual user sticking to one like behind a load balancer.
+// BATCH=500 sells everything as one ticket whose first 500 are a cheaper batch, so that every hold is counted there too.
 import http from 'k6/http';
 import { API, authHeaders, authOnly, createOrganizer, eventOnSale, seatedVenue } from './lib/organizer.js';
 
@@ -32,7 +33,7 @@ export const options = { setupTimeout: '300s', scenarios, thresholds, summaryTre
 
 export function setup() {
   const apiKey = createOrganizer();
-  const { eventId, seatIds } = eventOnSale(apiKey, seatedVenue('Throughput Stadium', 10, 50, 100));
+  const { eventId, seatIds } = eventOnSale(apiKey, seatedVenue('Throughput Stadium', 10, 50, 100), { batch: Number(__ENV.BATCH || 0) });
   const sample = seatIds.toSorted(() => Math.random() - 0.5).slice(0, 5000);
   return { apiKey, eventId, seatIds: sample };
 }

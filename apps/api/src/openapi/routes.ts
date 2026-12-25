@@ -126,6 +126,13 @@ export const ROUTES: Route[] = [
     body: s.newOpening,
     answer: s.event,
   }),
+  route(EventsController, 'changeBatches', {
+    name: 'events.changeBatches',
+    summary: 'Change the batches of a ticket that have not opened, also while on sale',
+    description: 'Send all batches of the ticket. Those that buyers could already have go back as they are. More can be added before the last one, and the price of the ticket is that of the last.',
+    body: s.newBatches,
+    answer: s.event,
+  }),
   route(EventsController, 'changeEnd', {
     name: 'events.changeEnd',
     summary: 'Say when an event ends, also while on sale',

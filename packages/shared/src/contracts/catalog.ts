@@ -50,6 +50,20 @@ export interface ExploreStanding {
   reason: string | null;
 }
 
+/** Tickets of one type that go on sale together. They sell one after the other, and never for less than the one before. */
+export interface TicketBatch {
+  /** Buyers see it: "Early bird". */
+  name: string;
+  /** Of the last one: the price of the ticket type. */
+  priceMinor: number;
+  /** Null: as soon as the one before is over. Otherwise at this time, or when the one before is over if that is later. */
+  opensAt: Date | null;
+  /** Null: when its tickets are gone. Always null for the last one, which sells the rest. */
+  endsAt: Date | null;
+  /** How many tickets there are at this price. Null: as many as people buy until it ends. Always null for the last one. */
+  quantity: number | null;
+}
+
 /** An event as its organizer set it up: what creating and changing one answers. */
 export interface EventSetup extends EventPeople, Visit {
   id: string;
@@ -104,7 +118,15 @@ export interface EventSetup extends EventPeople, Visit {
   createdAt: Date;
   /** Differs after every change. Sent back with a change or on publishing, it refuses what was meant for an older state. */
   version: string;
-  ticketTypes: { id: string; name: string; priceMinor: number; currency: string; sectionIds: string[] }[];
+  ticketTypes: {
+    id: string;
+    name: string;
+    priceMinor: number;
+    currency: string;
+    sectionIds: string[];
+    /** In the order they sell. Empty: all at one price. */
+    batches: TicketBatch[];
+  }[];
   /** Standing sections that sell fewer places than they have. */
   sectionLimits: { sectionId: string; places: number }[];
 }

@@ -66,9 +66,9 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     assertEventOnSale(event.status);
     assertStillSelling(event, now);
     await this.botCheck.require(eventId, userId, check);
-    // Before the opening nobody can have bought, so the crowd that waits for it does not reach Postgres.
+    // Before the first opening nobody can have bought, so the crowd that waits for it does not reach Postgres.
     // Not compared with null: in a report by an API from before there were limits it is missing
-    if (event.maxTicketsPerPerson && (event.opensAt ?? 0) <= now.getTime()) await this.holds.assertMayHaveMore(buyer, eventId, event.maxTicketsPerPerson);
+    if (event.maxTicketsPerPerson && (event.opensAgain || (event.opensAt ?? 0) <= now.getTime())) await this.holds.assertMayHaveMore(buyer, eventId, event.maxTicketsPerPerson);
     return { pass: await signNote(await this.key, { purpose: 'pass', eventId, buyerId: userId, number: null, until: now.getTime() + PASS_MS }) };
   }
 
@@ -156,7 +156,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   private async find(orgId: string, eventId: string) {
     const [found] = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
-        .select({ status: events.status, opensAt: events.salesOpenAt, startsAt: events.startsAt, salesEndAt: events.salesEndAt, maxTicketsPerPerson: events.maxTicketsPerPerson })
+        .select({ status: events.status, salesOpenAt: events.salesOpenAt, startsAt: events.startsAt, salesEndAt: events.salesEndAt, holdTtlSeconds: events.holdTtlSeconds, maxTicketsPerPerson: events.maxTicketsPerPerson })
         .from(events)
         .where(and(eq(events.id, eventId), eq(events.waitingRoom, true))),
     );
@@ -169,24 +169,21 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     if (!found) return null;
     const now = this.clock.now().getTime();
     // Counting takes a look at every seat, which an event that sells nothing any more does not need
-    const placesLeft = found.status === 'closed' || salesEndOf(found).getTime() <= now ? 0 : await this.placesLeft(orgId, eventId);
+    const sellsNothing = found.status === 'closed' || salesEndOf(found).getTime() <= now;
+    // Expired holds first: with nobody inside there is no one else whose request would take them back
+    if (!sellsNothing) await this.holds.reclaimAllExpiredHolds(orgId, eventId);
+    const opening = sellsNothing ? { at: found.salesOpenAt, isFirst: true, placesLeft: 0 } : await this.inventory.openingOf(orgId, eventId, found);
     const event: RoomEvent = {
       status: found.status,
-      opensAt: found.opensAt?.getTime() ?? null,
+      opensAt: opening.at?.getTime() ?? null,
+      opensAgain: !opening.isFirst,
       startsAt: found.startsAt.getTime(),
       salesEndAt: found.salesEndAt?.getTime() ?? null,
-      placesLeft,
+      placesLeft: opening.placesLeft,
       maxTicketsPerPerson: found.maxTicketsPerPerson,
     };
     await this.valkey.set(roomKeys(eventId).event, JSON.stringify(event), 'PX', untilNextReport(event, now) + GRACE_MS);
     return event;
-  }
-
-  /** Takes expired holds back first: with nobody inside there is no one else whose request would. */
-  private async placesLeft(orgId: string, eventId: string): Promise<number> {
-    await this.holds.reclaimAllExpiredHolds(orgId, eventId);
-    const { sections } = await this.inventory.availability(orgId, eventId);
-    return sections.reduce((sum, { available }) => sum + available, 0);
   }
 }
 
