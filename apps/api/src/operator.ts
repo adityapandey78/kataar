@@ -1,7 +1,7 @@
 import 'reflect-metadata';
-import { HttpException } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { HELP, readCommand } from '@/operator/domain/command.js';
+import { refusalOf } from '@/operator/helpers/refusal.js';
 import { OperatorModule } from '@/operator/operator.module.js';
 import { OperatorService } from '@/operator/services/operator.service.js';
 
@@ -15,8 +15,9 @@ if (!command) {
   try {
     process.stdout.write(`${await app.get(OperatorService).run(command)}\n`);
   } catch (error) {
-    if (!(error instanceof HttpException)) throw error;
-    process.stdout.write(`${error.message}\n`);
+    const refusal = refusalOf(error);
+    if (refusal === null) throw error;
+    process.stdout.write(`${refusal}\n`);
     process.exitCode = 1;
   } finally {
     await app.close();

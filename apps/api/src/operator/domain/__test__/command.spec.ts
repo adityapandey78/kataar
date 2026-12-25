@@ -13,6 +13,8 @@ describe('readCommand', () => {
     [`take-picture ${EVENT} Arjun Rao`, { name: 'take-picture', eventId: EVENT, of: 'Arjun Rao' }],
     [`take-picture ${EVENT} 01a2ab99-0000-7b2e-99a4-0edcb94973c4`, { name: 'take-picture', eventId: EVENT, of: '01a2ab99-0000-7b2e-99a4-0edcb94973c4' }],
     [`move ${EVENT} treks`, { name: 'move', eventId: EVENT, type: 'treks' }],
+    [`pick ${EVENT}`, { name: 'pick', eventId: EVENT }],
+    [`unpick ${EVENT}`, { name: 'unpick', eventId: EVENT }],
     [`answer ${EVENT} nothing_found`, { name: 'answer', reportId: EVENT, answer: 'nothing_found', text: null }],
     [`answer ${EVENT} corrected The date.`, { name: 'answer', reportId: EVENT, answer: 'corrected', text: 'The date.' }],
   ])('reads "%s"', (line, command) => {
@@ -29,6 +31,7 @@ describe('readCommand', () => {
     ['a picture of nobody', `take-picture ${EVENT}`],
     ['a type that is none of ours', `move ${EVENT} trekking`],
     ['an answer that is none of ours', `answer ${EVENT} fine`],
+    ['a pick with something to say, which nobody would read', `pick ${EVENT} because they paid`],
     ['a reason too long to read', `stop ${EVENT} ${'x'.repeat(501)}`],
   ])('refuses %s', (_what, line) => {
     expect(readCommand(line.split(' '))).toBeNull();

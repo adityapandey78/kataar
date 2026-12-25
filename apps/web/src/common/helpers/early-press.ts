@@ -1,7 +1,7 @@
 /**
  * The server draws our buttons, and on a slow phone it takes seconds until their code is there. A press in between would be lost, so the last
- * one is remembered. A button that only opens something asks for it with `ref={answerPress}`. One that holds, pays, sends or deletes must not:
- * the person may think differently by then.
+ * one is remembered. A button that only opens something, or changes a list, asks for it with `ref={answerPress}`. One that holds, pays, sends or
+ * deletes must not: the person may think differently by then.
  */
 
 /** Later than this nobody expects an answer any more, and a list that opens is in the way. */

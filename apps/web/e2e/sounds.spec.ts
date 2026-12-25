@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { holdBack, fakeRazorpay, holdSeat, openEventSignedIn, showOnSale } from '@e2e/support';
+import { fakeRazorpay, holdBack, holdSeat, openEventSignedIn, openSeats, showNewTicket, showOnSale, standsStill } from '@e2e/support';
 
 const sounds = (page: Page) => page.getByRole('switch', { name: 'Sounds' });
 /** Tones since the page was loaded. */
@@ -7,7 +7,7 @@ const heard = (page: Page) => page.evaluate(() => Number(document.documentElemen
 
 /** Returns how many tones the seat itself made, without those of the buttons around it. */
 async function chooseSeat(page: Page, number: number): Promise<number> {
-  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await openSeats(page);
   const seat = page.getByRole('gridcell', { name: `Row A, seat ${number}`, exact: true });
   const before = await heard(page);
   await seat.click();
@@ -37,6 +37,10 @@ test('what a buyer presses can be heard, unless the switch is off, which the dev
   await expect.poll(() => heard(page)).toBeGreaterThan(0);
 
   await openEventSignedIn(page, show);
+  // On a phone the message slides in where the account's button is
+  await standsStill(page.locator('.toast'));
+  await page.getByRole('button', { name: 'Close this message' }).click();
+  await expect(page.locator('.toast')).toHaveCount(0);
   await chooseSeat(page, 1); // the first press after loading opens the sound output, and may be silent
   expect(await chooseSeat(page, 2)).toBeGreaterThan(0);
 
@@ -69,9 +73,7 @@ test('nothing sounds while a payment window is open or an entry code shows', asy
   await pay.click();
   await expect(quiet).toHaveCount(1);
   open();
-  const showTicket = page.getByRole('link', { name: 'Show ticket' });
-  await expect(showTicket).toHaveAttribute('href', /\/tickets\/./); // before that it leads to all of them
-  await showTicket.click();
+  await showNewTicket(page);
   await expect(page.getByRole('img', { name: 'Entry code' })).toBeVisible();
   await expect(quiet).toHaveCount(1);
 });

@@ -1,13 +1,15 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
-import { type AuditAction, endOf, type EventType } from '@kataar/shared';
+import { and, eq, isNotNull, or } from 'drizzle-orm';
+import { type AuditAction, cityNamed, endOf, type EventType } from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import type { OwnersMailKind } from '@/common/constants/mails.js';
 import type { Tx } from '@/common/db/db.js';
-import { events } from '@/common/db/schema/index.js';
+import { stillSelling } from '@/common/db/event-times.js';
+import { events, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { plain } from '@/common/mail/plain.js';
+import { ConflictError } from '@/common/errors/domain-error.js';
 import { queueMail, queueMailToHolders } from '@/common/mail/queue-mail.js';
 import { asRead } from '@/modules/catalog/domain/event-people.js';
 import { classify } from '@/modules/catalog/domain/event-rules.js';
@@ -101,6 +103,35 @@ export class RulingsService {
       await this.change(tx, event, classify({ type }), 'event.type_changed', { typeBefore: event.type, suggestedTypeBefore: event.suggestedType });
       return 'event.moved';
     });
+  }
+
+  /** Onto the shelf "Picked by Kataar", with every date that is published. Said again, also those that were added since. `/explore/how` promises that no organizer stands there twice for one city, so a second one has to wait. */
+  async pick(eventId: string): Promise<void> {
+    await this.rule(eventId, async (tx, event) => {
+      if (event.pickedAt !== null || event.cancelledAt !== null || event.status === 'draft') return;
+      await this.refuseSecondPick(tx, event);
+      await this.change(tx, event, { pickedAt: this.clock.now() }, 'event.picked');
+    });
+  }
+
+  async unpick(eventId: string): Promise<void> {
+    await this.rule(eventId, async (tx, event) => {
+      if (event.pickedAt !== null) await this.change(tx, event, { pickedAt: null }, 'event.unpicked');
+    });
+  }
+
+  private async refuseSecondPick(tx: Tx, event: Event): Promise<void> {
+    const rows = await tx
+      .select({ id: events.id, name: events.name, seriesId: events.seriesId, city: venues.city })
+      .from(events)
+      .innerJoin(venues, eq(venues.id, events.venueId))
+      .where(or(eq(events.id, event.id), and(isNotNull(events.pickedAt), stillSelling(this.clock.now()))));
+    const placeOf = (id: string) => {
+      const city = rows.find((row) => row.id === id)?.city ?? '';
+      return cityNamed(city)?.name ?? city.toLowerCase();
+    };
+    const other = rows.find((row) => (row.seriesId ?? row.id) !== (event.seriesId ?? event.id) && placeOf(row.id) === placeOf(event.id));
+    if (other) throw new ConflictError('event.organizer_is_picked', `"${plain(other).name}" (${other.id}) of the same organizer is picked in this city already. Take it off first, or wait until it is over`);
   }
 
   /**

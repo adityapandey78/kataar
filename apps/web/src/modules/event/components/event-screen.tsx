@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { AddToCalendar } from '@/common/components/add-to-calendar';
+import { outingLevelOf } from '@kataar/shared';
 import { ButtonLink } from '@/common/components/button';
 import { Connection } from '@/common/components/connection';
 import { Headline } from '@/common/components/headline';
@@ -13,6 +14,7 @@ import { WhenLines } from '@/common/components/when-lines';
 import { categoryOf, labelOf } from '@/common/helpers/event-label';
 import { wasWhen } from '@/common/helpers/event-days';
 import { eventDate, formatDateTime, formatDay, plural } from '@/common/helpers/format';
+import { venueTerm } from '@/common/helpers/visit-words';
 import { linesInWords } from '@/common/helpers/seat-words';
 import { LONG_LIST } from '@/modules/event/constants';
 import type { EventScreenProps } from '@/modules/event/types';
@@ -30,6 +32,7 @@ import { SelectionBar } from '@/modules/event/components/selection-bar';
 import { Seller } from '@/modules/event/components/seller';
 import { ShareEvent } from '@/modules/event/components/share-event';
 import { TellMe } from '@/modules/event/components/tell-me';
+import { VisitGlance } from '@/modules/event/components/visit-facts';
 import { VenueMap } from '@/modules/event/components/venue-map';
 import { WaitingRoom } from '@/modules/event/components/waiting-room';
 import { atAGlance } from '@/modules/event/helpers/know';
@@ -85,7 +88,8 @@ export function EventScreen(props: EventScreenProps) {
   }, []);
   // Said where someone is looking: at the top while they wait, at the seats once they choose
   const whileWaiting = open || closed ? null : error;
-  const glance = atAGlance(event);
+  // An outing says its age beside how hard it is
+  const glance = atAGlance(outingLevelOf(event) ? { ...event, minAge: null } : event);
   const about = (
     <>
       {event.description && <About text={event.description} />}
@@ -117,6 +121,7 @@ export function EventScreen(props: EventScreenProps) {
         <EventFacts
           icon={categoryOf(event.category).Icon}
           category={labelOf(event)}
+          venueTerm={venueTerm(event)}
           date={<WhenLines event={event} timezone={event.venue.timezone} night />}
           venue={
             <>
@@ -130,6 +135,7 @@ export function EventScreen(props: EventScreenProps) {
             </>
           }
         />
+        {!off && <VisitGlance event={event} />}
         {glance && <p className="mt-4 text-lg font-semibold">{glance}</p>}
         <div className="mt-3 flex flex-wrap gap-x-7">
           {!over && !off && <SaveEvent event={event} storeSlug={storeSlug} quiet={!known} />}

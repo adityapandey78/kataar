@@ -1,5 +1,6 @@
 import { Button } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
+import { answerPress } from '@/common/helpers/early-press';
 import { SetChips } from '@/modules/explore/components/set-chips';
 import { setFilters } from '@/modules/explore/helpers/filters';
 import { whyNothing } from '@/modules/explore/helpers/nothing';
@@ -29,7 +30,7 @@ export function NothingFound({ filters, city, counts, now, onChange }: Props) {
       {ways.length > 0 && (
         <div className="mt-8 flex flex-wrap gap-3.5">
           {ways.map(({ label, next }) => (
-            <Button key={label} onClick={() => onChange(next)}>
+            <Button key={label} ref={answerPress} onClick={() => onChange(next)}>
               {label}
             </Button>
           ))}

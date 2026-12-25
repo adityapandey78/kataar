@@ -573,7 +573,7 @@ describe('an event that its organizer cancels (e2e)', () => {
   it('cannot be changed any more', async () => {
     const { id } = (await club()).event;
     await cancel(id);
-    const changes = { description: { description: 'New words' }, poster: { pictureId: null }, explore: { onExplore: false }, type: { type: EVENT_TYPES[0] }, rules: { minAge: 18, languages: [], terms: null }, end: { endsAt: '2030-01-15T18:30:00.000Z' }, opening: { salesOpenAt: null, waitingRoom: false }, people: { performers: [{ name: 'Somebody else' }], sponsors: [] } };
+    const changes = { description: { description: 'New words' }, poster: { pictureId: null }, explore: { onExplore: false }, type: { type: EVENT_TYPES[0] }, rules: { minAge: 18, languages: [], terms: null }, end: { endsAt: '2030-01-15T18:30:00.000Z' }, opening: { salesOpenAt: null, waitingRoom: false }, people: { performers: [{ name: 'Somebody else' }], sponsors: [] }, visit: { forChildren: true } };
     for (const [what, body] of Object.entries(changes)) expect([what, (await organizer.api('PUT', `/v1/events/${id}/${what}`, body)).json<{ code: string }>().code]).toEqual([what, 'event.cancelled']);
   });
 

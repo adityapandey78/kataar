@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Json, VenueList } from '@kataar/shared';
 import { GATE_URL } from '@e2e/addresses';
-import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, pickSeat, queueOf, refuseOnce, rewrite, roomOf, type Show, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
+import { buySeat, fakeRazorpay, holdSeat, keptKeys, lookAway, openEventSignedIn, openSales, openSeats, pickSeat, queueOf, refuseOnce, rewrite, roomOf, type Show, showNewTicket, showOnSale, signInWithCode, takeSeats } from '@e2e/support';
 
 test('a buyer goes from browsing to a ticket with a changing QR code', async ({ page }) => {
   const show = await showOnSale();
@@ -18,10 +18,7 @@ test('a buyer goes from browsing to a ticket with a changing QR code', async ({ 
   await expect(pay).toBeEnabled();
   await pay.click();
 
-  // Until it knows which ticket is the new one, it leads to all of them
-  const showTicket = page.getByRole('link', { name: 'Show ticket' });
-  await expect(showTicket).toHaveAttribute('href', /\/tickets\/./);
-  await showTicket.click();
+  await showNewTicket(page);
   await page.waitForURL(`/${show.slug}/tickets/*`);
   for (const [what, value] of [['Row', 'B'], ['Seat', '4']] as const) {
     await expect(page.locator('.ticket dl > div').filter({ has: page.getByText(what, { exact: true }) }).getByRole('definition')).toHaveText(value);
@@ -64,9 +61,7 @@ test('a buyer knows who may come and where to enter before buying, and the ticke
 
   await holdSeat(page, 'A', 1);
   await page.getByRole('button', { name: 'Get tickets' }).click();
-  const showTicket = page.getByRole('link', { name: 'Show ticket' });
-  await expect(showTicket).toHaveAttribute('href', /\/tickets\/./);
-  await showTicket.click();
+  await showNewTicket(page);
   await expect(page.getByText('Enter by Gate 4')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open in Google Maps to reach Gate 4 (new tab)' })).toHaveAttribute('href', /destination=18\.94391%2C72\.82344$/);
 });
@@ -212,7 +207,7 @@ test('a buyer hears how many tickets they can still take, and is led to the ones
 
   await page.goto(show.path);
   await expect(page.getByText('Up to 2 tickets per person.')).toBeVisible();
-  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await openSeats(page);
   for (const seat of [2, 3]) await page.getByRole('gridcell', { name: new RegExp(`^Row A, seat ${seat}\\b`) }).click();
   await page.getByRole('button', { name: 'Hold 2 tickets' }).click();
   await expect(page.getByText(/^You can take 1 more ticket for this event\. Your places are still picked\./)).toBeVisible();
@@ -314,7 +309,7 @@ test('the check stands before the waiting room, and not again before the seats',
 test('a found seat is marked, and a seat that somebody else takes is named', async ({ page }) => {
   const show = await showOnSale();
   await openEventSignedIn(page, show);
-  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await openSeats(page);
   await page.getByRole('button', { name: 'Find a free seat' }).click();
   const found = page.getByRole('gridcell', { name: /^Row A, seat \d+\b/ }).and(page.locator(':focus-visible'));
   await expect(found).toHaveCount(1);

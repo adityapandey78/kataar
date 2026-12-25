@@ -12,15 +12,19 @@ interface Asking {
 
 /**
  * A change to one date of a series can be meant for all of them. `ask` finds out, then makes the change. With `coming` below two there is
- * nothing to ask. Whoever leaves the question has changed nothing (`Stopped`), and is back at the button they pressed.
+ * nothing to ask. As long as the other dates have not come it is a way to count them, because a change must not go to one date unasked.
+ * Whoever leaves the question has changed nothing (`Stopped`), and is back at the button they pressed.
  */
-export function useWhichDates(date: string, coming: number): { question: ReactNode; ask<Answer>(change: (which: WhichDates) => Promise<Answer>): Promise<Answer> } {
+export function useWhichDates(date: string, coming: number | (() => Promise<number>)): { question: ReactNode; ask<Answer>(change: (which: WhichDates) => Promise<Answer>): Promise<Answer> } {
   const [asking, setAsking] = useState<Asking | null>(null);
+  const [count, setCount] = useState(0);
   const pressed = useRef<Element | null>(null);
 
   const ask = async <Answer,>(change: (which: WhichDates) => Promise<Answer>): Promise<Answer> => {
-    if (coming < 2) return change(undefined);
     pressed.current = document.activeElement;
+    const counted = typeof coming === 'number' ? coming : await coming();
+    if (counted < 2) return change(undefined);
+    setCount(counted);
     const answered = new Promise<WhichDates>((resolve, reject) => setAsking({ answer: resolve, stop: () => reject(new Stopped()) }));
     return change(await answered);
   };
@@ -39,7 +43,7 @@ export function useWhichDates(date: string, coming: number): { question: ReactNo
   const question = (
     <ConfirmDialog
       open={asking !== null}
-      title={`Change only ${date}, or all ${plural(coming, 'coming date')}?`}
+      title={`Change only ${date}, or all ${plural(count, 'coming date')}?`}
       body="Every date keeps its own day, its tickets and its sales."
       confirmLabel="All coming dates"
       cancelLabel="Only this date"

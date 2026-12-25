@@ -56,7 +56,7 @@ export function EventFrame({ eventId, name, picture, low = false, children }: Fr
 }
 
 /** What is known of an event at a glance, or the places of it. */
-export const EventFacts = ({ icon: Icon, category, date, venue }: Record<'category' | 'date' | 'venue', ReactNode> & { /** Of the category, once it is known. */ icon?: Icon }) => (
+export const EventFacts = ({ icon: Icon, category, date, venue, venueTerm = 'Venue' }: Record<'category' | 'date' | 'venue', ReactNode> & { /** Of the category, once it is known. */ icon?: Icon; venueTerm?: string }) => (
   <>
     <p className="mt-5 flex items-center gap-3 text-lg font-semibold lg:mt-7 lg:text-xl">
       {Icon && <Icon className="size-6" />}
@@ -66,7 +66,7 @@ export const EventFacts = ({ icon: Icon, category, date, venue }: Record<'catego
       <Fact icon={Calendar} term="Date">
         {date}
       </Fact>
-      <Fact icon={Pin} term="Venue">
+      <Fact icon={Pin} term={venueTerm}>
         {venue}
       </Fact>
     </dl>

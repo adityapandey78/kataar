@@ -19,7 +19,7 @@ export function exploreWords({ state, reason }: Standing, places: string[], city
   }
 }
 
-const SHELVES: Readonly<Record<ShelfName, string>> = { weekend: '"This weekend"', fresh: '"New this week"' };
+const SHELVES: Readonly<Record<ShelfName, string>> = { weekend: '"This weekend"', picked: '"Picked by Kataar"', fresh: '"New this week"' };
 /** The longest one last. */
 const PARTS: [ListingPart, string][] = [['poster', 'poster'], ['address', 'address'], ['about', `description of at least ${TELLING_DESCRIPTION} characters`]];
 

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { OutingFacts } from '@/common/components/outing-facts';
 import { BlankPoster, Poster, PosterPile } from '@/common/components/poster';
 import { SaveOnPoster } from '@/common/components/save-event';
 import { Strokes } from '@/common/components/strokes';
@@ -18,6 +19,8 @@ interface Props {
   shape?: keyof typeof SHAPES;
   /** Instead of its day and time, where some of that is said already. */
   when?: string;
+  /** Said after the place, where `when` leaves the time out. */
+  time?: string;
   /** One below the heading it stands under. */
   as?: 'h3' | 'h4';
   /** With a sign on its poster that keeps it for later. */
@@ -35,11 +38,14 @@ const SHAPES = {
 };
 
 /** An event as a store or Explore sells it: its poster, when, where and from what price. */
-export function ShowCard({ slug, event, now, storeName, shape = 'standing', when, as: Name = 'h3', canSave = false }: Props) {
+export function ShowCard({ slug, event, now, storeName, shape = 'standing', when, time, as: Name = 'h3', canSave = false }: Props) {
   const { name, city } = event.venue;
   const grey = event.status === 'closed' || event.left === 'none';
   const { dark, paper } = paletteFor(event.id);
   const look = SHAPES[shape];
+  // Whoever strolls past a row of posters does not read five facts on each
+  const isOuting = event.level !== null && (shape === 'lying' || shape === 'large');
+  const place = [isOuting ? `Meet at ${name}` : name, city].filter(Boolean).join(', ');
   const card = (
     <Link href={`/${slug}/events/${event.id}`} className={`poster-link ${look.card}`}>
       <PosterPile seed={event.id} more={moreOf(event)} className={`${look.poster} ${grey ? 'opacity-55 grayscale' : ''}`}>
@@ -50,10 +56,17 @@ export function ShowCard({ slug, event, now, storeName, shape = 'standing', when
           {labelOf(event)}
         </p>
         <Name className={`mt-2 line-clamp-2 text-balance ${look.name}`}>{event.name}</Name>
+        {/* No list has passes in it */}
+        {isOuting && <OutingFacts event={{ ...event, isPass: false }} className="mt-1.5 text-[0.9375rem] leading-snug" />}
         <p className="mt-1 text-[0.9375rem] leading-snug text-mute">
           {when ?? cardDays(event, now)}
           <br />
-          {city ? `${name}, ${city}` : name}
+          {place}
+          {time && (
+            <>
+              , <span className="whitespace-nowrap">{time}</span>
+            </>
+          )}
         </p>
         {event.status === 'on_sale' && <Price {...event} />}
         {storeName && <p className="mt-1 text-[0.9375rem] leading-snug text-faint">by {storeName}</p>}

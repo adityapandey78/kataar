@@ -57,6 +57,20 @@ export interface ChangedEvent {
     pictureId?: string | null;
     link?: string | null;
   }[];
+  /** How hard it is. `everyone`, `easy`, `fitness` and `experience` are for outings, the other three for classes; buyers read only a word that fits the type. An outing stands under Outdoor activities once this and `weather` are said. */
+  level?: 'everyone' | 'easy' | 'fitness' | 'experience' | 'beginners' | 'practice' | 'advanced' | null;
+  included?: string[];
+  notIncluded?: string[];
+  /** What people should bring. It stands on their tickets too. */
+  bring?: string[];
+  /** What happens in bad weather. */
+  weather?: 'goes_ahead' | 'may_move' | 'may_be_off' | null;
+  /** In your own words, closed days too: "Tue to Sun, 11:00 am to 7:00 pm. Closed on Mondays." */
+  openingHours?: string | null;
+  /** Null: as usual for its type. */
+  setting?: 'indoors' | 'outdoors' | 'both' | null;
+  /** Made for them, not only allowed. Null: as usual for its type. */
+  forChildren?: boolean | null;
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
@@ -203,6 +217,16 @@ export interface Event {
     picture: Picture | null;
     link: string | null;
   }[];
+  level: 'everyone' | 'easy' | 'fitness' | 'experience' | 'beginners' | 'practice' | 'advanced' | null;
+  included: string[];
+  notIncluded: string[];
+  bring: string[];
+  weather: 'goes_ahead' | 'may_move' | 'may_be_off' | null;
+  openingHours: string | null;
+  /** Null: nobody said. */
+  setting: 'indoors' | 'outdoors' | 'both' | null;
+  /** Null: nobody said. */
+  forChildren: boolean | null;
   startsAt: string;
   endsAt: string | null;
   /** The end was filled in, and nobody has said yet that it is right. */
@@ -353,6 +377,20 @@ export interface NewEvent {
     pictureId?: string | null;
     link?: string | null;
   }[];
+  /** How hard it is. `everyone`, `easy`, `fitness` and `experience` are for outings, the other three for classes; buyers read only a word that fits the type. An outing stands under Outdoor activities once this and `weather` are said. */
+  level?: 'everyone' | 'easy' | 'fitness' | 'experience' | 'beginners' | 'practice' | 'advanced' | null;
+  included?: string[];
+  notIncluded?: string[];
+  /** What people should bring. It stands on their tickets too. */
+  bring?: string[];
+  /** What happens in bad weather. */
+  weather?: 'goes_ahead' | 'may_move' | 'may_be_off' | null;
+  /** In your own words, closed days too: "Tue to Sun, 11:00 am to 7:00 pm. Closed on Mondays." */
+  openingHours?: string | null;
+  /** Null: as usual for its type. */
+  setting?: 'indoors' | 'outdoors' | 'both' | null;
+  /** Made for them, not only allowed. Null: as usual for its type. */
+  forChildren?: boolean | null;
   /** With its offset, such as 2027-01-10T19:30:00+05:30. */
   startsAt: string;
   /** On another day for several days on one ticket. The money leaves two days later. Left out: two days after the start. */
@@ -900,7 +938,10 @@ class Events {
     return this.#client.request('GET', `/v1/events/${part(id)}`, { ...options });
   }
 
-  /** Replace a draft. */
+  /**
+   * Replace a draft.
+   * What is left out is taken back, except what `PUT /v1/events/{id}/visit` takes: that stays as it is, and null takes it back.
+   */
   change(id: string, body: ChangedEvent, query: {
     /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
     dates?: 'coming';
@@ -1092,7 +1133,7 @@ class Events {
       city: string | null;
       /** At the top of the city's page. Null: it fits no shelf at the moment. */
       top: {
-        shelf: 'weekend' | 'fresh';
+        shelf: 'weekend' | 'picked' | 'fresh';
         miss: {
           why: 'few_events';
           /** On sale in this city. */
@@ -1139,6 +1180,32 @@ class Events {
     return this.#client.request('PUT', `/v1/events/${part(id)}/rules`, { body, query, ...options });
   }
 
+  /**
+   * Say how hard an event is, what is included, what to bring and what happens in bad weather, or when it is open, also while on sale.
+   * People who already have tickets are not told, so tell them when it matters to them.
+   */
+  changeVisit(id: string, body: {
+    /** How hard it is. `everyone`, `easy`, `fitness` and `experience` are for outings, the other three for classes; buyers read only a word that fits the type. An outing stands under Outdoor activities once this and `weather` are said. */
+    level?: 'everyone' | 'easy' | 'fitness' | 'experience' | 'beginners' | 'practice' | 'advanced' | null;
+    included?: string[];
+    notIncluded?: string[];
+    /** What people should bring. It stands on their tickets too. */
+    bring?: string[];
+    /** What happens in bad weather. */
+    weather?: 'goes_ahead' | 'may_move' | 'may_be_off' | null;
+    /** In your own words, closed days too: "Tue to Sun, 11:00 am to 7:00 pm. Closed on Mondays." */
+    openingHours?: string | null;
+    /** Null: as usual for its type. */
+    setting?: 'indoors' | 'outdoors' | 'both' | null;
+    /** Made for them, not only allowed. Null: as usual for its type. */
+    forChildren?: boolean | null;
+  }, query: {
+    /** The same for every date of its series that is still to come and that it fits. Left out: this one alone. */
+    dates?: 'coming';
+  } = {}, options?: RequestOptions): Promise<Event> {
+    return this.#client.request('PUT', `/v1/events/${part(id)}/visit`, { body, query, ...options });
+  }
+
   /** How one event sells, section by section. */
   sales(id: string, options?: RequestOptions): Promise<{
     now: string;
@@ -1170,6 +1237,16 @@ class Events {
     allAges: boolean;
     languages: ('en' | 'hi' | 'as' | 'bho' | 'bn' | 'gu' | 'kn' | 'kok' | 'ks' | 'ml' | 'mr' | 'ne' | 'or' | 'pa' | 'sa' | 'sd' | 'ta' | 'te' | 'ur')[];
     terms: string | null;
+    level: 'everyone' | 'easy' | 'fitness' | 'experience' | 'beginners' | 'practice' | 'advanced' | null;
+    included: string[];
+    notIncluded: string[];
+    bring: string[];
+    weather: 'goes_ahead' | 'may_move' | 'may_be_off' | null;
+    openingHours: string | null;
+    /** Null: nobody said. */
+    setting: 'indoors' | 'outdoors' | 'both' | null;
+    /** Null: nobody said. */
+    forChildren: boolean | null;
     holdTtlSeconds: number;
     maxTicketsPerHold: number;
     maxTicketsPerPerson: number | null;

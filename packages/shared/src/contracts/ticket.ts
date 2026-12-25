@@ -1,4 +1,7 @@
+import type { EventCategory } from '../constants/event.ts';
+import type { EventType } from '../constants/event-types.ts';
 import type { Coordinates, Gate } from './place.ts';
+import type { Visit } from './visit.ts';
 
 export interface TicketView {
   id: string;
@@ -10,13 +13,16 @@ export interface TicketView {
   seat: { row: string; number: number } | null;
   /** The way in for this section. Null: any. */
   gate: Gate | null;
-  event: {
+  event: Pick<Visit, 'bring' | 'openingHours'> & {
     id: string;
     name: string;
+    category: EventCategory;
+    type: EventType | null;
+    /** A ticket for all dates of its series. */
+    isPass: boolean;
     startsAt: Date;
     endsAt: Date | null;
     endIsGuess: boolean;
-    isPass: boolean;
     doorsAt: Date | null;
     venue: string;
     city: string | null;

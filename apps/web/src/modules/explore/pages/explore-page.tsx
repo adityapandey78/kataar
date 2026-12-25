@@ -1,11 +1,13 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { type CSSProperties, useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { isListOfOutings } from '@kataar/shared';
 import { LeadEvent } from '@/common/components/lead-event';
 import { SaveOnPoster } from '@/common/components/save-event';
 import { Strokes } from '@/common/components/strokes';
 import { TextButton } from '@/common/components/text-button';
 import { LoadError } from '@/common/components/waiting';
+import { answerPress } from '@/common/helpers/early-press';
 import { leadOf } from '@/common/helpers/invitation';
 import { rememberExplore } from '@/common/hooks/use-last-explore';
 import { useViewer } from '@/common/services/auth-client';
@@ -13,6 +15,7 @@ import { BlankResults } from '@/modules/explore/components/blank-results';
 import { CategoryDrawing } from '@/modules/explore/components/category-drawing';
 import { CategoryRow } from '@/modules/explore/components/category-row';
 import { FilterMenu } from '@/modules/explore/components/filter-menu';
+import { LevelButtons } from '@/modules/explore/components/level-buttons';
 import { ListFoot } from '@/modules/explore/components/list-foot';
 import { NothingFound } from '@/modules/explore/components/nothing-found';
 import { ResultList } from '@/modules/explore/components/result-list';
@@ -23,8 +26,8 @@ import { TitleChoice } from '@/modules/explore/components/title-choice';
 import { TypeWords } from '@/modules/explore/components/type-words';
 import { Yours } from '@/modules/explore/components/yours';
 import { exploreHref, readAddress } from '@/modules/explore/helpers/address';
-import { extras, knownCity, NO_FILTERS, setFilters } from '@/modules/explore/helpers/filters';
-import { categoryOfPage, hasFilters, isSmall } from '@/modules/explore/helpers/page';
+import { categoryOfPage, cleared, extras, knownCity, setFilters } from '@/modules/explore/helpers/filters';
+import { hasFilters, isSmall, viewOf } from '@/modules/explore/helpers/page';
 import { aboutList, countInWords, fewInWords } from '@/modules/explore/helpers/title';
 import type { Filters, Results, ShelvesAnswer } from '@/modules/explore/types';
 import '@/modules/explore/explore.css';
@@ -50,6 +53,9 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
   // An error counts nothing, and the title should not forget what can be chosen
   const [counts, setCounts] = useState(results?.counts ?? null);
   if (results?.counts && results.counts !== counts) setCounts(results.counts);
+
+  // Good enough until the server says what time it is
+  const [opened] = useState(() => Date.now());
 
   const loading = !results && !error;
   // Whoever clears the box is about to type something else, also where there is little to search
@@ -83,18 +89,27 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
   const total = results?.counts?.total ?? null;
   // An empty list says itself what can be taken away
   const chips = total === 0 ? [] : extras(filters);
-  const about = aboutList(filters, results ? Date.parse(results.now) : undefined);
+  const view = viewOf(answered, results?.counts ?? null);
+  const byMonth = viewOf(filters, counts) === 'months';
+  const now = results ? Date.parse(results.now) : opened;
+  const about = aboutList(filters, now, byMonth);
   const category = categoryOfPage(filters);
   const lead = small ? leadOf(results!.events) : undefined;
-  const top = !small && shelves && (shelves.weekend || shelves.fresh.length > 0) ? shelves : null;
+  const top = !small && shelves && (shelves.weekend || shelves.picked.length > 0 || shelves.fresh.length > 0) ? shelves : null;
 
   return (
     <div className="mx-auto max-w-[84rem] px-5 pt-20 lg:px-10 lg:pt-28">
-      {/* The page that brings the events replaces this one, and would close an open list and lose what was typed */}
+      {/* The page that brings the events replaces this one, and would close an open list and lose what was typed or pressed */}
       <div inert={loading} className="contents">
         {category && <CategoryDrawing key={category} category={category} waiting={loading} />}
-        <TitleChoice heading={title} filters={filters} city={city} counts={counts} onlyCity={small} arriving={loading} onChange={go} />
+        <TitleChoice heading={title} filters={filters} city={city} counts={counts} now={now} byMonth={byMonth} onlyCity={small} arriving={loading} onChange={go} />
         {about && <p className={`mt-4 max-w-2xl text-lg text-mute ${loading ? 'rise' : ''}`} style={{ '--i': 1 } as CSSProperties}>{about}</p>}
+        {isListOfOutings(filters) && (
+          <>
+            <p className="mt-1 max-w-2xl text-lg text-mute">Each card says how hard it is. Please believe it.</p>
+            <LevelButtons filters={filters} onChange={go} />
+          </>
+        )}
         <TypeWords filters={filters} counts={counts} onChange={go} />
         {!small && (
           <>
@@ -112,13 +127,19 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
           {looking && 'Looking'}
           {!looking && results?.counts && (small && city ? fewInWords(results.counts.total, city, (shelves?.elsewhere.length ?? 0) > 0) : countInWords(results.counts, answered))}
         </output>
-        {chips.length > 0 && <SetChips set={chips} onChange={go} />}
-        {chips.length > 1 && <TextButton onClick={() => go({ ...filters, price: NO_FILTERS.price, language: NO_FILTERS.language, sort: NO_FILTERS.sort })}>Clear all</TextButton>}
+        <div inert={loading} className="contents">
+          {chips.length > 0 && <SetChips set={chips} onChange={go} />}
+          {chips.length > 1 && (
+            <TextButton ref={answerPress} onClick={() => go(cleared(filters, chips))}>
+              Clear all
+            </TextButton>
+          )}
+        </div>
       </div>
       {viewer && setFilters(filters).length === 0 && !loading && <Yours />}
       <div className="explore-results" aria-busy={looking} data-looking={looking || undefined}>
         {error && <LoadError onRetry={() => startLooking(() => router.refresh())}>{error}</LoadError>}
-        {loading && <BlankResults byDate={filters.sort === NO_FILTERS.sort} />}
+        {loading && <BlankResults view={view} />}
         {lead && (
           <div className="relative mb-12 lg:mt-10 lg:mb-20">
             <LeadEvent slug={lead.store.slug} event={lead} now={results!.now} />
@@ -132,7 +153,7 @@ export function ExplorePage({ filters: answered, query, results, shelves, error 
         {results && results.events.length > (lead ? 1 : 0) && (
           <section aria-labelledby="events">
             <h2 id="events" className={top ? 'mt-14 mb-5 text-2xl font-bold tracking-[-0.02em] lg:mt-24 lg:mb-7 lg:text-3xl' : 'sr-only'}>{results.days ? 'Everything, by date' : 'Events'}</h2>
-            <ResultList key={query} filters={answered} query={query} first={results} without={lead?.id} />
+            <ResultList key={query} view={view} filters={answered} query={query} first={results} without={lead?.id} />
           </section>
         )}
         {shelves && <Elsewhere shelves={shelves} />}

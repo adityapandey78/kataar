@@ -1,6 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import type { EventSetup } from '@kataar/shared';
+import type { EventSetup, Visit } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { events } from '@/common/db/schema/index.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -8,6 +9,7 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { agesOf, assertEndIsOpen, assertTimesFit, classify, isEndOpen } from '@/modules/catalog/domain/event-rules.js';
 import { isSameTime } from '@/modules/catalog/domain/series.js';
 import type { ChangeEndDto, ChangeRulesDto, ChangeTypeDto } from '@/modules/catalog/dto/change-event.dto.js';
+import { saidIn, type VisitDto } from '@/modules/catalog/dto/visit.dto.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
 import { SetupsService, type WhichDates } from '@/modules/catalog/services/setups.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
@@ -51,6 +53,19 @@ export class DetailsService {
       await tx.update(events).set({ minAge, allAges, languages, terms }).where(eq(events.id, before.id));
       // Somebody may have bought under the old ones, so what they were stays on record
       await this.setups.record(tx, principal, 'event.rules_changed', before.id, { minAge, minAgeBefore: before.minAge, allAges, allAgesBefore: before.allAges, languagesBefore: before.languages, termsBefore: before.terms });
+    });
+    return setup;
+  }
+
+  /** Only what differs is changed and written down: somebody may have bought when it said something else. */
+  async changeVisit(principal: Principal, eventId: string, input: VisitDto, which: WhichDates): Promise<EventSetup> {
+    assertCan(principal, 'catalog.write');
+    const said = Object.entries(saidIn(input)) as [keyof Visit, unknown][];
+    const { setup } = await this.setups.each(principal, eventId, which, async (tx, before) => {
+      const changed = said.filter(([field, value]) => !isDeepStrictEqual(value, before[field]));
+      if (changed.length === 0) return;
+      await tx.update(events).set(Object.fromEntries(changed)).where(eq(events.id, before.id));
+      await this.setups.record(tx, principal, 'event.visit_changed', before.id, Object.fromEntries(changed.flatMap(([field, value]) => [[field, value], [`${field}Before`, before[field]]])));
     });
     return setup;
   }

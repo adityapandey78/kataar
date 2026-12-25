@@ -1,5 +1,5 @@
-import { categoryOfType, EVENTS_FOR_FILTERS, EVENTS_FOR_TOOLS, type EventCategory, type EventType, type Language, SECOND_CATEGORY, TYPE_NAMES } from '@kataar/shared';
-import { extras, mostMinor, NO_FILTERS } from '@/modules/explore/helpers/filters';
+import { ASKED_SETTINGS, type AskedSetting, categoryOfType, EVENTS_FOR_FILTERS, EVENTS_FOR_TOOLS, type EventType, isListOfOutings, type Language, SECOND_CATEGORY, TYPE_NAMES } from '@kataar/shared';
+import { categoryOfPage, extras, mostMinor, NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { type Counts, type Filters, type Price, PRICES } from '@/modules/explore/types';
 
 // What a page of Explore shows beside its events. All of it depends on how much there is.
@@ -10,8 +10,19 @@ export const isStrolling = (filters: Filters): boolean => Object.entries(filters
 /** A city with so few events that all of them are in sight. Then there is nothing to search, and room for other cities. */
 export const isSmall = (filters: Filters, counts: Counts | null): boolean => filters.city !== null && isStrolling(filters) && counts !== null && counts.total > 0 && counts.total < EVENTS_FOR_TOOLS;
 
-/** What is set must be there to be taken off. */
-export const hasFilters = (filters: Filters, counts: Counts | null): boolean => counts === null || counts.total >= EVENTS_FOR_FILTERS || extras(filters).length > 0;
+/** How a list is laid out. */
+export type View = 'days' | 'weekends' | 'months' | 'posters' | 'rows';
+
+/** While nobody knows how many festivals there are, there are enough. */
+export function viewOf(filters: Filters, counts: Counts | null): View {
+  // On a poster in a row nobody reads how hard it is
+  if (filters.sort !== NO_FILTERS.sort) return isListOfOutings(filters) ? 'rows' : 'posters';
+  if (isListOfOutings(filters)) return 'weekends';
+  return filters.category === 'festival' && (counts === null || counts.months.length > 0) ? 'months' : 'days';
+}
+
+/** What is set must be there to be taken off. Festivals by month are chosen by their month. */
+export const hasFilters = (filters: Filters, counts: Counts | null): boolean => extras(filters).length > 0 || (viewOf(filters, counts) !== 'months' && (counts === null || counts.total >= EVENTS_FOR_FILTERS));
 
 /** Prices that would leave some of the events and not all. */
 export function priceChoices(counts: Counts | null, chosen: Price | null): Price[] {
@@ -20,16 +31,26 @@ export function priceChoices(counts: Counts | null, chosen: Price | null): Price
   return PRICES.filter((price) => price === chosen || (prices.lowestMinor <= mostMinor(price) && prices.highestMinor > mostMinor(price)));
 }
 
-/** The fullest first. Nobody has to choose when everything is in the same language. */
-export function languageChoices(counts: Counts | null, chosen: Language | null): Language[] {
+/** The fullest first. Nobody has to choose when everything is in the same language, and nobody chooses a trek by it. */
+export function languageChoices(counts: Counts | null, filters: Filters): Language[] {
+  if (isListOfOutings(filters)) return [];
+  const chosen = filters.language;
   const found = counts?.languages ?? [];
   if (!chosen && found.length === 1 && found[0]!.events === counts?.total) return [];
   const languages = found.map(({ language }) => language);
   return chosen && !languages.includes(chosen) ? [chosen, ...languages] : languages;
 }
 
-/** The category that this page is about, also when it is about one type of it. */
-export const categoryOfPage = ({ category, type }: Pick<Filters, 'category' | 'type'>): EventCategory | null => category ?? (type && categoryOfType(type));
+/** Some of the events and not all, or the choice would change nothing. */
+const divides = (events: number, counts: Counts | null) => counts !== null && events > 0 && events < counts.total;
+
+export function settingChoices(counts: Counts | null, chosen: AskedSetting | null): AskedSetting[] {
+  const events = new Map(counts?.settings.map((one) => [one.setting, one.events]));
+  if (!chosen && ![...events.values()].some((number) => divides(number, counts))) return [];
+  return ASKED_SETTINGS.filter((setting) => setting === chosen || events.has(setting));
+}
+
+export const asksForChildren = (counts: Counts | null, isChosen: boolean): boolean => isChosen || divides(counts?.forChildren ?? 0, counts);
 
 /** Fewer would make a list too short to be worth a word. */
 const ENOUGH_OF_TYPE = 3;

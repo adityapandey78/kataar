@@ -129,6 +129,12 @@ export const rulesSaved = (name: string): Says => ({
   unsure: unsureIfSaved(`what buyers of ${name} have to know`),
 });
 
+export const visitSaved = (name: string): Says => ({
+  done: { words: `Saved: what visitors of ${name} have to know`, spoken: `Saved. Visitors of ${name} read it within a minute.` },
+  failed: { words: `Not saved: what visitors of ${name} have to know`, spoken: `What visitors of ${name} have to know was not saved.` },
+  unsure: unsureIfSaved(`what visitors of ${name} have to know`),
+});
+
 export function venueSaved(name: string): Says {
   const { words } = unsureIfSaved(name);
   return {

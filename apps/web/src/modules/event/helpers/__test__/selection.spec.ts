@@ -8,6 +8,7 @@ const event: EventDetails = {
   seriesId: null,
   isPass: false,
   endIsGuess: false,
+  level: null, included: [], notIncluded: [], bring: [], weather: null, openingHours: null, setting: null, forChildren: null,
   name: 'Opening Night',
   poster: null,
   startsAt: '2030-01-15T14:30:00.000Z',

@@ -84,6 +84,7 @@ On one event the label is its type in the singular: Trek, Garba night. Without a
 |---|---|---|---|
 | `/` | both | First page | rebuilt |
 | `/explore` | buyer | All events on sale | new |
+| `/explore/outdoors`, `/explore/festivals` | buyer | Outings by weekend, festivals by month | section 2.3 |
 | `/explore/how` | buyer | How we order events | new |
 | `/tickets` | buyer | My tickets | exists |
 | `/tickets/stop#<code>` | whoever has the link from our mail | No more mails about tickets that come back for one event | exists |
@@ -203,18 +204,23 @@ rendered on the server, so links and search engines work.
 |---|---|---|
 | 1 | Title | A sentence whose words can be pressed: "What's on across India, any day", "Comedy in Pune, this weekend", "This weekend in Pune, all events". What is not set stands last, in grey. Under it one sentence about the category, or the dates that "this weekend" means |
 | 2 | What a word opens | "What would you like to do?": the categories with events here, the fullest first, each with its count. "Which city?": a box "City or suburb", then the cities with events. "When?": the usual days, or a calendar. On a phone a sheet from below |
-| 3 | Search and "Filters" | Box with the placeholder "Artist, event or place". While typing, pages are suggested under it: "Kinds of events", "Cities", "Events", "Artists" (a name searches for it, because nobody on stage has a page yet), "Organizers", and last "Search for "{word}"". On a phone they take all the room over the keyboard. "Filters" holds the price and the order, and shows how many are set. On a phone both stay at the top while scrolling |
+| 3 | Search and "Filters" | Box with the placeholder "Artist, event or place". While typing, pages are suggested under it: "Kinds of events", "Cities", "Events", "Artists" (a name searches for it, because nobody on stage has a page yet), "Organizers", and last "Search for "{word}"". On a phone they take all the room over the keyboard. "Filters" holds the price, the language, the place, whether it is for children and the order, and shows how many are set. On a phone both stay at the top while scrolling |
 | 4 | Kinds | "All events", then the categories with events here, each with its picture, always in the same order. One row to push on a phone. Left out when nothing is on |
 | 5 | Types | Only in a category, once two of its types have three events: "All outdoors", "Treks and hikes", "Camping" as words. Beside them the category's drawing |
 | 6 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on |
 | 7 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
-| 8 | Shelves | Only when nothing is set but a city. "This weekend", a column for each day, with "See all 71". "New this week", with "See the newest". A shelf with fewer than four events is left out |
+| 8 | Shelves | Only when nothing is set but a city. "This weekend", a column for each day, with "See all 71". "Picked by Kataar", with "Chosen by a person. Nobody paid for it." and "See the list". "New this week", with "See the newest". A shelf with fewer than four events is left out |
 | 9 | Results | By date: under their days, "Today", "Tomorrow", then "19 Saturday January". Six for each day, then "See all 38 on Saturday". By price or newest: cards, 4 to a row on wide, 3 on medium, 2 on a phone |
 | 10 | More | "Show more" while `nextCursor` is set |
 | 11 | Foot | "How we order events", to `/explore/how` |
 
 **A city with 1 to 7 events** has only the city in its title, and under it "5 events in Guwahati, soonest first. More from other cities below." No search, kinds or shelves. The next event stands large, the others under their days, and at the end "Elsewhere in India" with
 "See every city". "Filters" shows from 12 events on, or when one is set. The rules of the shelves are in `docs/decisions/phase-5.5.md`, D20.
+
+**Outdoors** (`/explore/outdoors`, or with a city: "Outdoor activities near Pune, any day"). Under the title "Each card says how hard it is. Please believe it.", and four buttons: "For everyone", "Easy", "Needs fitness", "Needs experience", each with its strokes. A press narrows the list and shows the sentence that says what the word asks of somebody.
+The list stands by weekend, "19 Weekend, Sat 19 and Sun 20 Jan", and what is on in the week under its day. A card says how hard, how long, from which age, and "Meet at Fort Gate, Pune, 5:30 am". An outing that does not say how hard it is and what happens in bad weather is on Explore, and not here (D25).
+
+**Festivals** (`/explore/festivals`): from six festivals on the list stands by month, across India, and the title says "any month". Beside each festival stands its month as 28 to 31 strokes, its own days tall and weekends half high, and a second strip when it goes on into the next month. "Which month?" offers the months with festivals. With fewer than six it is a page like every other category.
 
 **Primary action:** opening an event. No pink button on the page except "Finish paying".
 
@@ -229,7 +235,11 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 | City | "Across India", then `counts.cities` from the answer. Typing finds every city we know, also by a suburb, another name or its state | `/jaipur`; a city that only its organizer knows `city=Hampi+Bazaar` | `city` |
 | When | Any day, Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates | `/today`, `/tomorrow`, `/this-weekend`, `/next-weekend`, `/next-7-days`, or `from=2027-01-10&to=2027-01-12` | `from`, `to` as moments; `to` is the start of the day after |
 | Price | Any price, Free, Up to ₹500, Up to ₹1,000, Up to ₹2,500. Only those that leave something out here | `/free`, or `price=500`, `1000`, `2500` | `maxPriceMinor`: 0, 50000, 100000, 250000 |
-| Language | Any language, then those spoken at something here. Left out when there is only one | `language=mr` | `language` |
+| Language | Any language, then those spoken at something here. Left out when there is only one, and for outings | `language=mr` | `language` |
+| Children | For anybody, For children. Only where it leaves something out | `children=yes` | `forChildren=true` |
+| Place | Any place, Indoors, Outdoors. Only where it leaves something out | `setting=outdoors` | `setting` |
+| How hard | The four buttons of Outdoors | `level=easy` | `level` |
+| Picked by Kataar | No choice. From "See the list" on its shelf | `picked=yes` | `picked=true` |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `new` | `sort` |
 
 - Days are days in India (`Asia/Kolkata`), whatever the device says. The weekend is Saturday and Sunday; on a Sunday it is what is left of today.
@@ -279,6 +289,8 @@ does not exist. Every other way to write a list leads to its one address (`docs/
   A date at another venue says "Tue 22 Jan is at another venue", and nothing is picked. Under the dates stand the season passes, each an event with a page of its own. `/<store>/series/<id>` leads to the next date with places: the address for a printed poster.
 - Under them, if the organizer gave either: "From 18 years. In Hindi and English", in one line, because it decides whether to read on.
 - After about: **"On stage"**, the performers in the order of the bill, each with a picture or a small drawn sheet, the name, and what they do. From seven names on six stand there, and "Show all 12 names" opens the rest. Left out when nobody is named.
+- **Outings, classes and exhibitions** say more. Under date and venue an outing has its level in strokes, how long it takes and the youngest age, and from "Needs fitness" on "Trouble with heart, lungs or knees, or pregnant? Ask your doctor and the organizer before you book." An exhibition has "Open" with its hours and "One ticket, any one day you like."
+  "Good to know" begins with "Meet at", "Be there at" ("5:30 am. We leave on time."), "Back by", "How hard" ("Who it is for" for a class), "Included", "Not included", "Bring" and "If the weather is bad". What its organizer did not say is left out. A pass for several dates has no "Be there at", no "Back by" and no hours: its times are those of the first and the last.
 - After the sections: **"Good to know"**. Age ("From {n} years" or "All ages"), language, "Getting there" (venue, address, "Open in Google Maps") and "Gates", each with whom it lets in, its note and its own link.
   Then "Terms" in the organizer's words, folded after 6 lines like "About".
 - Google Maps opens in a tab of its own, with directions to the coordinates, or to the name and the address when there are none. Google hears nothing before somebody presses it.
@@ -461,6 +473,8 @@ Refund words:
 | Only past events | "Nothing coming up". "What you had before is further down. Ready for the next one?" Button "Explore events" |
 | `/<store>/tickets`, nothing from there | "No tickets from this store yet". "When you buy one, it lands here with its entry code." Button "See what this store has on" |
 | `/<store>/tickets/<id>` | Under the code, "Enter by {gate}" with how to find it, or the venue's name when any gate will do. Then the address, and "Open in Google Maps" to that gate, or to the venue |
+| `/<store>/tickets/<id>`, an outing or a class | "Meet at" in place of "Venue", and under the code "Be there at", "Back by" (neither for a pass) and "Bring" |
+| `/<store>/tickets/<id>`, an exhibition over several days | "Good for one visit, any day until Sun 17 Feb.", and "Open" with its hours |
 | `/<store>/tickets/<id>`, not theirs | "This ticket is not in your account". "It may be under another email address. You are signed in as {email}." Button "All your tickets" |
 | `/<store>/tickets/<id>`, the event is over (12 hours after its end, by the server's clock) | The ticket in grey with "Over", and no code. "This one is over. We hope it was a good one." |
 | `/tickets/stop#<code>`, from a mail | "Stop these mails?" with "Stop them", for whoever holds the link, signed in or not. Then "No more of these" |
@@ -577,8 +591,9 @@ waits here." Over "Nothing is over yet", "Events move here 12 hours after they e
 | 6 | About | The description, and "Change", which opens it in place (`catalog.write`). Not for a draft | any |
 | 6.1 | On stage | Who is on stage and who supports it, by name, or "Nobody named yet". "Change" opens the two lists of step 1 (3.7) in place (`catalog.write`), also while it sells. Whoever has a ticket already is not told. Not for a draft | any |
 | 6a | What it is | "Garba night", or the organizer's own word. "Change" opens the two fields of step 1 (3.7) in place (`catalog.write`). Not for a draft | any |
-| 6aa | Explore | Only while it sells. Where it stands: "On Explore. Buyers find it under Festivals, Dance and Pune." (or "In the full list and under Pune, but under no category."), with whether it is on a shelf of its city and why not ("Not on "This weekend", because it has no poster.") and, after the first ticket, "14 of 40 tickets sold began on Explore.", "Not on Explore yet" while we check the store or with what is missing, "Not on Explore, because you chose so", or "Off Explore for now" with our reason. "Take it off Explore" and "Show it on Explore" (`catalog.write`), but not while we keep it off | any |
+| 6aa | Explore | Only while it sells. Where it stands: "On Explore. Buyers find it under Festivals, Dance and Pune." (or "In the full list and under Pune, but under no category."; Outdoors is only named once the event says what that page asks of it), with whether it is on a shelf of its city, "Picked by Kataar" among them, and why not ("Not on "This weekend", because it has no poster.") and, after the first ticket, "14 of 40 tickets sold began on Explore.", "Not on Explore yet" while we check the store or with what is missing, "Not on Explore, because you chose so", or "Off Explore for now" with our reason. "Take it off Explore" and "Show it on Explore" (`catalog.write`), but not while we keep it off | any |
 | 6b | Good to know | "From 18 years" or "All ages", "In Hindi and English", and the terms. "Change" opens the three fields of step 1 (3.7) in place (`catalog.write`). Whoever has a ticket already is not told, and the form says so. Not for a draft | any |
+| 6c | For your visitors | What an outing, a class or an exhibition asks and says, in the words buyers read, and whether it is indoors and made for children. "Change" opens those fields of step 1 (3.7) in place (`catalog.write`). Whoever has a ticket already is not told, and the form says so. Not for a draft | any |
 | 7 | Rules | "Doors open 6:30 pm. It ends Sat 2 Jan, 10:30 pm. Online sales end when it starts.", each only if it is known. Then "Up to {maxTicketsPerHold} tickets in one order and {maxTicketsPerPerson} per person." or "..., with no limit per person." Then "Seats are held for {holdTtlSeconds / 60} minutes." | any |
 | 8 | Who got tickets | Only once there is something to tell. A row per number of tickets: "1 ticket", "412 buyers", from 5 on together as "5 tickets or more". Then "40 people came to the check for robots. 2 did not get through." and "Half of those who came in from the draw did so within 5 minutes, and the last within 31 minutes." Asked for once a minute while it sells | any |
 | 9 | Cancel this event, or this date | Last on the page, until the event is over. "Sales and tickets end at once. Everybody with an account and a ticket for this date gets an email, and whoever paid for it through Kataar gets all of it back." The last date that is not cancelled has no button while the pass for all dates still stands, but says so and leads to the pass ("Open the pass"). The button asks first (section 7), with how many people it reaches, what was not paid through Kataar, and how many pass holders get nothing back for this date (`GET /v1/events/:id/cancellation`) | `catalog.write` and `order.refund` |
@@ -713,6 +728,12 @@ leaving a field or on Continue, and disappear as soon as the field is right.
 | Doors open, "optional" | time picker, and "Clear" once it is set. A time later than the start's is that of the evening before | at most 12 hours before the start | Doors have to open before the start. / Doors can open 12 hours before the start at most. |
 | Poster, "optional" | a file, chosen or dropped, with the poster as it is beside it. While it is sent: how much of it is gone, then "Checking your picture", and "Stop". It goes on during the next steps, and saving waits for it. Hint "JPEG, PNG or WebP, up to 10 MB. Upright, 4 to 5, looks best. Without one we draw a poster for you.", or that a small one is shown at its own size | JPEG, PNG or WebP, 10 MB | This file is not a picture we can use. Send a JPEG, PNG or WebP. / This file is larger than 10 MB. |
 | About, "optional" | text area, 2,000, hint "Plain text. What happens, who it is for, how long it lasts." | at most 2,000 | Use at most 2,000 characters. |
+| How hard is it? | four cards, each with the sentence buyers read: "For everyone", "Easy", "Needs fitness", "Needs experience". For a class "Who is it for?": "Beginners welcome", "Some practice", "Advanced" | only for outings and classes. The listing check asks an outing for it | |
+| What is included? / What is not included? / What should people bring? | text, split at commas | only for outings and classes. 20 things at most, 80 characters each | Use at most 20 of them. / Use at most 80 characters for each. Commas separate them. |
+| What if the weather is bad? | three cards: "It goes ahead", "It may move", "It may be called off" | only for outings. The listing check asks for it | |
+| Opening hours | text, 200 | needed, only for exhibitions, fairs and the like | Tell people when it is open. |
+| Indoors, outdoors or both? | three chips, as usual for its type until somebody chooses | | |
+| Is it for children? | Yes, No, as usual for its type. Hint "Made for them, not only allowed." | | |
 | Who is on stage?, optional | "Add a performer": name (80), what they do (80), a picture. Buttons move one up or down in the bill, and "Remove" has an "Undo". 30 at most | each name once | Two fields say the same name. / Type the name, or remove it. |
 | Who supports it?, optional | "Add a sponsor": the same, and their page. "https://" is added when it was left out. 12 at most. Under both, once somebody is named: "Add only names and pictures you have permission to use, from the person or whoever speaks for them." | `https` | Use a whole address, such as https://example.com. |
 | Youngest age | a number, hint "Buyers read it before they pay.", and under it the chip "All ages may come", which empties it. With neither, buyers read "All ages" and the listing check goes on asking | 1 to 99 | Use a number from 1 to 99. |
@@ -1053,6 +1074,7 @@ A delivery is a row: event in words ("Booking confirmed", "Test"), time, state, 
 | | `member.removed` | removed {name}, or left the team when it was themselves |
 | Organization | `organization.created`, `organization.updated` | opened the store, renamed the organization to {name} |
 | Kataar | `organization.checked`, `organization.check_open`, `event.taken_off_explore`, `event.back_on_explore`, `event.sales_stopped`, `event.stop_lifted` | "checked the store. Explore shows its events", "stopped the sales of {event}. {reason}", and so on |
+| | `event.picked`, `event.unpicked` | picked {event} for a list on Explore, or took it off that list |
 | | `event.explore_changed` | let Explore show {event}, or took it off |
 | | `organization.profile_changed` | changed what buyers read about who sells |
 | Payouts | `payout.created`, `payout.failed` | made a payout of {amount}, could not send a payout of {amount} |
@@ -1120,6 +1142,7 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 | `POST /v1/venues`, `POST /v1/events`, `GET /v1/events/:id`, `POST /v1/events/:id/publish` | as today | exist, with `city`, `type` or `suggestedType`, and `description`. `category` alone still works |
 | `PUT /v1/events/:id/people` | `catalog.write`, writes `event.people_changed` | exists, also while on sale. `performers` and `sponsors`, whole each time, in their order. An entry sent with its `id` stays the same one, and one without `pictureId` keeps its picture. `?dates=coming` for a series. With an old `version` 409 `event.changed`. 422 `event.name_twice`, `media.not_ready` |
 | `PUT /v1/events/:id/rules` | `catalog.write`, writes `event.rules_changed` | exists, also while on sale. `minAge`, `languages`, `terms` |
+| `PUT /v1/events/:id/visit` | `catalog.write`, writes `event.visit_changed` | exists, also while on sale. `level`, `included`, `notIncluded`, `bring`, `weather`, `openingHours`, `setting`, `forChildren`. What is left out stays, and null takes back |
 | `GET`, `PUT /v1/organizer-profile` | any member reads, `organization.update` saves, so no API key can | exists. Legal name, address, email, phone, GSTIN |
 | `PUT /v1/events/:id/type` | `catalog.write` | exists, also while on sale. `type`, or `suggestedType` when none fits; answers the event |
 | `POST /v1/events/:id/cancel` | `catalog.write` and `order.refund`, people only, writes `event.cancelled` | exists. 202 with the event. 403 `event.cancel_needs_person`, 409 `event.not_published`, `event.over`, `series.cancel_pass_first` with `details.passId` |
@@ -1418,6 +1441,10 @@ Shared components in `apps/web/src/common/components`, used by both sides. Lists
 | Explore | When | word of the title, list, then date range | Any day (default), Today, Tomorrow, This weekend, Next weekend, Next 7 days, Choose dates |
 | Explore | Price | one of several, under "Filters" | Any price (default), Free, Up to ₹500, ₹1,000, ₹2,500 |
 | Explore | Language | one of several, under "Filters" | Any language (default), then those here |
+| Explore | Children | one of several, under "Filters" | For anybody (default), For children |
+| Explore | Place | one of several, under "Filters" | Any place (default), Indoors, Outdoors |
+| Outdoors | How hard | four buttons under the title | For everyone, Easy, Needs fitness, Needs experience. None is the default |
+| Festivals | Month | word of the title, list | Any month (default), then those with festivals |
 | Explore | Sort | one of several, under "Filters" | Soonest first (default), Lowest price first, Newly added |
 | Create event | What is it? | select with search | none chosen |
 | Create event | Date, Start time | date picker, time picker | none chosen |

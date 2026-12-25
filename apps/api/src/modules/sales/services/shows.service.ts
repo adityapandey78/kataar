@@ -7,7 +7,7 @@ import { peopleOf } from '@/common/db/event-people.js';
 import { isCancelled, isOver } from '@/common/db/event-times.js';
 import { exploreColumns } from '@/common/db/explore-state.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
-import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, placesOf, posterOf, ticketTypes, ticketWaits, venues, venueSections } from '@/common/db/schema/index.js';
+import { bookings, events, eventSeats, eventSections, gaBuckets, holdGaItems, holds, placesOf, posterOf, ticketTypes, ticketWaits, venues, venueSections, visitOf } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -65,7 +65,7 @@ export class ShowsService {
       if (!show) throw new NotFoundException('Event not found');
       const { doorsAt, endIsGuess, description, category, type, suggestedType, minAge, allAges, languages, terms, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson } = events;
       const [setup] = await tx
-        .select({ doorsAt, endIsGuess, description, category, type, suggestedType, minAge, allAges, languages, terms, holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson, place: { venueId: venues.id, city: venues.city, address: venues.address } })
+        .select({ doorsAt, endIsGuess, description, category, type, suggestedType, minAge, allAges, languages, terms, ...visitOf(events), holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson, place: { venueId: venues.id, city: venues.city, address: venues.address } })
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .where(eq(events.id, eventId));

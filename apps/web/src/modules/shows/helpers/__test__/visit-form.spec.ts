@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { EMPTY_VISIT, NOTHING_SAID, visitBody, visitErrors, type VisitForm, visitFormOf } from '@/modules/shows/helpers/visit-form';
+
+const TREK = { type: 'treks', category: 'outdoors' } as const;
+const CLASS = { type: 'cooking', category: 'workshop' } as const;
+const SHOW = { type: 'art-and-photography', category: 'exhibition' } as const;
+const PLAY = { type: 'plays', category: 'theatre' } as const;
+const typed: VisitForm = { level: 'easy', included: ' bus, breakfast ,, guide,bus', notIncluded: 'lunch', bring: 'water\nshoes with grip', weather: 'may_move', openingHours: ' Every day ', setting: 'both', forChildren: true };
+
+describe('the questions for outings, classes and exhibitions', () => {
+  it('sends things as a list, each once, and what is typed without spaces around it', () => {
+    expect(visitBody(typed, TREK)).toEqual({ level: 'easy', included: ['bus', 'breakfast', 'guide'], notIncluded: ['lunch'], bring: ['water', 'shoes with grip'], weather: 'may_move', setting: 'both', forChildren: true });
+  });
+
+  it('says nothing about what this type is not asked, because the API keeps that for when the type is put right', () => {
+    expect(visitBody(typed, CLASS)).toEqual({ included: ['bus', 'breakfast', 'guide'], notIncluded: ['lunch'], bring: ['water', 'shoes with grip'], setting: 'both', forChildren: true });
+    expect(visitBody(typed, SHOW)).toEqual({ openingHours: 'Every day', setting: 'both', forChildren: true });
+    expect(visitBody(typed, PLAY)).toEqual({ setting: 'both', forChildren: true });
+  });
+
+  it('takes back what it is asked and nobody answers, and a level for another one that is chosen', () => {
+    expect(visitBody(EMPTY_VISIT, TREK)).toEqual({ level: null, included: [], notIncluded: [], bring: [], weather: null, setting: null, forChildren: null });
+    expect(visitBody({ ...EMPTY_VISIT, level: 'beginners' }, CLASS)).toMatchObject({ level: 'beginners' });
+    expect(visitBody(EMPTY_VISIT, CLASS)).toMatchObject({ level: null });
+  });
+
+  it('is filled again with what was saved', () => {
+    const saved = visitBody(typed, TREK);
+    expect(visitBody(visitFormOf({ ...NOTHING_SAID, ...saved }), TREK)).toEqual(saved);
+  });
+
+  it('needs opening hours only for what people drop in to, and never an answer about an outing', () => {
+    expect(visitErrors(EMPTY_VISIT, SHOW)).toEqual({ openingHours: 'Tell people when it is open.' });
+    for (const kind of [TREK, CLASS, PLAY]) expect(visitErrors(EMPTY_VISIT, kind)).toEqual({});
+  });
+
+  it('says when something is too long or too much, where it is asked', () => {
+    const long = { ...EMPTY_VISIT, included: 'x'.repeat(81), bring: Array.from({ length: 21 }, (_, i) => `Thing ${i}`).join() };
+    expect(visitErrors(long, TREK)).toEqual({ included: 'Use at most 80 characters for each. Commas separate them.', bring: 'Use at most 20 of them.' });
+    expect(visitErrors(long, PLAY)).toEqual({});
+  });
+});

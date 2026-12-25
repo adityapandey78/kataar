@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { Json, ShowDates } from '@kataar/shared';
 import { API_URL } from '@e2e/addresses';
-import { choose, chooseDay, holdBack, openDashboard, openEventSignedIn, type Show, showOnSale, signInFromHere, signInWithCode } from '@e2e/support';
+import { choose, chooseDay, holdBack, openDashboard, openEventSignedIn, openSeats, type Show, showOnSale, signInFromHere, signInWithCode } from '@e2e/support';
 import { floorOnly } from '@e2e/venues';
 
 /** Tuesdays at 8 pm in India. */
@@ -116,7 +116,7 @@ test('a seat that was picked goes along to another date, and is held there', asy
   const show = await weekly();
   const [first, second] = await datesOf(show);
   await openEventSignedIn(page, show);
-  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await openSeats(page);
   await page.getByRole('gridcell', { name: /^Row B, seat 3\b/ }).click();
   await page.getByRole('dialog', { name: 'Stalls' }).getByRole('button', { name: 'Done' }).click();
   await dateTicket(page, '22').check({ force: true });
@@ -249,6 +249,18 @@ test('a change is made for one date or for all, and leaving the question changes
   await say('Bring two litres of water.');
   await question.getByRole('button', { name: 'All coming dates' }).click();
   await expect.poll(async () => (await words()).map((text) => text === 'Bring two litres of water.')).toEqual([true, true, true]);
+});
+
+test('whoever saves before the other dates have come is asked all the same', async ({ page }) => {
+  const show = await weekly();
+  const comes = await holdBack(page, /\/v1\/events\/[^/]+\/dates$/);
+  await openDashboard(page, show, `/shows/${show.eventId}`);
+  const about = page.getByRole('region', { name: 'About' });
+  await about.getByRole('button', { name: /^(Change|Add)/ }).click();
+  await about.getByRole('textbox').fill('Bring water.');
+  await about.getByRole('button', { name: 'Save' }).click();
+  comes();
+  await expect(page.getByRole('alertdialog', { name: 'Change only Tue 15 Jan, or all 3 coming dates?' })).toBeVisible();
 });
 
 test('an organizer adds dates to an event on sale, and reads why there is no pass for them', async ({ page }) => {

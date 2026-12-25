@@ -13,6 +13,9 @@ const PUNE = 'Pune-discover';
 const KOCHI = 'Kochi-discover';
 const GOA = 'Goa-discover';
 
+/** Without these an outing does not stand under Outdoors. */
+const READY = { level: 'easy', weather: 'goes_ahead' };
+
 const show = (by: Organizer, name: string, city: string, priceMinor: number, more: Record<string, unknown> = {}) =>
   publishedEvent(by.api, { ...standingClub(50), name: `${name} Hall`, city }, { name, maxTicketsPerHold: 50, ...more }, priceMinor);
 
@@ -80,6 +83,8 @@ describe('discovering events (e2e)', () => {
       status: 'on_sale',
       category: 'music',
       type: null,
+      level: null,
+      minAge: null,
       venue: { name: 'Raga Dawn Hall', city: PUNE, timezone: 'Asia/Kolkata' },
       cheapest: { priceMinor: 51_770, currency: 'INR' },
       store: { name: 'lantern org', slug: expect.any(String) },
@@ -351,8 +356,8 @@ describe('discovering events (e2e)', () => {
 
   it('finds one type alone, with what else there is', async () => {
     const place = 'Alwar-discover';
-    await show(first, 'Fort Trek', place, 0, { type: 'treks' });
-    await show(first, 'River Camp', place, 0, { type: 'camping' });
+    await show(first, 'Fort Trek', place, 0, { type: 'treks', ...READY });
+    await show(first, 'River Camp', place, 0, { type: 'camping', ...READY });
     await show(second, 'Ring of Lamps', place, 0, { type: 'garba' });
     const { events, counts } = await discover({ city: place, type: 'treks' });
     expect(events.map(({ name }) => name)).toEqual(['Fort Trek']);
@@ -370,9 +375,12 @@ describe('discovering events (e2e)', () => {
     };
 
     beforeAll(async () => {
-      await show(first, 'Quasar Climb', 'Dibrugarh', 0, { type: 'treks', startsAt: '2030-07-02T03:30:00.000Z' });
-      await show(first, 'Quasar Ascent', 'Dibrugarh', 0, { type: 'treks', startsAt: '2030-07-03T03:30:00.000Z' });
-      await show(first, 'Quasar Camp', 'Dibrugarh', 0, { type: 'camping', startsAt: '2030-07-04T03:30:00.000Z' });
+      await show(first, 'Quasar Climb', 'Dibrugarh', 0, { ...READY, type: 'treks', startsAt: '2030-07-02T03:30:00.000Z' });
+      await show(first, 'Quasar Ascent', 'Dibrugarh', 0, { ...READY, type: 'treks', startsAt: '2030-07-03T03:30:00.000Z' });
+      await show(first, 'Quasar Camp', 'Dibrugarh', 0, { ...READY, type: 'camping', startsAt: '2030-07-04T03:30:00.000Z' });
+      // Outings that say neither how hard they are nor what happens in the rain: in their city, and not in a list of outings
+      await show(first, 'Silent Climb', 'Dibrugarh', 0, { type: 'treks', startsAt: '2030-07-05T03:30:00.000Z' });
+      await show(first, 'Silent Slide', 'Longwa-discover', 0, { type: 'adventure-sports', startsAt: '2030-07-05T03:30:00.000Z' });
       await show(second, 'Quasar Night', 'Leh', 0, { type: 'stand-up', startsAt: '2030-07-01T03:30:00.000Z' });
       await publishedEvent(second.api, { ...standingClub(50), name: 'Somewhere Hall' }, { name: 'Quasar Nowhere', startsAt: '2030-06-30T03:30:00.000Z' }, 0);
       await show(second, 'Leh Quasar', 'Kargil', 0, { type: 'stand-up', startsAt: '2030-07-09T03:30:00.000Z' });
@@ -381,7 +389,7 @@ describe('discovering events (e2e)', () => {
       await approve(over);
       const { event } = await show(over, 'Quasar Past', 'Leh', 0, { type: 'treks', startsAt: '2030-06-01T03:30:00.000Z' });
       await ownerQuery(`UPDATE events SET status = 'closed' WHERE id = $1`, [event.id]);
-      for (const [city, type] of [['Zunheboto-discover', 'treks'], ['zunheboto-discover', 'camping']] as const) await show(first, 'Hill Walk', city, 0, { type });
+      for (const [city, type] of [['Zunheboto-discover', 'treks'], ['zunheboto-discover', 'camping']] as const) await show(first, 'Hill Walk', city, 0, { ...READY, type });
       t.clock.advance(16);
     });
 
@@ -393,7 +401,8 @@ describe('discovering events (e2e)', () => {
     });
 
     it('knows cities, also by another name and without an event', async () => {
-      expect((await suggest({ q: 'dibr' })).cities).toEqual([{ name: 'Dibrugarh', events: 3 }]);
+      expect((await suggest({ q: 'dibr' })).cities).toEqual([{ name: 'Dibrugarh', events: 4 }]);
+      expect((await suggest({ q: 'longwa-disc' })).cities).toEqual([{ name: 'Longwa-discover', events: 1 }]);
       // Only its organizers know this one, and each writes it differently
       expect((await suggest({ q: 'zunheboto-disc' })).cities).toEqual([{ name: expect.stringMatching(/^zunheboto-discover$/i), events: 2 }]);
       expect((await suggest({ q: 'kavaratti' })).cities).toEqual([{ name: 'Kavaratti', events: 0 }]);
@@ -423,6 +432,8 @@ describe('discovering events (e2e)', () => {
 
     it('says what to try before anything is typed, and nothing for signs alone', async () => {
       expect(await suggest({ city: 'Dibrugarh' })).toEqual({ city: 'Dibrugarh', kinds: [{ category: 'outdoors', type: 'treks', events: 2 }, { category: 'outdoors', type: 'camping', events: 1 }], cities: [], events: [], stores: [], performers: [] });
+      // Nothing to try there, although something is on
+      expect((await suggest({ city: 'Longwa-discover' })).kinds).toEqual([]);
       expect((await suggest({ q: '?!' })).events).toEqual([]);
     });
 
@@ -437,7 +448,7 @@ describe('discovering events (e2e)', () => {
     t.clock.advance(16);
     const before = await all();
     expect(before.events).toContainEqual({ store: first.slug, id: event.id });
-    expect(before.groups.filter(({ city }) => city === 'Itanagar')).toEqual([{ city: 'Itanagar', category: expect.any(String), type: null, events: 1 }]);
+    expect(before.groups.filter(({ city }) => city === 'Itanagar')).toEqual([{ city: 'Itanagar', category: expect.any(String), type: null, events: 1, outings: 0 }]);
     t.clock.advance(60);
     const after = await all();
     expect(after.events).not.toContainEqual({ store: first.slug, id: event.id });

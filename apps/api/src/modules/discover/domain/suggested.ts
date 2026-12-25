@@ -1,4 +1,4 @@
-import { alsoShownIn, citiesStarting, cityNamed, type OnSaleGroup, type Suggestions, wordsOf } from '@kataar/shared';
+import { alsoShownIn, citiesStarting, cityNamed, isListOfOutings, type OnSaleGroup, type Suggestions, wordsOf } from '@kataar/shared';
 import { type Kind, kindsLike } from '@/modules/discover/domain/search-terms.js';
 
 export const MOST_OF_EACH = 3;
@@ -12,20 +12,24 @@ export function wanted(words: string[]): Kind[] {
   return kinds.length > 0 ? kinds : kindsLike(words.slice(0, -1));
 }
 
+/** As many of them as the list of this kind shows. */
+const listedIn = (kind: Kind, group: OnSaleGroup): number => (isListOfOutings(kind) ? group.outings : group.events);
+
 /** To try, before anything is typed. */
 export function fullest(groups: OnSaleGroup[]): Kind[] {
   const kinds = new Map<string, Kind & { events: number }>();
-  for (const { category, type, events: more } of groups) {
-    if (type) kinds.set(type, { category, type, events: (kinds.get(type)?.events ?? 0) + more });
+  for (const group of groups) {
+    const { category, type } = group;
+    if (type) kinds.set(type, { category, type, events: (kinds.get(type)?.events ?? 0) + listedIn({ category, type }, group) });
   }
-  return [...kinds.values()].toSorted((a, b) => b.events - a.events || a.type!.localeCompare(b.type!));
+  return [...kinds.values()].filter(({ events }) => events > 0).toSorted((a, b) => b.events - a.events || a.type!.localeCompare(b.type!));
 }
 
 export const kindsIn = (groups: OnSaleGroup[], kinds: Kind[]): Suggestions['kinds'] =>
   kinds.slice(0, MOST_OF_EACH).map(({ category, type }) => {
     const types = alsoShownIn(category);
     const isOne = (group: OnSaleGroup) => (type ? group.type === type : group.category === category || (group.type !== null && types.includes(group.type)));
-    return { category, type, events: groups.filter(isOne).reduce((sum, group) => sum + group.events, 0) };
+    return { category, type, events: groups.filter(isOne).reduce((sum, group) => sum + listedIn({ category, type }, group), 0) };
   });
 
 /** Those we know, also when nothing is on there, and those that only their organizers know. */

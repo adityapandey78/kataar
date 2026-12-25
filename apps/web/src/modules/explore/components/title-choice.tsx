@@ -3,6 +3,7 @@ import { WordChoice, WordDays } from '@/common/components/controls';
 import { type DayRange, todayIn } from '@/common/helpers/calendar';
 import { ANY, categoryChoices, cityChoices, ofCategory } from '@/modules/explore/helpers/choices';
 import { WHEN_NAMES } from '@/modules/explore/helpers/filters';
+import { monthChoices, monthOf, wholeMonth } from '@/modules/explore/helpers/months';
 import { type TitlePart, titleParts } from '@/modules/explore/helpers/title';
 import { type Counts, type Filters, NAMED_DAYS, type NamedDays } from '@/modules/explore/types';
 
@@ -17,6 +18,9 @@ interface Props {
   /** The name we know for the chosen city. */
   city: string | null;
   counts: Counts | null;
+  now: number;
+  /** Its days are chosen by the month. */
+  byMonth?: boolean;
   /** With a handful of events only another city is worth a press. */
   onlyCity?: boolean;
   /** The page is on its way. The one that replaces it must not do this again. */
@@ -25,8 +29,8 @@ interface Props {
 }
 
 /** What this list is, in a sentence. Its words are also what changes it. */
-export function TitleChoice({ heading, filters, city, counts, onlyCity = false, arriving = false, onChange }: Props) {
-  const parts = titleParts(filters, city).filter(({ part }) => !onlyCity || part !== 'when');
+export function TitleChoice({ heading, filters, city, counts, now, byMonth = false, onlyCity = false, arriving = false, onChange }: Props) {
+  const parts = titleParts(filters, city, now, byMonth).filter(({ part }) => !onlyCity || part !== 'when');
   const sentence = parts.map(({ before, words }) => before + words).join('');
   const longest = Math.max(...sentence.split(' ').map((one) => one.length));
   const word = ({ part, words, set }: TitlePart) => {
@@ -60,6 +64,18 @@ export function TitleChoice({ heading, filters, city, counts, onlyCity = false, 
           />
         );
       case 'when':
+        if (byMonth) {
+          return (
+            <WordChoice
+              title="Which month?"
+              shown={words}
+              set={set}
+              value={monthOf(filters.when) ?? ANY}
+              find={() => monthChoices(counts?.months ?? [], monthOf(filters.when), todayIn('Asia/Kolkata', now))}
+              onChange={(month) => onChange({ ...filters, when: month ? wholeMonth(month) : null })}
+            />
+          );
+        }
         return (
           <WordDays
             title="When?"

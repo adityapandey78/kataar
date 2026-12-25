@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Json } from '@kataar/shared';
-import { holdSeat, openDashboard, openEventSignedIn, refuseOnce, type Show, showOnSale, signInFromHere, signInWithCode, takeSeats } from '@e2e/support';
+import { holdSeat, openDashboard, openEventSignedIn, openSeats, refuseOnce, type Show, showNewTicket, showOnSale, signInFromHere, signInWithCode, takeSeats } from '@e2e/support';
 import { floorOnly } from '@e2e/venues';
 
 // What a buyer needs besides buying: the calendar, a link for a friend, a list for later, and a word when places come back
@@ -66,7 +66,7 @@ test('a calendar is told no end that only a form has filled in, and nothing of a
   await page.getByRole('button', { name: 'One more' }).click();
   await page.getByRole('button', { name: 'Hold 1 ticket' }).click();
   await page.getByRole('button', { name: 'Get tickets' }).click();
-  await page.getByRole('link', { name: 'Show ticket' }).click();
+  await showNewTicket(page);
   await expect(page.getByRole('img', { name: 'Entry code' })).toBeVisible();
   await expect(calendarLinks(page).own).toHaveCount(0);
   await page.goto(pass);
@@ -408,7 +408,7 @@ test('the link in the mail stops it after a press, for whoever is not signed in'
 /** Seat A1 and a place on the floor. */
 async function pick(page: Page) {
   await page.getByRole('group', { name: 'Tickets for Floor' }).getByRole('button', { name: 'One more' }).click();
-  await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+  await openSeats(page);
   await page.getByRole('gridcell', { name: /^Row A, seat 1\b/ }).click();
 }
 

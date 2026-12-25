@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
-import { buySeat, canAnswer, fakeRazorpay, holdBack, holdBackCode, holdSeat, lastMailTo, linkIn, openEventSignedIn, pickSeat, sayInTitle, showOnSale, signInWithCode, signUp, uniqueEmail } from '@e2e/support';
+import { buySeat, canAnswer, fakeRazorpay, holdBack, holdBackCode, holdSeat, lastMailTo, linkIn, openEventSignedIn, openSeats, pickSeat, sayInTitle, showOnSale, signInWithCode, signUp, uniqueEmail } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 // What someone sees while a page waits for an answer, and when none comes
@@ -175,7 +175,7 @@ test.describe('an event whose seat map is slow', () => {
     await page.route(SEAT_MAP, (route) => route.abort());
     await page.reload();
     await says(page, 'The map did not load. You can still choose from the list.');
-    await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
+    await openSeats(page);
     const seats = page.getByRole('dialog', { name: 'Stalls' });
     await expect(seats.getByRole('alert')).toContainText('The seats did not load');
     await page.unroute(SEAT_MAP);

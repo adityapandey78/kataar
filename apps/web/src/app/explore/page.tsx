@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { api, messageOf } from '@/common/services/api';
 import { discoverQuery, knownCity, parseFilters } from '@/modules/explore/helpers/filters';
 import { exploreHref } from '@/modules/explore/helpers/address';
-import { isStrolling } from '@/modules/explore/helpers/page';
+import { isStrolling, viewOf } from '@/modules/explore/helpers/page';
 import { isForSearchEngines, searchText, searchTitle } from '@/modules/explore/helpers/search-engines';
 import { ExplorePage } from '@/modules/explore/pages/explore-page';
 import type { Filters, Results, ShelvesAnswer } from '@/modules/explore/types';
@@ -29,7 +29,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   const { results } = await ask(discoverQuery(filters, Date.now()));
   const counts = results?.counts ?? null;
   const city = knownCity(filters.city, counts?.cities ?? []);
-  const title = searchTitle(filters, city);
+  const title = searchTitle(filters, city, results ? Date.parse(results.now) : Date.now(), counts !== null && viewOf(filters, counts) === 'months');
   const description = searchText(filters, city, counts);
   const url = exploreHref(filters);
   return {

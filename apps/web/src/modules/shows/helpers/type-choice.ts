@@ -1,4 +1,4 @@
-import { categoryOfType, distance, EVENT_TYPES, type EventCategory, type EventType, phrasesOf, SECOND_CATEGORY, TYPE_NAMES, TYPE_WORDS, wordsOf } from '@kataar/shared';
+import { categoryOfType, distance, EVENT_TYPES, type EventCategory, type EventType, isUnderOutdoors, phrasesOf, SECOND_CATEGORY, TYPE_NAMES, TYPE_WORDS, type Visit, wordsOf } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
 import { categoryOf } from '@/common/helpers/event-label';
 import type { Option } from '@/common/helpers/listbox';
@@ -19,11 +19,15 @@ export function choiceLabel(type: TypeChoice): string | null {
   }
 }
 
-/** Where buyers find it: Festivals, and Dance. */
+/** Where buyers look for it: Festivals, and Dance. */
 export function placesOf({ type, category }: { type: EventType | null; category: EventCategory }): string[] {
   const second = type && SECOND_CATEGORY[type];
   return [category, ...(second ? [second] : [])].map((place) => categoryOf(place).many);
 }
+
+/** Where they find it as it is. The page of outings asks for two answers. */
+export const standsIn = (event: { type: EventType | null; category: EventCategory } & Pick<Visit, 'level' | 'weather'>): string[] =>
+  placesOf(event).filter((place) => place !== CATEGORIES.outdoors.many || isUnderOutdoors(event));
 
 /** What buyers will read on it. A word of the organizer's own is only for us. */
 export const typeLabel = (type: TypeChoice): string => type && (type === SOMETHING_ELSE ? CATEGORIES.other : TYPE_NAMES[type]).one;

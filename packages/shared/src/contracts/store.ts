@@ -1,10 +1,12 @@
 import type { EventCategory, PlacesLeft, PublicEventStatus, SectionKind } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
 import type { Language } from '../constants/languages.ts';
+import type { OutingLevel } from '../constants/visit.ts';
 import type { Picture } from './media.ts';
 import type { OrganizerProfile } from './organizer-profile.ts';
 import type { EventPeople } from './people.ts';
 import type { Coordinates, Gate } from './place.ts';
+import type { Visit } from './visit.ts';
 
 export interface EventSummary {
   id: string;
@@ -35,6 +37,10 @@ export interface OtherDates {
 }
 
 export interface ListedEvent extends EventSummary {
+  /** Only of an outing. Null: nobody said. */
+  level: OutingLevel | null;
+  /** Null: all ages. */
+  minAge: number | null;
   /** Null: it is no part of a series. A list has one card for all dates of one. */
   series: OtherDates | null;
   /** What a buyer pays for it in full, booking fee and GST included. */
@@ -88,7 +94,7 @@ export interface EventSection {
   currency: string;
 }
 
-export interface EventDetails extends EventSummary, EventPeople {
+export interface EventDetails extends EventSummary, EventPeople, Visit {
   /** Null: it stands alone. */
   seriesId: string | null;
   /** A ticket for all dates of its series. */

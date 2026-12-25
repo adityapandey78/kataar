@@ -7,6 +7,7 @@ import type { PaymentProviderName } from '../constants/payments.ts';
 import type { ExploreStanding } from './catalog.ts';
 import type { Picture } from './media.ts';
 import type { EventPeople } from './people.ts';
+import type { Visit } from './visit.ts';
 
 // What the organizer app shows about shows, orders and money. Amounts are in the currency's smallest unit.
 
@@ -78,7 +79,7 @@ export interface Receipt {
   yoursMinor: number;
 }
 
-export interface ShowSales extends EventPeople {
+export interface ShowSales extends EventPeople, Visit {
   now: Date;
   show: ShowRow;
   doorsAt: Date | null;

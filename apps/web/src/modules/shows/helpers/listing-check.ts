@@ -1,11 +1,13 @@
-import { categoryOfType, listingCheck, type ListingFacts, type ListingPoint, MAX_AGE, TELLING_DESCRIPTION, TYPE_NAMES } from '@kataar/shared';
+import { levelOf, listingCheck, type ListingFacts, type ListingPoint, MAX_AGE, TELLING_DESCRIPTION, TYPE_NAMES } from '@kataar/shared';
+import { LEVEL_WORDS, WEATHER_WORDS } from '@/common/constants/visit';
 import { ageInWords } from '@/common/helpers/age';
 import { categoryOf } from '@/common/helpers/event-label';
 import { eventDate, formatCount, formatDayTime, plural } from '@/common/helpers/format';
 import { languagesInWords } from '@/common/helpers/languages';
 import type { Sales } from '@/common/services/sales';
-import { type EventForm, kindOf } from '@/modules/shows/helpers/event-form';
+import { type EventForm, eventKindOf } from '@/modules/shows/helpers/event-form';
 import { endOf, timeErrors, type TimesForm, timesFrom } from '@/modules/shows/helpers/form-times';
+import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 import type { Venue } from '@/modules/shows/services/shows-api';
 
@@ -22,20 +24,20 @@ export interface Listing {
 
 /** Only for a form whose details are finished. */
 export function listingOfForm(form: EventForm, { address, timezone }: Venue): Listing {
-  const { type = null, suggestedType = null } = { type: undefined, suggestedType: undefined, ...kindOf(form) };
   const minAge = wholeNumber(form.minAge, MAX_AGE);
   const end = endOf(form, timezone);
   return {
     facts: {
-      type,
-      category: type ? categoryOfType(type) : 'other',
-      suggestedType,
+      ...eventKindOf(form),
+      suggestedType: form.type === SOMETHING_ELSE ? form.ownType.trim() : null,
       hasPoster: form.poster !== null,
       aboutLength: form.about.trim().length,
       address,
       endIsSaid: form.endTime !== null,
       ageIsSaid: minAge !== null || form.allAges,
       languages: form.languages,
+      level: form.visit.level,
+      weather: form.visit.weather,
     },
     times: form,
     timezone,
@@ -44,7 +46,7 @@ export function listingOfForm(form: EventForm, { address, timezone }: Venue): Li
   };
 }
 
-export function listingOfSales({ show, doorsAt, endIsGuess, description, category, type, suggestedType, minAge, allAges, languages, place }: Sales): Listing {
+export function listingOfSales({ show, doorsAt, endIsGuess, description, category, type, suggestedType, minAge, allAges, languages, level, weather, place }: Sales): Listing {
   const { timezone } = show.venue;
   return {
     facts: {
@@ -57,6 +59,8 @@ export function listingOfSales({ show, doorsAt, endIsGuess, description, categor
       endIsSaid: show.endsAt !== null && !endIsGuess,
       ageIsSaid: minAge !== null || allAges,
       languages,
+      level,
+      weather,
     },
     times: timesFrom({ ...show, doorsAt, endIsGuess }, timezone),
     timezone,
@@ -71,7 +75,7 @@ export function checkOf({ facts }: Listing): { done: ListingPoint[]; missing: Li
   return { done: done.map(({ point }) => point), missing: missing.map(({ point }) => point) };
 }
 
-const NAMES: Readonly<Record<ListingPoint, string>> = { type: 'What it is', poster: 'Poster', about: 'About', address: 'Address', end: 'End', age: 'Youngest age', language: 'Language' };
+const NAMES: Readonly<Record<ListingPoint, string>> = { type: 'What it is', poster: 'Poster', about: 'About', address: 'Address', end: 'End', age: 'Youngest age', language: 'Language', level: 'How hard', weather: 'Bad weather' };
 export const pointName = (point: ListingPoint): string => NAMES[point];
 
 /** What is won by it. */
@@ -91,11 +95,15 @@ export function missingWords(point: ListingPoint, listing: Listing): string {
       return 'Say from which age, and nobody is turned away at the gate.';
     case 'language':
       return 'Say in which language it is, and nobody buys the wrong evening.';
+    case 'level':
+      return "Choose how hard it is. People's safety depends on it, and without it this event is not on the page Outdoor activities.";
+    case 'weather':
+      return 'Say what happens in bad weather. People ask it first, and without it this event is not on the page Outdoor activities.';
   }
 }
 
 export function doneWords(point: ListingPoint, listing: Listing): string {
-  const { type, category, suggestedType, aboutLength, address, languages } = listing.facts;
+  const { type, category, suggestedType, aboutLength, address, languages, weather } = listing.facts;
   switch (point) {
     case 'type':
       return suggestedType ?? (type ? TYPE_NAMES[type] : categoryOf(category)).many;
@@ -111,6 +119,12 @@ export function doneWords(point: ListingPoint, listing: Listing): string {
       return ageInWords(listing.minAge);
     case 'language':
       return languagesInWords(languages);
+    case 'level': {
+      const level = levelOf(listing.facts);
+      return level ? LEVEL_WORDS[level].name : '';
+    }
+    case 'weather':
+      return weather ? WEATHER_WORDS[weather].name : '';
   }
 }
 

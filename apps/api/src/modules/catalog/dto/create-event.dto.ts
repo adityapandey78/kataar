@@ -18,6 +18,7 @@ import { EVENT_CATEGORIES, EVENT_TYPES, type EventCategory, type EventType, type
 import { IsMoment } from '@/common/validation/is-moment.js';
 import { Trim } from '@/common/validation/trim.js';
 import { PerformerDto, SponsorDto } from '@/modules/catalog/dto/event-people.dto.js';
+import { VisitDto } from '@/modules/catalog/dto/visit.dto.js';
 
 // Shape and size limits only. Business rules (pricing every section, currencies, settings ranges) live in domain/event-rules.ts.
 
@@ -70,7 +71,7 @@ export class EventDateDto {
 }
 
 /** What an organizer says about an event, new or changed. */
-export class EventDto {
+export class EventDto extends VisitDto {
   @IsUUID('all')
   venueId!: string;
 

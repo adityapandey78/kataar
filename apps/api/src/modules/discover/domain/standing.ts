@@ -25,7 +25,8 @@ interface Seen {
 
 /** Where an event stands at the top of its city's page, or why it does not. By what is on the shelves (`onShelf`), so that this can never say something else than the page. */
 export function placeOnShelves({ event, isOfWeekend, isNew, hasPlaces, missing, eventsThere, shelves }: Seen): ShelfPlace | null {
-  for (const name of ['weekend', 'fresh'] as const) {
+  // That somebody chose it is the best of them
+  for (const name of ['picked', 'weekend', 'fresh'] as const) {
     if (shelves[name].some(({ id, series }) => id === event.id || (series !== null && series.id === event.seriesId))) return { shelf: name, miss: null };
   }
   const shelf = shelfFor({ isOfWeekend, isNew });
@@ -45,8 +46,8 @@ export function placeOnShelves({ event, isOfWeekend, isNew, hasPlaces, missing, 
   }
 }
 
-/** The next one it could reach. An event that fits none is not told about each of them. */
-function shelfFor({ isOfWeekend, isNew }: Pick<Seen, 'isOfWeekend' | 'isNew'>): ShelfName | null {
+/** The next one it could reach. Nobody can do anything for "picked". An event that fits none is not told about each of them. */
+function shelfFor({ isOfWeekend, isNew }: Pick<Seen, 'isOfWeekend' | 'isNew'>): Exclude<ShelfName, 'picked'> | null {
   if (isOfWeekend) return 'weekend';
   return isNew ? 'fresh' : null;
 }

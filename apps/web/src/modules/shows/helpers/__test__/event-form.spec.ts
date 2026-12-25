@@ -3,6 +3,7 @@ import { EMPTY_EVENT, errorsIn, type EventBody, type EventForm, fromSetup, ifAll
 import { startOf } from '@/modules/shows/helpers/form-times';
 import { newPerson } from '@/modules/shows/helpers/people-form';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
+import { NOTHING_SAID } from '@/modules/shows/helpers/visit-form';
 import { momentAt, wallClock } from '@/modules/shows/helpers/venue-time';
 import type { Setup } from '@/modules/shows/services/shows-api';
 
@@ -22,6 +23,7 @@ const PICTURE = { id: 'p', width: 800, height: 1000, sizes: [], shareUrl: '' };
 const entry = <T extends { name: string; pictureId: string | null }>({ pictureId, ...rest }: T) => ({ ...rest, id: rest.name, picture: pictureId === null ? null : { ...PICTURE, id: pictureId } });
 /** The draft the API keeps of what it was sent. */
 const savedAs = (body: EventBody): Setup => ({
+  ...NOTHING_SAID,
   ...body,
   performers: body.performers.map(entry),
   sponsors: body.sponsors.map(entry),
@@ -236,6 +238,8 @@ describe('what the API is sent', () => {
       name: 'Trial',
       type: 'stand-up',
       languages: [],
+      setting: null,
+      forChildren: null,
       startsAt: '2027-01-10T14:00:00.000Z',
       endsAt: '2027-01-10T17:00:00.000Z',
       posterId: null,
@@ -252,6 +256,17 @@ describe('what the API is sent', () => {
         { name: 'Sides', priceMinor: 90_050, currency: 'INR', sectionIds: ['b', 'c'] },
       ],
     });
+  });
+
+  it('has the answers to the questions of its type, and is filled again with them', () => {
+    const trek = { ...form, type: 'treks', visit: { ...form.visit, level: 'easy', bring: 'water, shoes', weather: 'may_move', openingHours: 'Every day' } } as const;
+    const body = toBody(trek, venue);
+    expect(body).toMatchObject({ level: 'easy', bring: ['water', 'shoes'], weather: 'may_move' });
+    // It is asked for no opening hours, so it says nothing about any
+    expect(body).not.toHaveProperty('openingHours');
+    expect(toBody(fromSetup(savedAs(body), venue), venue)).toEqual(body);
+    expect(errorsIn('details', { ...form, type: 'trade-fairs' }, venue, now)).toEqual({ openingHours: 'Tell people when it is open.' });
+    expect(errorsIn('venue', trek, null, now)).toEqual({ venue: 'Say where people should meet.' });
   });
 
   it('has a word of the organizer when no type fits, and asks for that word', () => {

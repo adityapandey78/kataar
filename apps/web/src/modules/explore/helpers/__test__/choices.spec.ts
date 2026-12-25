@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { categoryChoices, categoryRow, cityChoices } from '@/modules/explore/helpers/choices';
+import { categoryChoices, categoryRow, cityChoices, ofCategory } from '@/modules/explore/helpers/choices';
+import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import type { Counts } from '@/modules/explore/types';
 
 const counts: Counts = {
@@ -8,6 +9,9 @@ const counts: Counts = {
   categories: [{ category: 'music', events: 5 }, { category: 'other', events: 3 }, { category: 'comedy', events: 1 }],
   types: [],
   languages: [],
+  settings: [],
+  forChildren: 0,
+  months: [],
   prices: null,
 };
 const words = (typed: string) => cityChoices(counts, typed).map(({ label, note }) => (note ? `${label}: ${note}` : label));
@@ -24,6 +28,12 @@ describe('what to do', () => {
   it('keeps the chosen one, with nothing on', () => {
     expect(categoryChoices(counts, 'food')[1]).toMatchObject({ value: 'food', note: 'Nothing on right now' });
     expect(categoryChoices(counts, 'other').map(({ value }) => value)).toContain('other');
+  });
+
+  it('takes along what is about the person, and leaves what the other category does not know', () => {
+    const treks = { ...NO_FILTERS, type: 'treks' as const, level: 'easy' as const, forChildren: true };
+    expect(ofCategory(treks, 'music')).toEqual({ ...NO_FILTERS, category: 'music', forChildren: true });
+    expect(ofCategory({ ...NO_FILTERS, language: 'hi', price: 'free' }, 'outdoors')).toEqual({ ...NO_FILTERS, category: 'outdoors', price: 'free' });
   });
 
   it('offers them all while nobody has counted', () => {

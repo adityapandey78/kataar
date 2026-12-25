@@ -30,8 +30,13 @@ export function categoryRow(counts: Counts | null, chosen: EventCategory | null)
   return [all!, ...kinds.toSorted((a, b) => place(a) - place(b))];
 }
 
-/** The list of this choice. A type is of another category, so it goes. */
-export const ofCategory = (filters: Filters, choice: string): Filters => ({ ...filters, type: null, category: (choice || null) as EventCategory | null });
+/** The list of this choice. A type is of another category, so it goes. So does what is asked of outings alone, or never of them. */
+export const ofCategory = (filters: Filters, choice: string): Filters => ({
+  ...filters,
+  type: null,
+  category: (choice || null) as EventCategory | null,
+  ...(choice === 'outdoors' ? { language: null } : { level: null }),
+});
 
 const eventsOf = (events: number | undefined) => (events ? plural(events, 'event') : NOTHING);
 

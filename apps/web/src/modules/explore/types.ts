@@ -1,5 +1,5 @@
 import type { DayRange } from '@/common/helpers/calendar';
-import type { Discovery, DiscoveryCounts, DiscoverSort, EventCategory, EventType, Json, Language, Shelves, Suggestions } from '@kataar/shared';
+import type { AskedSetting, Discovery, DiscoveryCounts, DiscoverSort, EventCategory, EventType, Json, Language, OutingLevel, Shelves, Suggestions } from '@kataar/shared';
 
 export type Results = Json<Discovery>;
 export type Counts = Json<DiscoveryCounts>;
@@ -26,5 +26,11 @@ export interface Filters {
   when: NamedDays | DayRange | null;
   price: Price | null;
   language: Language | null;
+  setting: AskedSetting | null;
+  forChildren: boolean;
+  /** Only outings have one. */
+  level: OutingLevel | null;
+  /** By a person at Kataar. */
+  picked: boolean;
   sort: DiscoverSort;
 }

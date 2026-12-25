@@ -22,8 +22,9 @@ import { PeopleFields } from '@/modules/shows/components/people-fields';
 import { ReviewStep } from '@/modules/shows/components/review-step';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
 import { TicketsStep } from '@/modules/shows/components/tickets-step';
+import { VenueHint } from '@/modules/shows/components/visit-fields';
 import { VenueStep } from '@/modules/shows/components/venue-step';
-import { errorsIn, type EventForm, isEmpty, only, openingOf, reachable, type Step, STEPS, toBody, zoneOf } from '@/modules/shows/helpers/event-form';
+import { errorsIn, eventKindOf, type EventForm, isEmpty, only, openingOf, reachable, type Step, STEPS, toBody, zoneOf } from '@/modules/shows/helpers/event-form';
 import { endTimeOf, startOf } from '@/modules/shows/helpers/form-times';
 import { datesOf } from '@/modules/shows/helpers/series-form';
 import { cardOfForm } from '@/modules/shows/helpers/listing-card';
@@ -34,6 +35,7 @@ import { type PeopleForm, withPicture } from '@/modules/shows/helpers/people-for
 import { type News, tell } from '@/modules/shows/helpers/news';
 import { changesSaved, draftSaved, onSale, venueSaved } from '@/modules/shows/helpers/says';
 import { EMPTY_VENUE, toVenueBody, venueErrors, type VenueForm } from '@/modules/shows/helpers/venue-form';
+import { venueWords } from '@/modules/shows/helpers/visit-form';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import { usePictureUpload, usePictureUploads } from '@/modules/shows/hooks/use-picture-upload';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
@@ -275,11 +277,12 @@ export function EventWizard({ title, initial, draft, drafts = 1, passFor, venues
           </>
         }
         bar={<StepsBar step={step} last={last} onStep={goTo} />}
-        heading={HEADINGS[step]}
+        heading={step === 'venue' ? venueWords(eventKindOf(form)).heading : HEADINGS[step]}
         headingRef={heading}
       >
         <div ref={body} className="grid gap-6">
           {step === 'details' && <DetailsStep form={form} inSeries={isPass || draft?.seriesId != null} isPass={isPass} seed={posterSeed} upload={upload} people={<PeopleFields people={form.people} pictures={pictures} errors={errors} onChange={changePeople} leaveField={leaveField} />} errors={errors} change={change} leaveField={leaveField} hourCycle={account.preferences.hourCycle} />}
+          {step === 'venue' && <VenueHint event={eventKindOf(form)} />}
           {step === 'venue' && (
             <VenueStep
               venues={venues}

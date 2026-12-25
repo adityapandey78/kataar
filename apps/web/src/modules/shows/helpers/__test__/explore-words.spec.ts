@@ -50,6 +50,7 @@ describe('why an event is or is not at the top of its city', () => {
     expect(shelfWords({ city: 'Pune', top: null }, 'Sat 2 Jan')).toBe('Not on "This weekend", because it starts on Sat 2 Jan.');
     // Sales can go on until the end, days after the start
     expect(shelfWords({ city: 'Pune', top: null }, null)).toBe('Not on "This weekend", because it has already begun.');
+    expect(shelfWords({ city: 'Pune', top: { shelf: 'picked', miss: null } }, 'Sat 2 Jan')).toBe('On the shelf "Picked by Kataar", at the top of Pune.');
   });
 
   it('counts what Explore has done, once something is sold', () => {

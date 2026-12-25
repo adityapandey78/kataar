@@ -59,7 +59,7 @@ describe('a series where people look for events (e2e)', () => {
 
   it('is one card that says how many more dates there are, and one in every count', async () => {
     const city = 'Lonavala-series';
-    const { id } = await series(city, 'Fort Trek', Array.from({ length: 12 }, (_, week) => saturday(week)), { type: 'treks' });
+    const { id } = await series(city, 'Fort Trek', Array.from({ length: 12 }, (_, week) => saturday(week)), { type: 'treks', level: 'easy', weather: 'goes_ahead' });
     await single(city, 'One Night', saturday(3, 20));
     const found = await discover({ city });
     expect(found.events.map(({ name, startsAt, series: more }) => ({ name, startsAt, more }))).toEqual([
@@ -165,10 +165,10 @@ describe('a series where people look for events (e2e)', () => {
 
   it('is one address for our sitemap, one suggestion, and one card in its store', async () => {
     const city = 'Bhandardara-series';
-    const { id, dates } = await series(city, 'Firefly Night', [0, 1, 2].map((week) => saturday(week, 20)), { type: 'camping' });
+    const { id, dates } = await series(city, 'Firefly Night', [0, 1, 2].map((week) => saturday(week, 20)), { type: 'camping', level: 'easy', weather: 'goes_ahead' });
     const all = await ask<OnSaleOverview>('discover/overview');
     expect(all.events.filter((event) => dates.includes(event.id))).toEqual([{ store: slug, id: dates[0] }]);
-    expect(all.groups.filter((group) => group.city === city)).toEqual([{ city, category: 'outdoors', type: 'camping', events: 1 }]);
+    expect(all.groups.filter((group) => group.city === city)).toEqual([{ city, category: 'outdoors', type: 'camping', events: 1, outings: 1 }]);
     const suggested = await ask<Suggestions>('discover/suggestions', { q: 'firefly' });
     expect(suggested.events.map((event) => event.id)).toEqual([dates[0]]);
     const store = await ask<StoreHome>(`store/${slug}`);

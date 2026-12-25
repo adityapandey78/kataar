@@ -11,6 +11,8 @@ import { BlankTicket, EntryCode, SeatNumbers, TicketObject } from '@/common/comp
 import { Tilt } from '@/common/components/tilt';
 import { Loading } from '@/common/components/waiting';
 import { paletteFor } from '@/common/helpers/poster-seed';
+import { venueTerm } from '@/common/helpers/visit-words';
+import { OnTheDay } from '@/modules/tickets/components/on-the-day';
 import { BlankPlace } from '@/modules/tickets/components/tickets-blank';
 import { wayIn } from '@/modules/tickets/helpers/way-in';
 import type { TicketScreenProps } from '@/modules/tickets/types';
@@ -38,6 +40,7 @@ export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: 
           {!used && (
             <>
               <WayIn ticket={ticket} />
+              <OnTheDay event={ticket.event} />
               {!ticket.event.isPass && <AddToCalendar event={ticket.event} path={`/${storeSlug}/events/${ticket.event.id}`} />}
             </>
           )}
@@ -46,7 +49,7 @@ export function TicketScreen({ storeSlug, ticket, over, qr, changesIn, error }: 
           </Link>
         </div>
         <Tilt className="rise mx-auto w-full max-w-[25rem]">
-          <TicketObject event={ticket.event} stock={used ? 'void' : 'printed'}>
+          <TicketObject event={ticket.event} stock={used ? 'void' : 'printed'} venueTerm={venueTerm(ticket.event)}>
             <Place ticket={ticket} />
             {used ? <Stamp>{cancelled ? 'Cancelled' : 'Over'}</Stamp> : <Code qr={qr} changesIn={changesIn} error={error} />}
           </TicketObject>
