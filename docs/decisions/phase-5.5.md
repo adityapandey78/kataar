@@ -513,7 +513,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 | **2. Every weekend** | R2.1 One event on many dates, and a pass for all of them (D23) | new | Built (2026-12-25) |
 | | R2.2 Fewer places than the venue has (D23) | new | Built (2026-12-25) |
 | | R2.3 Cancel one date, or the whole event, with all refunds (D24) | new | Built (2026-12-25) |
-| | R2.4 Questions for outings and exhibitions | new | |
+| | R2.4 Questions for outings and exhibitions (D25) | new | Built (2026-12-25) |
 | | R2.5 Performers and sponsors (D26) | 11 | Built (2026-12-25) |
 | | R2.6 Outdoors and Festivals (D25) | new | Built (2026-12-25) |
 | | R2.7 Picked by Kataar (D25) | new | Built (2026-12-25) |
