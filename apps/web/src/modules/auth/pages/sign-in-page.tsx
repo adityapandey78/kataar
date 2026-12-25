@@ -6,8 +6,9 @@ import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
 import { useViewer } from '@/common/services/auth-client';
 import { SignInScreen } from '@/modules/auth/components/sign-in-screen';
-import { useResendCountdown } from '@/modules/auth/hooks/use-resend-countdown';
+import { SIGN_IN_STEP } from '@/modules/auth/constants/steps';
 import { codeSent, NEW_CODE_SENT } from '@/modules/auth/helpers/says';
+import { useResendCountdown } from '@/modules/auth/hooks/use-resend-countdown';
 import { sendCode, signInWithCode, signInWithPasskey } from '@/modules/auth/services/auth-api';
 
 const neverChanges = () => () => undefined;
@@ -28,7 +29,9 @@ export const SignInPage = ({
   returnTo: string;
 }) => {
   const { viewer, refresh } = useViewer();
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [step, setStep] = useState<typeof SIGN_IN_STEP.EMAIL | typeof SIGN_IN_STEP.CODE>(
+    SIGN_IN_STEP.EMAIL,
+  );
   const [email, setEmail] = useState('');
   const { busy, pressed, error, run, clearError } = useAction(explainAuth);
   const [resendIn, startResend] = useResendCountdown();
@@ -60,7 +63,7 @@ export const SignInPage = ({
       return;
     }
     setEmail(address);
-    setStep('code');
+    setStep(SIGN_IN_STEP.CODE);
     startResend();
   };
   /** `signIn` tells the email it signed in with. */
@@ -91,7 +94,7 @@ export const SignInPage = ({
       onCode={(otp) => enter(() => signInWithCode(email, otp).then(() => email))}
       onResend={() => void mailCode(email, NEW_CODE_SENT, 'resend')}
       onChangeEmail={() => {
-        setStep('email');
+        setStep(SIGN_IN_STEP.EMAIL);
         clearError();
       }}
       onPasskey={() => enter(signInWithPasskey, 'passkey')}

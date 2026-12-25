@@ -1,6 +1,7 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { PERMISSION } from '@kataar/shared';
 import { Empty } from '@/common/components/empty';
 import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
@@ -8,6 +9,7 @@ import { Page } from '@/common/components/page';
 import { FieldsBlank } from '@/common/components/panel';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { EMPTY_REASON, EMPTY_SIZE } from '@/common/constants/looks';
 import { forgetEventName, keptEventName } from '@/common/helpers/named-event';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -20,7 +22,7 @@ import { formQuestion, venuesQuestion } from '@/modules/shows/services/shows-api
 export const CreatePage = () => {
   const says = useSearchParams();
   const [from, passFor] = [says.get('from'), says.get('passFor')];
-  if (!useAccount().can('catalog.write')) {
+  if (!useAccount().can(PERMISSION.CATALOG_WRITE)) {
     return <NoAccess cannot="create events" />;
   }
   if (from !== null) {
@@ -73,8 +75,8 @@ const CreatePass = ({ eventId }: { eventId: string }) => {
       <Page showId={eventId}>
         <Empty
           as="h1"
-          size="part"
-          line="full"
+          size={EMPTY_SIZE.PART}
+          line={EMPTY_REASON.ALL_DONE}
           title="No places left for a season pass"
           action={<ActionLink href={`/dashboard/shows/${eventId}`}>Back to the dates</ActionLink>}
         >

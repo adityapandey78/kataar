@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { BUSY_ERROR } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
 import { ticketBatches, ticketTypes } from '@/common/db/schema/index.js';
@@ -72,6 +73,6 @@ export const keepPrices = async (
 
 export const pricesChanged = () =>
   new ConflictError(
-    'busy.retry',
+    BUSY_ERROR.RETRY,
     'The prices of this event have just changed. Nothing is held yet. Try again.',
   );

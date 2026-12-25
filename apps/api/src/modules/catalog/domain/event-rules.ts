@@ -1,12 +1,16 @@
 import {
   categoryOfType,
   endOf,
+  EVENT_CATEGORY,
+  EVENT_ERROR,
+  EVENT_STATUS,
   type EventCategory,
   type EventStatus,
   type EventType,
   MAX_EVENT_DAYS,
   MAX_TICKETS_PER_HOLD,
   salesEndOf,
+  SECTION_KIND,
   type SectionKind,
   SHOW_OVER_AFTER_HOURS,
 } from '@kataar/shared';
@@ -40,7 +44,7 @@ export const validateTicketTypes = (
   ticketTypes: TicketTypeSpec[],
 ): void => {
   if (ticketTypes.length === 0) {
-    throw new DomainError('event.no_ticket_types', 'An event needs at least one ticket type');
+    throw new DomainError(EVENT_ERROR.NO_TICKET_TYPES, 'An event needs at least one ticket type');
   }
 
   const seenNames = new Set<string>();
@@ -48,7 +52,7 @@ export const validateTicketTypes = (
     const name = type.name.trim().toLowerCase();
     if (seenNames.has(name)) {
       throw new DomainError(
-        'event.duplicate_ticket_type',
+        EVENT_ERROR.DUPLICATE_TICKET_TYPE,
         `Ticket type "${type.name.trim()}" appears twice`,
       );
     }
@@ -57,7 +61,7 @@ export const validateTicketTypes = (
   }
   if (new Set(ticketTypes.map((type) => type.currency)).size > 1) {
     throw new DomainError(
-      'event.mixed_currencies',
+      EVENT_ERROR.MIXED_CURRENCIES,
       'All ticket types of an event use one currency',
     );
   }
@@ -67,14 +71,14 @@ export const validateTicketTypes = (
   for (const sectionId of ticketTypes.flatMap((type) => type.sectionIds)) {
     if (!venueSections.has(sectionId)) {
       throw new DomainError(
-        'event.unknown_section',
+        EVENT_ERROR.UNKNOWN_SECTION,
         `Section ${sectionId} is not part of this venue`,
         { sectionId },
       );
     }
     if (pricedSections.has(sectionId)) {
       throw new DomainError(
-        'event.section_assigned_twice',
+        EVENT_ERROR.SECTION_ASSIGNED_TWICE,
         `Section ${sectionId} has two ticket types`,
         { sectionId },
       );
@@ -84,7 +88,7 @@ export const validateTicketTypes = (
 
   const unpriced = venueSectionIds.filter((id) => !pricedSections.has(id));
   if (unpriced.length > 0) {
-    throw new DomainError('event.section_unassigned', 'Every section needs a ticket type', {
+    throw new DomainError(EVENT_ERROR.SECTION_UNASSIGNED, 'Every section needs a ticket type', {
       sectionIds: unpriced,
     });
   }
@@ -93,19 +97,19 @@ export const validateTicketTypes = (
 const validatePrice = (type: TicketTypeSpec): void => {
   if (!Number.isSafeInteger(type.priceMinor) || type.priceMinor < 0) {
     throw new DomainError(
-      'event.invalid_price',
+      EVENT_ERROR.INVALID_PRICE,
       `Ticket type "${type.name}" needs a whole, non-negative price in minor units`,
     );
   }
   if (!/^[A-Z]{3}$/.test(type.currency)) {
     throw new DomainError(
-      'event.invalid_currency',
+      EVENT_ERROR.INVALID_CURRENCY,
       `Ticket type "${type.name}" needs an ISO 4217 currency code`,
     );
   }
   if (type.sectionIds.length === 0) {
     throw new DomainError(
-      'event.ticket_type_without_sections',
+      EVENT_ERROR.TICKET_TYPE_WITHOUT_SECTIONS,
       `Ticket type "${type.name}" covers no sections`,
     );
   }
@@ -123,7 +127,7 @@ export const limited = (
 ): { limits: SectionLimit[]; capacity: number | null } => {
   if (new Set(asked.map(({ sectionId }) => sectionId)).size < asked.length) {
     throw new DomainError(
-      'event.section_limited_twice',
+      EVENT_ERROR.SECTION_LIMITED_TWICE,
       'One section has two limits. Send one for each.',
     );
   }
@@ -131,20 +135,20 @@ export const limited = (
     const section = sections.find(({ id }) => id === sectionId);
     if (!section) {
       throw new DomainError(
-        'event.unknown_section',
+        EVENT_ERROR.UNKNOWN_SECTION,
         `Section ${sectionId} is not part of this venue`,
         { sectionId },
       );
     }
-    if (section.kind !== 'general_admission') {
+    if (section.kind !== SECTION_KIND.GENERAL_ADMISSION) {
       throw new DomainError(
-        'event.limit_not_standing',
+        EVENT_ERROR.LIMIT_NOT_STANDING,
         'Seats are sold one by one, so only a standing section can sell fewer places than it has.',
       );
     }
     if (places > section.capacity) {
       throw new DomainError(
-        'event.limit_too_high',
+        EVENT_ERROR.LIMIT_TOO_HIGH,
         `This section has ${section.capacity} places. Sell as many or fewer.`,
       );
     }
@@ -169,24 +173,28 @@ interface Kind {
 /** What an event is and where it stands. The type decides the category. Without one, the category counts alone, as it did before there were types. */
 export const classify = ({ type, category, suggestedType }: Kind) => {
   if (!type) {
-    if (suggestedType && category && category !== 'other') {
+    if (suggestedType && category && category !== EVENT_CATEGORY.OTHER) {
       throw new DomainError(
-        'event.wrong_category',
+        EVENT_ERROR.WRONG_CATEGORY,
         'An event with a word of your own stands under no category. Leave the category out',
       );
     }
-    return { type: null, category: category ?? 'other', suggestedType: suggestedType ?? null };
+    return {
+      type: null,
+      category: category ?? EVENT_CATEGORY.OTHER,
+      suggestedType: suggestedType ?? null,
+    };
   }
   if (suggestedType) {
     throw new DomainError(
-      'event.type_and_suggestion',
+      EVENT_ERROR.TYPE_AND_SUGGESTION,
       'Send a type, or a word of your own when none fits, but not both',
     );
   }
   const own = categoryOfType(type);
   if (category && category !== own) {
     throw new DomainError(
-      'event.wrong_category',
+      EVENT_ERROR.WRONG_CATEGORY,
       `"${type}" stands under "${own}". Leave the category out: it follows from the type`,
     );
   }
@@ -197,7 +205,7 @@ export const classify = ({ type, category, suggestedType }: Kind) => {
 export const agesOf = ({ minAge, allAges }: { minAge?: number | null; allAges?: boolean }) => {
   if (allAges && minAge) {
     throw new DomainError(
-      'event.age_and_all_ages',
+      EVENT_ERROR.AGE_AND_ALL_AGES,
       'Send the youngest age, or that all ages may come, but not both',
     );
   }
@@ -216,7 +224,7 @@ export const validateEventSettings = (input: Partial<EventSettings>): EventSetti
     settings.holdTtlSeconds > HOLD_TTL.max
   ) {
     throw new DomainError(
-      'event.invalid_hold_ttl',
+      EVENT_ERROR.INVALID_HOLD_TTL,
       `Holds last ${HOLD_TTL.min} to ${HOLD_TTL.max} seconds`,
     );
   }
@@ -226,7 +234,7 @@ export const validateEventSettings = (input: Partial<EventSettings>): EventSetti
     settings.maxTicketsPerHold > MAX_TICKETS.max
   ) {
     throw new DomainError(
-      'event.invalid_max_tickets',
+      EVENT_ERROR.INVALID_MAX_TICKETS,
       `A hold allows ${MAX_TICKETS.min} to ${MAX_TICKETS.max} tickets`,
     );
   }
@@ -239,7 +247,7 @@ export const validateEventSettings = (input: Partial<EventSettings>): EventSetti
       maxTicketsPerPerson > MAX_TICKETS.max)
   ) {
     throw new DomainError(
-      'event.invalid_person_limit',
+      EVENT_ERROR.INVALID_PERSON_LIMIT,
       `The limit per person is ${maxTicketsPerHold} to ${MAX_TICKETS.max} tickets, because one order can have ${maxTicketsPerHold}`,
     );
   }
@@ -247,17 +255,17 @@ export const validateEventSettings = (input: Partial<EventSettings>): EventSetti
 };
 
 export const nextStatusOnPublish = (status: EventStatus): EventStatus => {
-  if (status !== 'draft') {
-    throw new ConflictError('event.not_draft', 'This event is already published.');
+  if (status !== EVENT_STATUS.DRAFT) {
+    throw new ConflictError(EVENT_ERROR.NOT_DRAFT, 'This event is already published.');
   }
-  return 'on_sale';
+  return EVENT_STATUS.ON_SALE;
 };
 
 /** Only what has been published has sales to close or open again. */
 export const assertPublished = (status: EventStatus): void => {
-  if (status === 'draft') {
+  if (status === EVENT_STATUS.DRAFT) {
     throw new ConflictError(
-      'event.not_published',
+      EVENT_ERROR.NOT_PUBLISHED,
       'This event is still a draft, so it has no sales yet',
     );
   }
@@ -267,7 +275,7 @@ export const assertPublished = (status: EventStatus): void => {
 export const assertNotStopped = (stoppedBecause: string | null): void => {
   if (stoppedBecause !== null) {
     throw new ConflictError(
-      'event.stopped',
+      EVENT_ERROR.STOPPED,
       'Kataar has stopped the sales of this event. Answer the email you got about it, and we open them again once it is settled.',
     );
   }
@@ -277,7 +285,7 @@ export const assertNotStopped = (stoppedBecause: string | null): void => {
 export const assertNotCancelled = (cancelledAt: Date | null): void => {
   if (cancelledAt !== null) {
     throw new ConflictError(
-      'event.cancelled',
+      EVENT_ERROR.CANCELLED,
       'This event is cancelled, and that cannot be undone.',
     );
   }
@@ -287,7 +295,7 @@ export const assertNotCancelled = (cancelledAt: Date | null): void => {
 export const assertNotOver = (event: { startsAt: Date; endsAt: Date | null }, now: Date): void => {
   if (now.getTime() >= endOf(event).getTime() + SHOW_OVER_AFTER_HOURS * HOUR_MS) {
     throw new ConflictError(
-      'event.over',
+      EVENT_ERROR.OVER,
       'This event is over, so it cannot be cancelled. You can refund its orders one by one.',
     );
   }
@@ -297,7 +305,7 @@ export const assertNotOver = (event: { startsAt: Date; endsAt: Date | null }, no
 export const assertNoneStopped = (name: string | null): void => {
   if (name !== null) {
     throw new ConflictError(
-      'event.other_stopped',
+      EVENT_ERROR.OTHER_STOPPED,
       `Kataar has stopped the sales of ${name}. Until that is settled, nothing else can go on sale. Answer the email you got about it.`,
     );
   }
@@ -305,9 +313,9 @@ export const assertNoneStopped = (name: string | null): void => {
 
 /** Someone may have bought at the date and prices of an event that has been on sale. */
 export const assertCanChange = (status: EventStatus): void => {
-  if (status !== 'draft') {
+  if (status !== EVENT_STATUS.DRAFT) {
     throw new ConflictError(
-      'event.not_draft',
+      EVENT_ERROR.NOT_DRAFT,
       'This event is no longer a draft, so this cannot be changed.',
     );
   }
@@ -321,9 +329,9 @@ export const assertNeverOnSale = ({
   status: EventStatus;
   publishedAt: Date | null;
 }): void => {
-  if (status !== 'draft' || publishedAt !== null) {
+  if (status !== EVENT_STATUS.DRAFT || publishedAt !== null) {
     throw new ConflictError(
-      'event.was_on_sale',
+      EVENT_ERROR.WAS_ON_SALE,
       'This event has been on sale, so it cannot be deleted. You can close its sales or cancel it.',
     );
   }
@@ -333,7 +341,7 @@ export const assertNeverOnSale = ({
 export const assertUnchanged = (version: string, seen: string | undefined): void => {
   if (seen !== undefined && seen !== version) {
     throw new ConflictError(
-      'event.changed',
+      EVENT_ERROR.CHANGED,
       'Someone changed this event after you opened it. Open it again to see it as it is now.',
     );
   }
@@ -358,33 +366,36 @@ export const assertTimesFit = (event: EventTimes): void => {
   const { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt } = event;
   if (endsAt && endsAt <= startsAt) {
     throw new DomainError(
-      'event.ends_before_start',
+      EVENT_ERROR.ENDS_BEFORE_START,
       'The event ends before it starts. Check the end.',
     );
   }
   if (endsAt && endsAt.getTime() - startsAt.getTime() > MAX_EVENT_DAYS * DAY_MS) {
-    throw new DomainError('event.too_long', 'An event lasts a year at most. Check the end.');
+    throw new DomainError(EVENT_ERROR.TOO_LONG, 'An event lasts a year at most. Check the end.');
   }
   if (doorsAt && (doorsAt > startsAt || startsAt.getTime() - doorsAt.getTime() > DAY_MS)) {
     throw new DomainError(
-      'event.invalid_doors',
+      EVENT_ERROR.INVALID_DOORS,
       'Doors open before the start, and at most a day before.',
     );
   }
   if (salesOpenAt && salesOpenAt >= startsAt) {
     throw new DomainError(
-      'event.sales_open_after_start',
+      EVENT_ERROR.SALES_OPEN_AFTER_START,
       'Sales would open after the event starts. Choose an earlier time.',
     );
   }
   if (salesEndAt && salesEndAt > endOf(event)) {
     throw new DomainError(
-      'event.sales_end_after_event',
+      EVENT_ERROR.SALES_END_AFTER_EVENT,
       'Sales would go on after the event. Choose an earlier time for their end.',
     );
   }
   if (salesOpenAt && salesEndAt && salesEndAt <= salesOpenAt) {
-    throw new DomainError('event.sales_end_before_opening', 'Sales would end before they open.');
+    throw new DomainError(
+      EVENT_ERROR.SALES_END_BEFORE_OPENING,
+      'Sales would end before they open.',
+    );
   }
 };
 
@@ -395,7 +406,7 @@ export const assertGuessFits = ({
 }: Pick<EventTimes, 'startsAt' | 'endsAt'>): void => {
   if (endsAt && endsAt.getTime() - startsAt.getTime() > LONGEST_GUESS_HOURS * HOUR_MS) {
     throw new DomainError(
-      'event.guess_too_long',
+      EVENT_ERROR.GUESS_TOO_LONG,
       `An end that is only a guess is ${LONGEST_GUESS_HOURS} hours after the start at most. Leave endIsGuess out: you have said when it ends.`,
     );
   }
@@ -410,13 +421,13 @@ export const isEndOpen = ({ endsAt, endIsGuess, startsAt }: End, now: Date): boo
 export const assertEndIsOpen = (event: End, now: Date): void => {
   if (event.startsAt <= now) {
     throw new ConflictError(
-      'event.has_started',
+      EVENT_ERROR.HAS_STARTED,
       'The event has started, so its end stays as it is.',
     );
   }
   if (!isEndOpen(event, now)) {
     throw new ConflictError(
-      'event.end_is_said',
+      EVENT_ERROR.END_IS_SAID,
       'Buyers have been told when this event ends, so that stays as it is.',
     );
   }
@@ -426,7 +437,7 @@ export const assertEndIsOpen = (event: End, now: Date): void => {
 export const assertNotOpened = (salesOpenAt: Date | null, now: Date): void => {
   if (!salesOpenAt || salesOpenAt.getTime() <= now.getTime()) {
     throw new ConflictError(
-      'event.sales_opened',
+      EVENT_ERROR.SALES_OPENED,
       'Sales have already opened. To stop them, close sales.',
     );
   }
@@ -435,7 +446,7 @@ export const assertNotOpened = (salesOpenAt: Date | null, now: Date): void => {
 export const assertOpensInFuture = (salesOpenAt: Date, now: Date): void => {
   if (salesOpenAt.getTime() <= now.getTime()) {
     throw new DomainError(
-      'event.sales_open_in_past',
+      EVENT_ERROR.SALES_OPEN_IN_PAST,
       'That time has passed. Choose a later one, or open sales now.',
     );
   }
@@ -447,11 +458,14 @@ export const assertStillToCome = (
   now: Date,
 ): void => {
   if (event.startsAt <= now) {
-    throw new DomainError('event.starts_in_past', 'The start time has passed. Choose a later one.');
+    throw new DomainError(
+      EVENT_ERROR.STARTS_IN_PAST,
+      'The start time has passed. Choose a later one.',
+    );
   }
   if (salesEndOf(event) <= now) {
     throw new DomainError(
-      'event.sales_end_in_past',
+      EVENT_ERROR.SALES_END_IN_PAST,
       'The time when sales end has passed. Choose a later one.',
     );
   }

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { HOLD_SECONDS } from '@/modules/landing/constants';
+import { HOLD_SECONDS } from '@/modules/landing/constants/example-house';
 import {
   openSale,
   type Sale,

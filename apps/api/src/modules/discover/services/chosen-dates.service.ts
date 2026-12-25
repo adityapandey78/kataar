@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { PLACES_LEFT } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { capacityOf, events, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -42,7 +43,7 @@ export class ChosenDatesService {
       const left = await this.placesLeft.of([
         ...new Map([...shown, ...dates].map((house) => [house.id, house])).values(),
       ]);
-      const isGone = ({ id }: { id: string }) => left.get(id) === 'none';
+      const isGone = ({ id }: { id: string }) => left.get(id) === PLACES_LEFT.NONE;
       this.remember(dates.filter(isGone));
       if (
         round < MOST_ROUNDS &&

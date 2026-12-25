@@ -9,8 +9,8 @@ import {
 } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { PAYMENT_PROVIDER_NAMES, type PaymentProviderName } from '@kataar/shared';
-import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 import { PaymentEventsService } from '@/modules/checkout/services/payment-events.service.js';
+import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 
 /** Public: payment providers call these. Each request is trusted only once its signature checks out. */
 @Controller('v1/webhooks')

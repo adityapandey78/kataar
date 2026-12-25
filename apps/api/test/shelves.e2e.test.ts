@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Redis } from 'ioredis';
-import { VALKEY } from '@/common/cache/valkey.module.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { indiaDay, type Json, type Shelves, startOfIndiaDay, weekendOf } from '@kataar/shared';
+import { VALKEY } from '@/common/cache/valkey.module.js';
 import { publishedEvent, standingClub } from '@test/fixtures.js';
 import {
   approve,

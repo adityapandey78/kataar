@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EVENT_CATEGORIES } from '../../constants/event.ts';
 import { EVENT_TYPES } from '../../constants/event-types.ts';
+import { EVENT_CATEGORIES } from '../../constants/event.ts';
 import { alsoShownIn, categoryOfType } from '../event-types.ts';
 
 describe('what an event can be', () => {

@@ -1,4 +1,3 @@
-import { fromNodeHeaders } from 'better-auth/node';
 import {
   type CanActivate,
   type ExecutionContext,
@@ -8,11 +7,13 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { fromNodeHeaders } from 'better-auth/node';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyReply } from 'fastify';
 import type { Redis } from 'ioredis';
-import { isOrgRole } from '@kataar/shared';
+import { HTTP_METHOD, isOrgRole } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
+import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { member } from '@/common/db/schema/index.js';
 import { countRequest, tooManyRequests } from '@/common/http/rate-limit.js';
@@ -38,7 +39,7 @@ export class PrincipalGuard implements CanActivate {
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     req.principal = await this.resolve(req);
-    if (req.principal.kind === 'api_key') {
+    if (req.principal.kind === PRINCIPAL_KIND.API_KEY) {
       await this.limitKey(req.principal.keyId, ctx.switchToHttp().getResponse<FastifyReply>());
     }
     return true;
@@ -74,7 +75,7 @@ export class PrincipalGuard implements CanActivate {
       if (!key) {
         throw new UnauthorizedException('Invalid API key');
       }
-      return { kind: 'api_key', ...key };
+      return { kind: PRINCIPAL_KIND.API_KEY, ...key };
     }
 
     const session = await this.auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
@@ -93,13 +94,13 @@ export class PrincipalGuard implements CanActivate {
       .limit(1);
     if (!membership) {
       throw new ForbiddenException(
-        `You are no longer on this team${req.method === 'GET' ? '' : ', so this was not saved'}.`,
+        `You are no longer on this team${req.method === HTTP_METHOD.GET ? '' : ', so this was not saved'}.`,
       );
     }
     if (!isOrgRole(membership.role)) {
       throw new ForbiddenException('Your role no longer exists. Ask an owner for a new one.');
     }
 
-    return { kind: 'user', userId: session.user.id, orgId, role: membership.role };
+    return { kind: PRINCIPAL_KIND.USER, userId: session.user.id, orgId, role: membership.role };
   }
 }

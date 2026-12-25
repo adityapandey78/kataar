@@ -1,8 +1,9 @@
 'use client';
 import { type KeyboardEvent, memo, type PointerEvent, useEffect, useRef, useState } from 'react';
-import type { Placement } from '@kataar/shared';
+import { type Placement, STAGE_SHAPE } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Minus, Plus } from '@/common/components/icons';
+import { BUTTON_SIZE } from '@/common/constants/looks';
 import { type Camera, fit, keepInside, toMap, toScreen, type View } from '@/common/helpers/camera';
 import {
   type Box,
@@ -11,6 +12,7 @@ import {
   type Point,
   pointIn,
 } from '@/common/helpers/seat-geometry';
+import { MAP_GESTURE } from '@/modules/shows/constants/form';
 import {
   boxOf,
   type DrawnSection,
@@ -65,9 +67,9 @@ interface Props {
   editing: Editing | null;
 }
 type Gesture = { from: Point; moved: boolean } & (
-  | { kind: 'move'; part: string; offset: Point }
-  | { kind: 'turn'; section: DrawnSection; middle: Point }
-  | { kind: 'look'; camera: Camera }
+  | { kind: typeof MAP_GESTURE.MOVE; part: string; offset: Point }
+  | { kind: typeof MAP_GESTURE.TURN; section: DrawnSection; middle: Point }
+  | { kind: typeof MAP_GESTURE.LOOK; camera: Camera }
 );
 
 /** The venue from above. What is done here with a pointer can also be done with the fields beside it. */
@@ -134,7 +136,7 @@ export const MapCanvas = ({ sections, drawing, settled, editing }: Props) => {
     const part = editing && event.target.closest<SVGElement>('[data-part]')?.dataset.part;
     if (editing && chosenSection && chosenPlacement && event.target.closest('[data-turn]')) {
       gesture.current = {
-        kind: 'turn',
+        kind: MAP_GESTURE.TURN,
         section: chosenSection,
         middle: centreOf(chosenSection.rows, chosenPlacement),
         from,
@@ -148,14 +150,14 @@ export const MapCanvas = ({ sections, drawing, settled, editing }: Props) => {
       }
       editing.onChoose(part);
       gesture.current = {
-        kind: 'move',
+        kind: MAP_GESTURE.MOVE,
         part,
         offset: { x: placed.x - at.x, y: placed.y - at.y },
         from,
         moved: false,
       };
     } else if (closeUp) {
-      gesture.current = { kind: 'look', camera, from, moved: false };
+      gesture.current = { kind: MAP_GESTURE.LOOK, camera, from, moved: false };
     } else {
       return;
     }
@@ -164,11 +166,11 @@ export const MapCanvas = ({ sections, drawing, settled, editing }: Props) => {
 
   const drawn = (now: Gesture, at: Point): MapDrawing | null => {
     switch (now.kind) {
-      case 'move':
+      case MAP_GESTURE.MOVE:
         return moved(settled, now.part, { x: at.x + now.offset.x, y: at.y + now.offset.y });
-      case 'turn':
+      case MAP_GESTURE.TURN:
         return turned(settled, now.section, turnToward(now.middle, at));
-      case 'look':
+      case MAP_GESTURE.LOOK:
         return null;
     }
   };
@@ -183,7 +185,7 @@ export const MapCanvas = ({ sections, drawing, settled, editing }: Props) => {
       return;
     }
     now.moved = true;
-    if (now.kind === 'look') {
+    if (now.kind === MAP_GESTURE.LOOK) {
       return setCloseUp({
         ...now.camera,
         x: now.camera.x - (at.x - now.from.x) / camera.scale,
@@ -264,7 +266,7 @@ export const MapCanvas = ({ sections, drawing, settled, editing }: Props) => {
           >
             {stage && (
               <g data-part={STAGE} data-chosen={chosen === STAGE || undefined} className="stage">
-                {stage.shape === 'ellipse' ? (
+                {stage.shape === STAGE_SHAPE.ELLIPSE ? (
                   <ellipse
                     className="plate"
                     cx={stage.x}
@@ -349,7 +351,7 @@ export const MapCanvas = ({ sections, drawing, settled, editing }: Props) => {
       )}
       <div className="absolute right-3 bottom-4 flex gap-2">
         <Button
-          size="small"
+          size={BUTTON_SIZE.SMALL}
           className="w-11 !px-0"
           aria-label="Zoom out"
           data-name=""
@@ -359,7 +361,7 @@ export const MapCanvas = ({ sections, drawing, settled, editing }: Props) => {
           <Minus />
         </Button>
         <Button
-          size="small"
+          size={BUTTON_SIZE.SMALL}
           className="w-11 !px-0"
           aria-label="Zoom in"
           data-name=""

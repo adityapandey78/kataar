@@ -10,6 +10,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { EVENT_STATUS } from '@kataar/shared';
 import { UuidPipe } from '@/common/http/uuid.pipe.js';
 import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
@@ -112,7 +113,7 @@ export class EventsController {
     @Param('id', UuidPipe) id: string,
     @Query() { dates }: WhichDatesDto,
   ) {
-    return this.events.setSales(principal, id, 'closed', dates);
+    return this.events.setSales(principal, id, EVENT_STATUS.CLOSED, dates);
   }
 
   @Post(':id/reopen')
@@ -122,7 +123,7 @@ export class EventsController {
     @Param('id', UuidPipe) id: string,
     @Query() { dates }: WhichDatesDto,
   ) {
-    return this.events.setSales(principal, id, 'on_sale', dates);
+    return this.events.setSales(principal, id, EVENT_STATUS.ON_SALE, dates);
   }
 
   /** For good, and only this one date of a series. The refunds go on in the background: `GET :id/cancellation` tells how far they are. */

@@ -1,4 +1,7 @@
+import { PAYMENTS_ERROR } from '@kataar/shared';
 import type { Told } from '@/common/components/notice';
+import { MOOD, SIGN } from '@/common/constants/moods';
+import { SOUND } from '@/common/constants/sounds';
 import { plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { type ApiError, isUnanswered, messageOf } from '@/common/services/api';
@@ -15,7 +18,7 @@ const SIGNED_OUT: Problem = {
 export const OFFLINE: Problem = {
   title: 'No connection right now',
   text: 'Your tickets stay held until your time runs out. This page keeps trying, so you do not have to load it again.',
-  mark: 'patience',
+  mark: MOOD.PATIENCE,
 };
 export const NO_WINDOW: Problem = {
   title: 'The payment window did not open',
@@ -43,14 +46,14 @@ export const boughtSays = (event: string, count: number): Says => ({
       ? {
           words: `You are in: ${event}`,
           spoken: `Your ticket for ${event} is in My tickets, and in your email.`,
-          mark: 'joy',
-          sound: 'print',
+          mark: MOOD.JOY,
+          sound: SOUND.PRINT,
         }
       : {
           words: `${count} tickets are yours: ${event}`,
           spoken: `${count} tickets for ${event} are yours. They are in My tickets, and in your email.`,
-          mark: 'joy',
-          sound: 'print',
+          mark: MOOD.JOY,
+          sound: SOUND.PRINT,
         },
   failed: 'You do not have the tickets yet',
   unsure: {
@@ -67,11 +70,11 @@ export const letGoSays = (event: string, count: number, onSale: boolean): Says =
     done: {
       words: `You let ${tickets} go.${onSale ? again : ''}`,
       spoken: `You let ${tickets} for ${event} go.${onSale ? again : ''}`,
-      mark: 'farewell',
+      mark: MOOD.FAREWELL,
     },
     failed: {
       words: count === 1 ? 'Your ticket is still held' : 'Your tickets are still held',
-      mark: 'alert',
+      mark: SIGN.ALERT,
     },
     unsure: {
       words: 'We could not tell if the tickets were let go',
@@ -84,7 +87,7 @@ export const letGoSays = (event: string, count: number, onSale: boolean): Says =
 export const whyNotPaid = (failure: unknown, free: boolean): Problem => {
   if (isUnanswered(failure)) {
     return free
-      ? { title: 'We could not tell', text: boughtSays('', 0).unsure!.reason, mark: 'patience' }
+      ? { title: 'We could not tell', text: boughtSays('', 0).unsure!.reason, mark: MOOD.PATIENCE }
       : NO_WINDOW;
   }
   const { status, code } = failure as ApiError;
@@ -92,7 +95,7 @@ export const whyNotPaid = (failure: unknown, free: boolean): Problem => {
     return SIGNED_OUT;
   }
   switch (code) {
-    case 'payments.provider_unavailable':
+    case PAYMENTS_ERROR.PROVIDER_UNAVAILABLE:
       return status === 502
         ? {
             title: 'Razorpay is not answering',
@@ -102,7 +105,7 @@ export const whyNotPaid = (failure: unknown, free: boolean): Problem => {
             title: 'This store cannot take payments now',
             text: 'Nothing was charged. Your tickets stay held until your time runs out, but we do not know if paying will work before then.',
           };
-    case 'payments.provider_refused':
+    case PAYMENTS_ERROR.PROVIDER_REFUSED:
       return {
         title: 'Razorpay could not open this payment',
         text: 'Nothing was charged, and your tickets are still held. Press Pay once more.',
@@ -122,7 +125,7 @@ export const whyNoOrder = (refusal: ApiError, email: string): Problem => {
       return {
         title: 'We could not find this order',
         text: `You are signed in as ${email}. Did you choose the tickets with another email? Then sign in with that one. Tickets you have paid for are in My tickets.`,
-        mark: 'oops',
+        mark: MOOD.OOPS,
       };
     default:
       return { text: messageOf(refusal) };

@@ -1,3 +1,4 @@
+import { REFUND_STATUS } from '@kataar/shared';
 import { formatDay, formatMoney } from '@/common/helpers/format';
 import type { MyRefund } from '@/common/services/my-tickets';
 import { whereRefundIs, whyRefunded } from '@/modules/tickets/helpers/refund-words';
@@ -21,7 +22,7 @@ export const MoneyBack = ({ refunds }: { refunds: MyRefund[] }) => {
                 <p className="font-bold">
                   {event.name}, {store.name}
                 </p>
-                <p className={status === 'failed' ? 'text-alert' : ''}>
+                <p className={status === REFUND_STATUS.FAILED ? 'text-alert' : ''}>
                   {whereRefundIs(status, formatDay(updatedAt, here()), store.name)}
                 </p>
                 <p className="mt-1 text-mute">

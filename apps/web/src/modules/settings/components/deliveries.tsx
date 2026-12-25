@@ -1,6 +1,7 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { DELIVERY_STATE } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { Mail } from '@/common/components/icons';
@@ -10,6 +11,7 @@ import { Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { Tabs } from '@/common/components/tabs';
 import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { BUTTON_SIZE, BUTTON_TONE, EMPTY_REASON, NOTICE_TONE } from '@/common/constants/looks';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
@@ -35,12 +37,12 @@ export const Deliveries = ({
 }: {
   webhook: Webhook;
 }) => {
-  const failedOnly = useSearchParams().get('state') === 'failed';
+  const failedOnly = useSearchParams().get('state') === DELIVERY_STATE.FAILED;
   const testing = useAction();
   const [sentAt, setSentAt] = useState<number | null>(null);
   const isOnItsWay = (page: { data: Delivery[] } | undefined) =>
-    page?.data.some(({ state }) => state === 'waiting') === true;
-  const list = useList(deliveriesQuestion(id, failedOnly ? 'failed' : null), {
+    page?.data.some(({ state }) => state === DELIVERY_STATE.WAITING) === true;
+  const list = useList(deliveriesQuestion(id, failedOnly ? DELIVERY_STATE.FAILED : null), {
     every: (page) => isOnItsWay(page) && (sentAt === null ? REFRESH_MS : WATCHING.every),
   });
   const { pages, error, reload } = list;
@@ -59,15 +61,15 @@ export const Deliveries = ({
     await reload();
   };
   const nothingDelivered =
-    lastDelivery === null && !deliveries.some(({ state }) => state === 'delivered');
+    lastDelivery === null && !deliveries.some(({ state }) => state === DELIVERY_STATE.DELIVERED);
   return (
     <>
       <Panel title="Try it">
         <p className="mb-4 text-mute">Sends a made-up booking, marked as a test.</p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Button
-            size="small"
-            tone={nothingDelivered ? 'plain' : 'quiet'}
+            size={BUTTON_SIZE.SMALL}
+            tone={nothingDelivered ? BUTTON_TONE.PLAIN : BUTTON_TONE.QUIET}
             disabled={!enabled}
             busy={testing.busy}
             onClick={() => void testing.run(() => send(() => sendTest(id)), testSent(hostOf(url)))}
@@ -76,7 +78,7 @@ export const Deliveries = ({
           </Button>
           {!enabled && <span className="text-mute">Turn it on first.</span>}
         </div>
-        {testing.error && <Notice tone="failed">{testing.error}</Notice>}
+        {testing.error && <Notice tone={NOTICE_TONE.FAILED}>{testing.error}</Notice>}
       </Panel>
       <Panel title="Deliveries">
         <Tabs
@@ -121,11 +123,11 @@ export const Deliveries = ({
 
 const Nothing = ({ failedOnly }: { failedOnly: boolean }) =>
   failedOnly ? (
-    <Empty line="full" title="Nothing failed">
+    <Empty line={EMPTY_REASON.ALL_DONE} title="Nothing failed">
       What we sent has arrived, or is still being tried.
     </Empty>
   ) : (
-    <Empty line="none" title="Nothing sent yet">
+    <Empty line={EMPTY_REASON.NOTHING_YET} title="Nothing sent yet">
       Send a test to see if your software answers.
     </Empty>
   );
@@ -164,7 +166,7 @@ const Line = ({
         </>
       }
       action={
-        delivery.state !== 'waiting' && (
+        delivery.state !== DELIVERY_STATE.WAITING && (
           <TextButton
             aria-label={`Send again: ${EVENT_NAMES[delivery.event]}, ${when}`}
             busy={busy}

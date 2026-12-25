@@ -1,5 +1,5 @@
-import { CITIES, EVENT_CATEGORIES, EVENT_TYPES } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
+import { CITIES, EVENT_CATEGORIES, EVENT_TYPES } from '@kataar/shared';
 import { exploreHref, readAddress, WORDS } from '@/modules/explore/helpers/address';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { type Filters, NAMED_DAYS } from '@/modules/explore/types';

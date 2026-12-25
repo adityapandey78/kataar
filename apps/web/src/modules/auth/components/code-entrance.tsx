@@ -1,11 +1,12 @@
 'use client';
+import { BUTTON_NAME } from '@/common/constants/buttons';
 import { LOGGED_IN } from '@/common/helpers/account-says';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
 import { CodeStep } from '@/modules/auth/components/code-step';
 import { Entrance } from '@/modules/auth/components/entrance';
-import { useResendCountdown } from '@/modules/auth/hooks/use-resend-countdown';
 import { NEW_CODE_SENT } from '@/modules/auth/helpers/says';
+import { useResendCountdown } from '@/modules/auth/hooks/use-resend-countdown';
 import { sendCode, signInWithCode } from '@/modules/auth/services/auth-api';
 
 /** The page after a code was mailed. `onSignedIn` runs once the right one is typed. */
@@ -33,7 +34,7 @@ export const CodeEntrance = ({
           })
         }
         onResend={() =>
-          void run(() => sendCode(email), NEW_CODE_SENT, { button: 'resend' }).then(
+          void run(() => sendCode(email), NEW_CODE_SENT, { button: BUTTON_NAME.RESEND }).then(
             (sent) => sent && startResend(),
           )
         }

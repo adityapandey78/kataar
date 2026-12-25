@@ -1,6 +1,7 @@
-import { daysOf } from '@kataar/shared';
+import { daysOf, EVENT_STATUS, PLACES_LEFT } from '@kataar/shared';
 import { eventDate } from '@/common/helpers/format';
 import type { SeriesDates } from '@/common/types/event';
+import { DAY_NOTE } from '@/modules/event/constants/dates';
 
 export type SeriesDate = SeriesDates['dates'][number];
 
@@ -15,7 +16,8 @@ export interface DayToChoose {
 /** So many stand there at first. More would be a calendar, and nobody looks for a date half a year ahead first. */
 const DAYS_AT_FIRST = 12;
 
-const canBuy = ({ status, left }: SeriesDate) => status === 'on_sale' && left !== 'none';
+const canBuy = ({ status, left }: SeriesDate) =>
+  status === EVENT_STATUS.ON_SALE && left !== PLACES_LEFT.NONE;
 
 export const daysToChoose = (dates: SeriesDate[], timeZone: string): DayToChoose[] =>
   [...Map.groupBy(dates, ({ startsAt }) => daysOf({ startsAt }, timeZone).first)].map(
@@ -25,18 +27,20 @@ export const daysToChoose = (dates: SeriesDate[], timeZone: string): DayToChoose
 const saysOf = (all: SeriesDate[], timeZone: string): string | null => {
   const times = all.filter(({ cancelled }) => !cancelled);
   if (times.length === 0) {
-    return 'Cancelled';
+    return DAY_NOTE.CANCELLED;
   }
   const open = times.filter(canBuy);
   if (open.length === 0) {
-    return times.some(({ left }) => left === 'none') ? 'Sold out' : 'Closed';
+    return times.some(({ left }) => left === PLACES_LEFT.NONE)
+      ? DAY_NOTE.SOLD_OUT
+      : DAY_NOTE.CLOSED;
   }
   const [first] = open;
   if (open.every(({ salesOpenAt }) => salesOpenAt !== null)) {
     const { day, month } = eventDate(first!.salesOpenAt!, timeZone);
     return `Opens ${day} ${month}`;
   }
-  return open.every(({ left }) => left === 'few') ? 'Few left' : null;
+  return open.every(({ left }) => left === PLACES_LEFT.FEW) ? 'Few left' : null;
 };
 
 /** Up to twelve days, or all of them for whoever has chosen one that is further on. */

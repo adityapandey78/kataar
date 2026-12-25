@@ -1,4 +1,5 @@
 'use client';
+import { EVENT_STATUS, GREETING_STATE } from '@kataar/shared';
 import { LoadError } from '@/common/components/waiting';
 import { useAccount } from '@/common/hooks/use-account';
 import { REFRESH_MS, useAnswer } from '@/common/hooks/use-answer';
@@ -43,7 +44,8 @@ export const ShowVideos = ({
   const answer = useAnswer(onStage === '' ? null : greetingsQuestion(id, onStage), {
     keep: true,
     every: (known) =>
-      !hasEnded && (known?.some(({ state }) => state === 'preparing') ? PREPARING_MS : REFRESH_MS),
+      !hasEnded &&
+      (known?.some(({ state }) => state === GREETING_STATE.PREPARING) ? PREPARING_MS : REFRESH_MS),
   });
   const greetings = answer.data === null ? [] : answer.data;
   if (!setup.data) {
@@ -59,7 +61,7 @@ export const ShowVideos = ({
     changeVideo(id, change, which).then(setup.reload);
   return (
     <>
-      {status !== 'draft' && (
+      {status !== EVENT_STATUS.DRAFT && (
         <VideoPanel
           event={{ id, name, video }}
           mayChange={mayChange}

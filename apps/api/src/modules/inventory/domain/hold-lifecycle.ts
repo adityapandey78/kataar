@@ -1,6 +1,14 @@
-import { type EventStatus, type HoldStatus, salesEndOf } from '@kataar/shared';
-import type { SeatStatus } from '@/common/constants/inventory.js';
+import {
+  EVENT_STATUS,
+  type EventStatus,
+  HOLD_ERROR,
+  HOLD_STATUS,
+  type HoldStatus,
+  salesEndOf,
+} from '@kataar/shared';
+import { SEAT_STATUS, type SeatStatus } from '@/common/constants/inventory.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import { RELEASE_ACTION, type ReleaseAction } from '@/modules/inventory/constants/inventory.js';
 
 /** A seat held by a hold that has passed its expiry is free again: correctness never waits on a cleanup job. */
 export const isSeatFree = (
@@ -8,26 +16,26 @@ export const isSeatFree = (
   now: Date,
 ): boolean => {
   switch (seat.status) {
-    case 'available':
+    case SEAT_STATUS.AVAILABLE:
       return true;
-    case 'held':
+    case SEAT_STATUS.HELD:
       return seat.holdExpiresAt !== null && seat.holdExpiresAt.getTime() <= now.getTime();
-    case 'sold':
+    case SEAT_STATUS.SOLD:
       return false;
   }
 };
 
 export const assertEventOnSale = (status: EventStatus): void => {
   switch (status) {
-    case 'on_sale':
+    case EVENT_STATUS.ON_SALE:
       return;
-    case 'draft':
+    case EVENT_STATUS.DRAFT:
       throw new ConflictError(
-        'hold.event_not_on_sale',
+        HOLD_ERROR.EVENT_NOT_ON_SALE,
         'Tickets for this event are not on sale yet',
       );
-    case 'closed':
-      throw new ConflictError('hold.event_not_on_sale', 'Sales for this event are closed');
+    case EVENT_STATUS.CLOSED:
+      throw new ConflictError(HOLD_ERROR.EVENT_NOT_ON_SALE, 'Sales for this event are closed');
   }
 };
 
@@ -35,7 +43,7 @@ export const assertEventOnSale = (status: EventStatus): void => {
 export const assertNotStopped = (stopped: boolean): void => {
   if (stopped) {
     throw new ConflictError(
-      'hold.event_stopped',
+      HOLD_ERROR.EVENT_STOPPED,
       'Kataar has stopped the sales of this event for now.',
     );
   }
@@ -45,7 +53,7 @@ export const assertNotStopped = (stopped: boolean): void => {
 export const assertNotCancelled = (cancelled: boolean): void => {
   if (cancelled) {
     throw new ConflictError(
-      'hold.event_cancelled',
+      HOLD_ERROR.EVENT_CANCELLED,
       'The organizer has cancelled this event. If you have paid, you get all of it back.',
     );
   }
@@ -54,7 +62,7 @@ export const assertNotCancelled = (cancelled: boolean): void => {
 /** Only buyers wait for the opening. The organizer can sell before it. */
 export const assertSalesOpen = (salesOpenAt: Date | null, now: Date): void => {
   if (salesOpenAt && now.getTime() < salesOpenAt.getTime()) {
-    throw new ConflictError('hold.sales_not_open', 'Sales for this event have not opened yet', {
+    throw new ConflictError(HOLD_ERROR.SALES_NOT_OPEN, 'Sales for this event have not opened yet', {
       salesOpenAt,
     });
   }
@@ -70,7 +78,7 @@ export const assertAdmitted = (
 ): void => {
   if (event.waitingRoom && (!admittedAt || admittedAt < (event.salesOpenAt ?? admittedAt))) {
     throw new ConflictError(
-      'hold.not_admitted',
+      HOLD_ERROR.NOT_ADMITTED,
       'This event has a waiting room. Wait for your turn there first',
     );
   }
@@ -89,10 +97,10 @@ export const assertStillSelling = (event: SalesEnd, now: Date): void => {
     return;
   }
   if (event.salesEndAt) {
-    throw new ConflictError('hold.sales_ended', 'Online sales for this event have ended');
+    throw new ConflictError(HOLD_ERROR.SALES_ENDED, 'Online sales for this event have ended');
   }
   throw new ConflictError(
-    'hold.event_started',
+    HOLD_ERROR.EVENT_STARTED,
     'This event has started, so its tickets are no longer sold here',
   );
 };
@@ -102,18 +110,18 @@ export const assertConfirmable = (
   now: Date,
 ): void => {
   switch (hold.status) {
-    case 'active':
+    case HOLD_STATUS.ACTIVE:
       if (now.getTime() >= hold.expiresAt.getTime()) {
         throw new ConflictError(
-          'hold.expired',
+          HOLD_ERROR.EXPIRED,
           'Time ran out, and these tickets went back on sale.',
         );
       }
       return;
-    case 'confirmed':
-    case 'released':
-    case 'expired':
-      throw new ConflictError('hold.not_active', 'These tickets are no longer held.');
+    case HOLD_STATUS.CONFIRMED:
+    case HOLD_STATUS.RELEASED:
+    case HOLD_STATUS.EXPIRED:
+      throw new ConflictError(HOLD_ERROR.NOT_ACTIVE, 'These tickets are no longer held.');
   }
 };
 
@@ -122,24 +130,22 @@ export const visibleHoldStatus = (
   hold: { status: HoldStatus; expiresAt: Date },
   now: Date,
 ): HoldStatus => {
-  return hold.status === 'active' && now.getTime() >= hold.expiresAt.getTime()
-    ? 'expired'
+  return hold.status === HOLD_STATUS.ACTIVE && now.getTime() >= hold.expiresAt.getTime()
+    ? HOLD_STATUS.EXPIRED
     : hold.status;
 };
-
-export type ReleaseAction = 'free_inventory' | 'nothing';
 
 /** Releasing twice is safe; releasing sold tickets is not allowed. */
 export const releaseAction = (status: HoldStatus): ReleaseAction => {
   switch (status) {
-    case 'active':
-      return 'free_inventory';
-    case 'released':
-    case 'expired':
-      return 'nothing';
-    case 'confirmed':
+    case HOLD_STATUS.ACTIVE:
+      return RELEASE_ACTION.FREE_INVENTORY;
+    case HOLD_STATUS.RELEASED:
+    case HOLD_STATUS.EXPIRED:
+      return RELEASE_ACTION.NOTHING;
+    case HOLD_STATUS.CONFIRMED:
       throw new ConflictError(
-        'hold.already_confirmed',
+        HOLD_ERROR.ALREADY_CONFIRMED,
         'These tickets are already sold, so they cannot be let go.',
       );
   }
@@ -159,7 +165,7 @@ export const assertNoOpenPayment = (
   }
   if (now.getTime() < hold.expiresAt.getTime()) {
     throw new ConflictError(
-      'hold.checkout_in_progress',
+      HOLD_ERROR.CHECKOUT_IN_PROGRESS,
       'Payment for these tickets has started, so they cannot be let go or sold another way yet. If it is not finished, they go back on sale by themselves when the time runs out.',
     );
   }

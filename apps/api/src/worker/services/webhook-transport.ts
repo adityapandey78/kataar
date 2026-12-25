@@ -3,8 +3,8 @@ import { Resolver } from 'node:dns/promises';
 import { Agent, type AgentOptions, request } from 'node:https';
 import type { LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
-import { WEBHOOK_USER_AGENT } from '@/common/webhooks/user-agent.js';
 import { addressProblem, isPublicAddress } from '@/common/webhooks/public-address.js';
+import { WEBHOOK_USER_AGENT } from '@/common/webhooks/user-agent.js';
 
 const TIMEOUT_MS = 10_000;
 /** Only the status is of use. A longer answer ends the connection, so nobody can keep us reading. */

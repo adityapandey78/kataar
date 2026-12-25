@@ -3,24 +3,12 @@ import {
   BATCH_CHANGES,
   type BatchSales,
   type CheckFigures,
-  MAX_SERIES_DATES,
-  type ShelfMiss,
-  type ShelfPlace,
   CHECKOUT_STATUSES,
-  type Coordinates,
-  LANGUAGES,
-  MAX_ADDRESS,
-  MAX_AGE,
-  MAX_BATCHES,
-  MAX_GATE_NAME,
-  MAX_GATE_NOTE,
-  MAX_GATES,
-  MAX_LANGUAGES,
-  MAX_PICTURE_BYTES,
-  MAX_TERMS,
-  MIN_AGE,
   type CheckoutView,
+  type Coordinates,
+  DATE_SCOPES,
   EVENT_CATEGORIES,
+  EVENT_GROUPINGS,
   EVENT_STATUSES,
   EVENT_TYPES,
   type EventAvailability,
@@ -31,39 +19,67 @@ import {
   ExplorePlace,
   type ExploreStanding,
   type FairnessReport,
+  type Greeting,
+  GREETING_STATES,
   HOLD_STATUSES,
+  LANGUAGES,
+  LISTING_PART,
   MAP_EDGE,
+  MAX_ADDRESS,
+  MAX_AGE,
+  MAX_BATCHES,
   MAX_BUYER_NAME,
   MAX_CITY,
   MAX_EVENT_DESCRIPTION,
   MAX_EVENT_NAME,
+  MAX_GATE_NAME,
+  MAX_GATE_NOTE,
+  MAX_GATES,
+  MAX_LANGUAGES,
+  MAX_PERFORMER_NAME,
+  MAX_PERFORMER_ROLE,
+  MAX_PERFORMERS,
+  MAX_PICTURE_BYTES,
   MAX_SECTION_NAME,
   MAX_SECTIONS,
+  MAX_SERIES_DATES,
+  MAX_SPONSORS,
   MAX_STAGE_LABEL,
   MAX_SUGGESTED_TYPE,
+  MAX_TERMS,
   MAX_TICKET_NAME,
   MAX_TICKET_TYPES,
   MAX_VENUE_CAPACITY,
   MAX_VENUE_NAME,
+  MAX_VIDEO_BYTES,
+  MAX_VIDEO_SECONDS,
+  MAX_VIDEO_WORDS,
+  MAX_WEB_ADDRESS,
+  MEDIA_FILE_STATUS,
+  MIN_AGE,
   type MoneyView,
+  type NewGreeting,
   type NewPicture,
+  type NewVideo,
+  ORDER_STATUSES,
   type OrderList,
   type OrderRow,
-  ORDER_STATUSES,
   type OrderView,
-  PAID_BY,
+  PAID_BY_OPTIONS,
   PAYMENT_PROVIDER_NAMES,
+  type Payout,
   PAYOUT_ACCOUNT_STATUSES,
   PAYOUT_STATUSES,
+  type PayoutAccount,
+  type PayoutsView,
+  type Performer,
   type Picture,
   PICTURE_PROBLEMS,
   PICTURE_TYPES,
   type PictureFile,
-  type Payout,
-  type PayoutAccount,
-  type PayoutsView,
-  type Places,
   type Placement,
+  type Places,
+  QUERY_FLAGS,
   type Receipt,
   REFUND_REASONS,
   REFUND_STATUSES,
@@ -73,39 +89,31 @@ import {
   type SalesReport,
   SECTION_KINDS,
   type SectionSales,
+  SHELF_MISS,
+  SHELF_NAME,
+  type ShelfMiss,
+  type ShelfPlace,
   SHOW_LISTS,
   type ShowDates,
   type ShowList,
   type ShowNames,
+  type ShownVideo,
   type ShowRow,
   type ShowSales,
+  type Sponsor,
   type Stage,
   STAGE_SHAPES,
   type TicketBatch,
   type TillView,
   type VenueDetails,
   type VenueList,
-  WEBHOOK_MESSAGE_TYPES,
-  type WebhookMessage,
-  MAX_PERFORMER_NAME,
-  MAX_PERFORMER_ROLE,
-  MAX_PERFORMERS,
-  MAX_SPONSORS,
-  MAX_WEB_ADDRESS,
-  type Performer,
-  type Sponsor,
-  GREETING_STATES,
-  type Greeting,
-  MAX_VIDEO_BYTES,
-  MAX_VIDEO_SECONDS,
-  MAX_VIDEO_WORDS,
-  type NewGreeting,
-  type NewVideo,
-  type ShownVideo,
   type Video,
   VIDEO_PROBLEMS,
   VIDEO_TYPES,
   type VideoFile,
+  VISIBLE_CHECKOUT_STATUS,
+  WEBHOOK_MESSAGE_TYPES,
+  type WebhookMessage,
 } from '@kataar/shared';
 import {
   AddDatesDto,
@@ -123,6 +131,12 @@ import {
   PublishEventDto,
   WhichDatesDto,
 } from '@/modules/catalog/dto/change-event.dto.js';
+import { ChangeMapDto, type PlacedSectionDto } from '@/modules/catalog/dto/change-map.dto.js';
+import {
+  ChangePlaceDto,
+  type CoordinatesDto,
+  type GateDto,
+} from '@/modules/catalog/dto/change-place.dto.js';
 import {
   type BatchDto,
   CreateEventDto,
@@ -131,11 +145,6 @@ import {
   type TicketTypeDto,
 } from '@/modules/catalog/dto/create-event.dto.js';
 import {
-  PeopleDto,
-  type PerformerDto,
-  type SponsorDto,
-} from '@/modules/catalog/dto/event-people.dto.js';
-import {
   CreateVenueDto,
   type PlacementDto,
   type RowDto,
@@ -143,12 +152,12 @@ import {
   type StageDto,
 } from '@/modules/catalog/dto/create-venue.dto.js';
 import {
-  ChangePlaceDto,
-  type CoordinatesDto,
-  type GateDto,
-} from '@/modules/catalog/dto/change-place.dto.js';
-import { ChangeMapDto, type PlacedSectionDto } from '@/modules/catalog/dto/change-map.dto.js';
+  PeopleDto,
+  type PerformerDto,
+  type SponsorDto,
+} from '@/modules/catalog/dto/event-people.dto.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
+import { AskGreetingDto, ChangeGreetingDto } from '@/modules/greetings/dto/greeting.dto.js';
 import type { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
 import type { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
 import { ConfirmHoldDto } from '@/modules/inventory/dto/confirm-hold.dto.js';
@@ -156,7 +165,6 @@ import {
   type GeneralAdmissionLineDto,
   PlaceHoldDto,
 } from '@/modules/inventory/dto/place-hold.dto.js';
-import { AskGreetingDto, ChangeGreetingDto } from '@/modules/greetings/dto/greeting.dto.js';
 import { NewPictureDto } from '@/modules/media/dto/new-picture.dto.js';
 import { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
 import { OrdersQueryDto, ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
@@ -225,7 +233,7 @@ export const eventsQuery = {
     when: optional(oneOf(SHOW_LISTS)),
     group: optional(
       about(
-        oneOf(['series']),
+        oneOf(EVENT_GROUPINGS),
         'One row for all dates of a series that are on this list. Left out: one for each date.',
       ),
     ),
@@ -246,7 +254,7 @@ export const ordersQuery = {
     status: optional(oneOf(ORDER_STATUSES)),
     refundRefused: optional(
       about(
-        oneOf(['true', 'false']),
+        oneOf(QUERY_FLAGS),
         'Only orders whose money the payment provider would not send back.',
       ),
     ),
@@ -564,7 +572,7 @@ export const whichDates = {
   schema: object<WhichDatesDto>({
     dates: optional(
       about(
-        oneOf(['coming']),
+        oneOf(DATE_SCOPES),
         'The same for every date of its series that is still to come and that it fits. Left out: this one alone.',
       ),
     ),
@@ -715,7 +723,7 @@ export const newHold = {
     }),
   ),
 };
-const paidBy = oneOf(PAID_BY);
+const paidBy = oneOf(PAID_BY_OPTIONS);
 export const soldAtTheDoor = {
   dto: ConfirmHoldDto,
   schema: name(
@@ -769,7 +777,12 @@ const people = {
 };
 const pictureFields = {
   id,
-  status: oneOf(['waiting', 'checking', 'ready', 'refused']),
+  status: oneOf([
+    MEDIA_FILE_STATUS.WAITING,
+    MEDIA_FILE_STATUS.CHECKING,
+    MEDIA_FILE_STATUS.READY,
+    MEDIA_FILE_STATUS.REFUSED,
+  ]),
   problem: about(
     orNull(oneOf(PICTURE_PROBLEMS)),
     'Why it was refused. After `failed` the same file may work.',
@@ -805,7 +818,12 @@ const shownVideo = name(
 );
 const fileFields = {
   id,
-  status: oneOf(['waiting', 'checking', 'ready', 'refused']),
+  status: oneOf([
+    MEDIA_FILE_STATUS.WAITING,
+    MEDIA_FILE_STATUS.CHECKING,
+    MEDIA_FILE_STATUS.READY,
+    MEDIA_FILE_STATUS.REFUSED,
+  ]),
   problem: about(
     orNull(oneOf(VIDEO_PROBLEMS)),
     `Why it was refused: at most ${MAX_VIDEO_SECONDS} seconds, and no more pictures than a minute of 4K has at 30 a second. After \`failed\` the same file may work, after \`too_slow\` it will not.`,
@@ -1182,24 +1200,24 @@ type Miss<W extends ShelfMiss['why']> = Extract<ShelfMiss, { why: W }>;
 const miss: Schema<ShelfMiss> = {
   json: {
     anyOf: [
-      object<Miss<'few_events'>>({
-        why: oneOf(['few_events']),
+      object<Miss<typeof SHELF_MISS.FEW_EVENTS>>({
+        why: oneOf([SHELF_MISS.FEW_EVENTS]),
         events: about(whole, 'On sale in this city.'),
       }),
-      object<Miss<'sold_out'>>({ why: oneOf(['sold_out']) }),
-      object<Miss<'missing'>>({
-        why: oneOf(['missing']),
-        parts: list(oneOf(['poster', 'about', 'address'])),
+      object<Miss<typeof SHELF_MISS.SOLD_OUT>>({ why: oneOf([SHELF_MISS.SOLD_OUT]) }),
+      object<Miss<typeof SHELF_MISS.MISSING>>({
+        why: oneOf([SHELF_MISS.MISSING]),
+        parts: list(oneOf([LISTING_PART.POSTER, LISTING_PART.ABOUT, LISTING_PART.ADDRESS])),
       }),
-      object<Miss<'yours'>>({
-        why: oneOf(['yours']),
-        events: list(object<Miss<'yours'>['events'][number]>({ id, name: text })),
+      object<Miss<typeof SHELF_MISS.YOURS>>({
+        why: oneOf([SHELF_MISS.YOURS]),
+        events: list(object<Miss<typeof SHELF_MISS.YOURS>['events'][number]>({ id, name: text })),
       }),
-      object<Miss<'full'>>({
-        why: oneOf(['full']),
+      object<Miss<typeof SHELF_MISS.FULL>>({
+        why: oneOf([SHELF_MISS.FULL]),
         events: about(whole, 'Others that start earlier.'),
       }),
-      object<Miss<'short'>>({ why: oneOf(['short']) }),
+      object<Miss<typeof SHELF_MISS.SHORT>>({ why: oneOf([SHELF_MISS.SHORT]) }),
     ].map(({ json }) => json),
     description:
       'Why it is not there. `yours`: two of your events are. `short`: too few would stand there, so there is no such shelf.',
@@ -1213,7 +1231,7 @@ export const explorePlace = object<ExploreAnswer>({
         top: about(
           orNull(
             object<ShelfPlace>({
-              shelf: oneOf(['weekend', 'picked', 'fresh']),
+              shelf: oneOf([SHELF_NAME.WEEKEND, SHELF_NAME.PICKED, SHELF_NAME.FRESH]),
               miss: orNull(miss),
             }),
           ),
@@ -1319,7 +1337,7 @@ export const checkout = name(
     id,
     holdId: id,
     provider,
-    status: oneOf([...CHECKOUT_STATUSES, 'expired']),
+    status: oneOf([...CHECKOUT_STATUSES, VISIBLE_CHECKOUT_STATUS.EXPIRED]),
     amountMinor: about(
       money,
       "All that the buyer pays: the hold's `totalMinor` and its `bookingFeeMinor`.",

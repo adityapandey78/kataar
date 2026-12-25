@@ -1,5 +1,6 @@
 import {
   categoryOfType,
+  EVENT_CATEGORY,
   type EventCategory,
   type EventKind,
   type EventType,
@@ -12,11 +13,16 @@ import {
   MAX_TICKET_NAME,
   MAX_TICKET_TYPES,
   type Picture,
+  SECTION_KIND,
   type TicketBatch,
+  type ValueOf,
+  valuesOf,
   type Video,
   type Visit,
 } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
+import { momentAt, wallClock } from '@/common/helpers/wall-clock';
+import { TIMES_SHAPE } from '@/modules/shows/constants/form';
 import {
   batchErrors,
   type BatchRow,
@@ -54,11 +60,16 @@ import {
   venueWords,
 } from '@/modules/shows/helpers/visit-form';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
-import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import type { Setup, Venue } from '@/modules/shows/services/shows-api';
 
-export const STEPS = ['details', 'venue', 'tickets', 'review'] as const;
-export type Step = (typeof STEPS)[number];
+export const STEP = {
+  DETAILS: 'details',
+  VENUE: 'venue',
+  TICKETS: 'tickets',
+  REVIEW: 'review',
+} as const;
+export type Step = ValueOf<typeof STEP>;
+export const STEPS = valuesOf(STEP);
 
 /** Of an event whose venue is not chosen yet. */
 const HOME_ZONE = 'Asia/Kolkata';
@@ -157,7 +168,7 @@ export const only = (errors: Errors, shown: (field: string) => boolean): Errors 
 type Section = Venue['sections'][number];
 
 /** Seats have rows and numbers, and which of them to leave out would be a question of its own. */
-export const canSellFewer = ({ kind }: Section) => kind === 'general_admission';
+export const canSellFewer = ({ kind }: Section) => kind === SECTION_KIND.GENERAL_ADMISSION;
 
 /** Null: all it has. */
 const fewerPlaces = ({ places }: Pick<EventForm, 'places'>, section: Section): number | null => {
@@ -377,13 +388,13 @@ const ticketErrors = (form: EventForm, venue: Venue | null, now: number): Errors
 
 export const errorsIn = (step: Step, form: EventForm, venue: Venue | null, now: number): Errors => {
   switch (step) {
-    case 'details':
+    case STEP.DETAILS:
       return detailErrors(form, venue, now);
-    case 'venue':
+    case STEP.VENUE:
       return venue ? {} : { venue: venueWords(eventKindOf(form)).missing };
-    case 'tickets':
+    case STEP.TICKETS:
       return ticketErrors(form, venue, now);
-    case 'review':
+    case STEP.REVIEW:
       return {};
   }
 };
@@ -454,7 +465,7 @@ export const kindOf = ({ type, ownType }: TypeForm): KindBody =>
 export const eventKindOf = ({ type }: Pick<TypeForm, 'type'>): EventKind =>
   type && type !== SOMETHING_ELSE
     ? { type, category: categoryOfType(type) }
-    : { type: null, category: 'other' };
+    : { type: null, category: EVENT_CATEGORY.OTHER };
 
 /** The other way round. Nothing is chosen for an event that was made before there were types. */
 export const typeOf = ({
@@ -598,7 +609,7 @@ export const passOf = (
     ...like,
     ...NO_TIMES,
     ...firstDay,
-    shape: lastDay.date > firstDay.date ? 'days' : 'one',
+    shape: lastDay.date > firstDay.date ? TIMES_SHAPE.SEVERAL_DAYS : TIMES_SHAPE.ONE_DATE,
     lastDay: lastDay.date > firstDay.date ? lastDay.date : null,
     endTime: ends,
     name: `Season pass: ${setup.name}`.slice(0, MAX_EVENT_NAME),

@@ -1,8 +1,8 @@
 'use client';
 import { type ReactNode, useState } from 'react';
 import { SearchField } from '@/common/components/field';
-import { Waiting } from '@/common/components/waiting';
 import { Strokes } from '@/common/components/strokes';
+import { Waiting } from '@/common/components/waiting';
 import { plural } from '@/common/helpers/format';
 import { matching } from '@/common/helpers/listbox';
 import type { Venue } from '@/modules/shows/services/shows-api';

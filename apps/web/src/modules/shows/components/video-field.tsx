@@ -4,6 +4,7 @@ import { FileField } from '@/common/components/file-field';
 import { Trash } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import { VideoPlayer } from '@/common/components/video-player';
+import { UPLOAD_STEP } from '@/common/constants/progress';
 import { VIDEO_LIMITS } from '@/common/helpers/video-file';
 import type { FileUpload } from '@/common/hooks/use-file-upload';
 import { videoLeftOut } from '@/modules/shows/helpers/video-says';
@@ -28,8 +29,8 @@ export const VideoField = ({ video, words, upload, onChange }: Props) => {
         hint={`${VIDEO_LIMITS}. Last year's evening, or a trailer. It never plays by itself.`}
         upload={upload}
         doing={{
-          sending: 'Sending your video',
-          checking: 'Being prepared. This takes a minute or two',
+          [UPLOAD_STEP.SENDING]: 'Sending your video',
+          [UPLOAD_STEP.CHECKING]: 'Being prepared. This takes a minute or two',
         }}
       />
       {video && (

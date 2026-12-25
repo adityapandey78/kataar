@@ -1,10 +1,11 @@
 'use client';
 import { type ReactNode, useId, useRef, useState } from 'react';
-import type { HourCycle, ListingPoint } from '@kataar/shared';
+import { type HourCycle, LISTING_POINT, type ListingPoint } from '@kataar/shared';
 import { TimePicker } from '@/common/components/controls';
 import { Notice } from '@/common/components/notice';
 import { BlankShowCard, ShowCard } from '@/common/components/show-card';
 import { ActionLink, TextButton } from '@/common/components/text-button';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { formatDayTime } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { useAction } from '@/common/hooks/use-action';
@@ -34,7 +35,7 @@ interface Props {
   hourCycle: HourCycle;
   /** One below the heading it stands under. */
   as?: 'h2' | 'h3';
-  wayTo(point: Exclude<ListingPoint, 'end'>): Way;
+  wayTo(point: Exclude<ListingPoint, typeof LISTING_POINT.END>): Way;
   /** Buyers read it already, so an end is said once and then stays. */
   isFinal?: boolean;
   /** By the clock at the venue, or null when our guess is right. */
@@ -44,7 +45,7 @@ interface Props {
   says?: { end: Says; allAges: Says };
 }
 
-const BUTTONS: Readonly<Record<Exclude<ListingPoint, 'end'>, string>> = {
+const BUTTONS: Readonly<Record<Exclude<ListingPoint, typeof LISTING_POINT.END>, string>> = {
   type: 'Say what it is',
   poster: 'Add a poster',
   about: 'Write about it',
@@ -120,7 +121,7 @@ export const ListingCheck = ({
             {missing.map((point) => (
               <li key={point} className="py-4">
                 <p className="text-[1.0625rem] font-bold">{pointName(point)}</p>
-                {point === 'end' ? (
+                {point === LISTING_POINT.END ? (
                   <End
                     listing={listing}
                     hourCycle={hourCycle}
@@ -134,7 +135,7 @@ export const ListingCheck = ({
                     <p className="max-w-xl text-mute">{missingWords(point, listing)}</p>
                     <div className="flex flex-wrap items-center gap-x-7">
                       <Go {...wayTo(point)}>{BUTTONS[point]}</Go>
-                      {point === 'age' && (
+                      {point === LISTING_POINT.AGE && (
                         <AllAges says={says?.allAges} onPress={onAllAges} onDone={goOn} />
                       )}
                     </div>
@@ -193,7 +194,7 @@ const AllAges = ({
       <TextButton busy={busy} onClick={async () => (await run(onPress, says)) && onDone()}>
         All ages may come
       </TextButton>
-      {error && <Notice tone="failed">{error}</Notice>}
+      {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
     </>
   );
 };
@@ -225,7 +226,7 @@ const End = ({
     .join(' ');
   return (
     <>
-      <p className="max-w-xl text-mute">{missingWords('end', listing)}</p>
+      <p className="max-w-xl text-mute">{missingWords(LISTING_POINT.END, listing)}</p>
       {time === null ? (
         <div className="flex flex-wrap items-center gap-x-7">
           {endsAt !== null && (
@@ -264,7 +265,7 @@ const End = ({
           />
         </form>
       )}
-      {error && <Notice tone="failed">{error}</Notice>}
+      {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
     </>
   );
 };

@@ -2,6 +2,7 @@ import {
   ASKED_SETTINGS,
   type AskedSetting,
   categoryOfType,
+  EVENT_CATEGORY,
   EVENTS_FOR_FILTERS,
   EVENTS_FOR_TOOLS,
   type EventType,
@@ -10,6 +11,7 @@ import {
   SECOND_CATEGORY,
   TYPE_NAMES,
 } from '@kataar/shared';
+import { LIST_LAYOUT, type ListLayout } from '@/modules/explore/constants/page';
 import { categoryOfPage, extras, mostMinor, NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { type Counts, type Filters, type Price, PRICES } from '@/modules/explore/types';
 
@@ -30,26 +32,28 @@ export const isSmall = (filters: Filters, counts: Counts | null): boolean =>
   counts.total < EVENTS_FOR_TOOLS;
 
 /** How a list is laid out. */
-export type View = 'days' | 'weekends' | 'months' | 'posters' | 'rows';
+export type View = ListLayout;
 
 /** While nobody knows how many festivals there are, there are enough. */
 export const viewOf = (filters: Filters, counts: Counts | null): View => {
   // On a poster in a row nobody reads how hard it is
   if (filters.sort !== NO_FILTERS.sort) {
-    return isListOfOutings(filters) ? 'rows' : 'posters';
+    return isListOfOutings(filters) ? LIST_LAYOUT.ROWS : LIST_LAYOUT.POSTERS;
   }
   if (isListOfOutings(filters)) {
-    return 'weekends';
+    return LIST_LAYOUT.WEEKENDS;
   }
-  return filters.category === 'festival' && (counts === null || counts.months.length > 0)
-    ? 'months'
-    : 'days';
+  return filters.category === EVENT_CATEGORY.FESTIVAL &&
+    (counts === null || counts.months.length > 0)
+    ? LIST_LAYOUT.MONTHS
+    : LIST_LAYOUT.DAYS;
 };
 
 /** What is set must be there to be taken off. Festivals by month are chosen by their month. */
 export const hasFilters = (filters: Filters, counts: Counts | null): boolean =>
   extras(filters).length > 0 ||
-  (viewOf(filters, counts) !== 'months' && (counts === null || counts.total >= EVENTS_FOR_FILTERS));
+  (viewOf(filters, counts) !== LIST_LAYOUT.MONTHS &&
+    (counts === null || counts.total >= EVENTS_FOR_FILTERS));
 
 /** Prices that would leave some of the events and not all. */
 export const priceChoices = (counts: Counts | null, chosen: Price | null): Price[] => {

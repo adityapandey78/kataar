@@ -1,4 +1,5 @@
 'use client';
+import type { FormEvent } from 'react';
 import {
   GSTIN_PATTERN,
   MAX_ADDRESS,
@@ -7,7 +8,6 @@ import {
   type OrganizerProfile,
   PHONE_PATTERN,
 } from '@kataar/shared';
-import type { FormEvent } from 'react';
 import { Field, TextArea } from '@/common/components/field';
 import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
 import { Waiting } from '@/common/components/waiting';

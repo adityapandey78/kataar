@@ -2,13 +2,14 @@ import {
   ADMISSION_HEADER,
   CHECK_HEADER,
   type HoldView,
+  HTTP_METHOD,
   type Json,
   type RoomPass,
 } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { EventDetails, SeatMap, SeriesDates } from '@/common/types/event';
-import { findSeat } from '@/modules/event/helpers/selection';
 import type { Report } from '@/modules/event/helpers/report';
+import { findSeat } from '@/modules/event/helpers/selection';
 
 const eventPath = (storeSlug: string, eventId: string) =>
   `/v1/store/${storeSlug}/events/${eventId}`;
@@ -30,22 +31,25 @@ interface HoldRequest {
 export const getEvent = async (storeSlug: string, eventId: string) =>
   ({
     batches: [],
-    ...(await api<object>('GET', eventPath(storeSlug, eventId))),
+    ...(await api<object>(HTTP_METHOD.GET, eventPath(storeSlug, eventId))),
   }) as unknown as EventDetails;
 
 export const getSeries = (storeSlug: string, seriesId: string) =>
-  api<SeriesDates>('GET', `/v1/store/${storeSlug}/series/${seriesId}`);
+  api<SeriesDates>(HTTP_METHOD.GET, `/v1/store/${storeSlug}/series/${seriesId}`);
 
 export const reportEvent = (storeSlug: string, eventId: string, report: Report) =>
-  api('POST', `${eventPath(storeSlug, eventId)}/reports`, report);
+  api(HTTP_METHOD.POST, `${eventPath(storeSlug, eventId)}/reports`, report);
 
 export const seatMapQuestion = (storeSlug: string, eventId: string) => ({
   key: ['seat-map', storeSlug, eventId],
-  ask: () => api<SeatMap>('GET', `${eventPath(storeSlug, eventId)}/seatmap`),
+  ask: () => api<SeatMap>(HTTP_METHOD.GET, `${eventPath(storeSlug, eventId)}/seatmap`),
 });
 
 export const getSectionSeats = (storeSlug: string, eventId: string, sectionId: string) =>
-  api<SectionSeats>('GET', `${eventPath(storeSlug, eventId)}/sections/${sectionId}/seats`);
+  api<SectionSeats>(
+    HTTP_METHOD.GET,
+    `${eventPath(storeSlug, eventId)}/sections/${sectionId}/seats`,
+  );
 
 /** The ids of seats by their index on the map. */
 export const seatIdsAt = async (
@@ -79,7 +83,7 @@ export const placeHold = (
   { admission, check }: { admission: string | null; check?: string },
 ) =>
   api<Pick<Json<HoldView>, 'id' | 'expiresAt'>>(
-    'POST',
+    HTTP_METHOD.POST,
     `${eventPath(storeSlug, eventId)}/holds`,
     request,
     { ...(admission && { [ADMISSION_HEADER]: admission }), ...checked(check) },
@@ -87,4 +91,9 @@ export const placeHold = (
 
 /** What the gate asks to see before it gives this buyer a place. */
 export const getRoomPass = (storeSlug: string, eventId: string, check?: string) =>
-  api<RoomPass>('POST', `${eventPath(storeSlug, eventId)}/room-pass`, undefined, checked(check));
+  api<RoomPass>(
+    HTTP_METHOD.POST,
+    `${eventPath(storeSlug, eventId)}/room-pass`,
+    undefined,
+    checked(check),
+  );

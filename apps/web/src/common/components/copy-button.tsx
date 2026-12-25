@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { CopyByHand } from '@/common/components/controls';
 import { Alert, Copy, Tick } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
+import { COPY_RESULT, type CopyResult } from '@/common/constants/progress';
 import '@/common/components/messages.css';
 
 const SAID_MS = 2_000;
 
-type Outcome = 'Copied' | 'Not copied';
+type Outcome = CopyResult;
 
 /**
  * Copies `value` and says so for a moment. When the browser does not allow it, the value opens under the button, selected, to be copied by hand.
@@ -32,7 +33,7 @@ export const CopyButton = ({
     setSaid((before) => ({ outcome: next, turn: before.turn + 1 }));
 
   useEffect(() => {
-    if (outcome !== 'Copied') {
+    if (outcome !== COPY_RESULT.COPIED) {
       return;
     }
     const timer = setTimeout(() => setSaid({ outcome: null, turn }), SAID_MS);
@@ -43,9 +44,9 @@ export const CopyButton = ({
     try {
       // On an address without https there is no clipboard at all, which ends up below as well
       await navigator.clipboard.writeText(value);
-      say('Copied');
+      say(COPY_RESULT.COPIED);
     } catch {
-      say('Not copied');
+      say(COPY_RESULT.NOT_COPIED);
     }
   };
 
@@ -54,7 +55,7 @@ export const CopyButton = ({
       <TextButton
         ref={button}
         aria-label={label}
-        className={outcome === 'Not copied' ? 'text-alert' : ''}
+        className={outcome === COPY_RESULT.NOT_COPIED ? 'text-alert' : ''}
         onClick={() => void copy()}
       >
         <Sign key={turn} outcome={outcome} />
@@ -70,18 +71,18 @@ export const CopyButton = ({
           ))}
         </span>
       </TextButton>
-      {outcome === 'Not copied' && (
+      {outcome === COPY_RESULT.NOT_COPIED && (
         <CopyByHand
           value={value}
           button={button}
-          onCopied={() => say('Copied')}
+          onCopied={() => say(COPY_RESULT.COPIED)}
           onClose={() => say(null)}
         />
       )}
       <output className="sr-only">
         {outcome && (
           <span key={turn}>
-            {outcome === 'Copied'
+            {outcome === COPY_RESULT.COPIED
               ? 'Copied'
               : 'Not copied. It is selected, so you can copy it from here.'}
           </span>
@@ -93,11 +94,11 @@ export const CopyButton = ({
 
 const Sign = ({ outcome }: { outcome: Outcome | null }) => {
   switch (outcome) {
-    case 'Copied':
+    case COPY_RESULT.COPIED:
       return (
         <Tick className="size-5 animate-[stamp_260ms_var(--ease-out)] motion-reduce:animate-none" />
       );
-    case 'Not copied':
+    case COPY_RESULT.NOT_COPIED:
       return <Alert />;
     case null:
       return <Copy />;

@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
 import { SoundSwitch } from '@/common/components/sound-switch';
+import { NOTICE_TONE } from '@/common/constants/looks';
 
 interface Props {
   /** Nothing while it is not known who came: then the loader stands alone. */
@@ -63,7 +64,7 @@ export const Entrance = ({ title, progress = 0, error, children, footer }: Props
           <div className="rise" key={title}>
             {error && (
               <div className="mb-6">
-                <Notice tone="failed">{error}</Notice>
+                <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>
               </div>
             )}
             {children}

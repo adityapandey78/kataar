@@ -1,5 +1,6 @@
 import { asc, inArray } from 'drizzle-orm';
 import type { EventPeople } from '@kataar/shared';
+import { PERSON_KIND } from '@/common/constants/people.js';
 import type { Tx } from '@/common/db/db.js';
 import { eventPeople } from '@/common/db/schema/index.js';
 import type { MediaStorage } from '@/common/storage/media-storage.js';
@@ -30,9 +31,11 @@ export const peopleOf = async (
       }),
     );
     return {
-      performers: all.filter(({ kind }) => kind === 'performer').map(({ person }) => person),
+      performers: all
+        .filter(({ kind }) => kind === PERSON_KIND.PERFORMER)
+        .map(({ person }) => person),
       sponsors: all
-        .filter(({ kind }) => kind === 'sponsor')
+        .filter(({ kind }) => kind === PERSON_KIND.SPONSOR)
         .map(({ person, link }) => ({ ...person, link })),
     };
   };

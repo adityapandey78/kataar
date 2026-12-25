@@ -1,13 +1,23 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import type { PaymentProviderName, RefundReason } from '@kataar/shared';
+import {
+  CHECKOUT_STATUS,
+  type PaymentProviderName,
+  REFUND_REASON,
+  type RefundReason,
+  WEBHOOK_ERROR,
+} from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { JOURNAL_ENTRY_KIND } from '@/common/constants/ledger.js';
+import { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
 import { DB, type Db, oneRow, type Tx } from '@/common/db/db.js';
 import { checkouts, paymentRoutes } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { BadRequestError, ConflictError } from '@/common/errors/domain-error.js';
+import { PAYMENT_EVENT_ACTION } from '@/modules/checkout/constants/checkout.js';
 import { actionForPaymentEvent } from '@/modules/checkout/domain/checkout-lifecycle.js';
 import { readRefundRef } from '@/modules/checkout/domain/refund-attempts.js';
+import { type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { bookingFeePostings, salePostings } from '@/modules/ledger/domain/postings.js';
 import { postEntry } from '@/modules/ledger/services/ledger.js';
@@ -18,9 +28,11 @@ import {
   type PaymentProvider,
   type WebhookHeaders,
 } from '@/modules/payments/providers/payment-provider.js';
-import { type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
 
-type PaymentAttemptEvent = Extract<PaymentEvent, { kind: 'payment_captured' | 'payment_failed' }>;
+type PaymentAttemptEvent = Extract<
+  PaymentEvent,
+  { kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED | typeof PAYMENT_EVENT_KIND.PAYMENT_FAILED }
+>;
 
 /**
  * What payment providers report, by webhook or found by reconciliation. A captured payment settles its checkout in one
@@ -50,7 +62,10 @@ export class PaymentEventsService {
       event = provider.parseWebhook(rawBody, headers, this.clock.now());
     } catch (error) {
       if (error instanceof InvalidWebhookError) {
-        throw new BadRequestError('webhook.invalid', 'The webhook signature or body is invalid');
+        throw new BadRequestError(
+          WEBHOOK_ERROR.INVALID,
+          'The webhook signature or body is invalid',
+        );
       }
       throw error;
     }
@@ -59,23 +74,23 @@ export class PaymentEventsService {
     }
 
     switch (event.kind) {
-      case 'payment_captured':
-      case 'payment_failed': {
+      case PAYMENT_EVENT_KIND.PAYMENT_CAPTURED:
+      case PAYMENT_EVENT_KIND.PAYMENT_FAILED: {
         const refund = await this.applyPaymentAttempt(provider.name, event);
         if (refund) {
           await this.refundsService.start(refund);
         }
         return;
       }
-      case 'refund_succeeded':
-      case 'refund_failed': {
+      case PAYMENT_EVENT_KIND.REFUND_SUCCEEDED:
+      case PAYMENT_EVENT_KIND.REFUND_FAILED: {
         // A refund made outside Kataar (the provider's dashboard) carries no name of ours.
         const attempt = readRefundRef(event.refundRef);
         if (!attempt) {
           return;
         }
         const route = await this.routeOf(provider.name, event.providerPaymentId);
-        const outcome = event.kind === 'refund_succeeded' ? 'succeeded' : 'failed';
+        const outcome = event.kind === PAYMENT_EVENT_KIND.REFUND_SUCCEEDED ? 'succeeded' : 'failed';
         if (route) {
           await this.refundsService.settle(route.orgId, attempt, outcome, event.providerRefundId);
         }
@@ -92,7 +107,10 @@ export class PaymentEventsService {
     provider: PaymentProviderName,
     payment: CapturedPayment,
   ): Promise<RefundOrder | null> {
-    return this.applyPaymentAttempt(provider, { kind: 'payment_captured', ...payment });
+    return this.applyPaymentAttempt(provider, {
+      kind: PAYMENT_EVENT_KIND.PAYMENT_CAPTURED,
+      ...payment,
+    });
   }
 
   private async applyPaymentAttempt(
@@ -130,20 +148,20 @@ export class PaymentEventsService {
         );
         const decision = actionForPaymentEvent(checkout, event);
         switch (decision.action) {
-          case 'ignore':
+          case PAYMENT_EVENT_ACTION.IGNORE:
             return null;
-          case 'refund':
+          case PAYMENT_EVENT_ACTION.REFUND:
             return decision.reason;
-          case 'record_failure':
-            if (event.kind === 'payment_failed') {
+          case PAYMENT_EVENT_ACTION.RECORD_FAILURE:
+            if (event.kind === PAYMENT_EVENT_KIND.PAYMENT_FAILED) {
               await tx
                 .update(checkouts)
                 .set({ failureReason: event.reason, updatedAt: this.clock.now() })
                 .where(eq(checkouts.id, checkoutId));
             }
             return null;
-          case 'settle':
-            if (event.kind !== 'payment_captured') {
+          case PAYMENT_EVENT_ACTION.SETTLE:
+            if (event.kind !== PAYMENT_EVENT_KIND.PAYMENT_CAPTURED) {
               return null;
             }
             if (
@@ -163,14 +181,14 @@ export class PaymentEventsService {
             } catch (error) {
               // The hold expired or its seats are gone: the money cannot become a booking.
               if (error instanceof ConflictError) {
-                return 'late_payment';
+                return REFUND_REASON.LATE_PAYMENT;
               }
               throw error;
             }
         }
       },
     );
-    if (refundReason === null || event.kind !== 'payment_captured') {
+    if (refundReason === null || event.kind !== PAYMENT_EVENT_KIND.PAYMENT_CAPTURED) {
       return null;
     }
     return {
@@ -190,7 +208,7 @@ export class PaymentEventsService {
     orgId: string,
     checkoutId: string,
     provider: PaymentProviderName,
-    event: Extract<PaymentEvent, { kind: 'payment_captured' }>,
+    event: Extract<PaymentEvent, { kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED }>,
     checkout: { holdId: string; amountMinor: number; currency: string; feeBps: number },
   ): Promise<void> {
     const booking = await this.bookingsService.confirmForCheckout(
@@ -201,7 +219,7 @@ export class PaymentEventsService {
     );
     await postEntry(tx, {
       orgId,
-      kind: 'sale',
+      kind: JOURNAL_ENTRY_KIND.SALE,
       referenceId: checkoutId,
       currency: checkout.currency,
       postings: salePostings(booking.totalMinor, checkout.feeBps),
@@ -210,7 +228,7 @@ export class PaymentEventsService {
     if (bookingFeeMinor > 0) {
       await postEntry(tx, {
         orgId,
-        kind: 'booking_fee',
+        kind: JOURNAL_ENTRY_KIND.BOOKING_FEE,
         referenceId: checkoutId,
         currency: checkout.currency,
         postings: bookingFeePostings(bookingFeeMinor),
@@ -219,7 +237,7 @@ export class PaymentEventsService {
     await tx
       .update(checkouts)
       .set({
-        status: 'completed',
+        status: CHECKOUT_STATUS.COMPLETED,
         bookingId: booking.id,
         providerPaymentId: event.providerPaymentId,
         updatedAt: this.clock.now(),

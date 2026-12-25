@@ -13,8 +13,8 @@ import type { Principal } from '@/common/types/principal.js';
 import { CurrentPrincipal } from '@/modules/auth/decorators/current-principal.decorator.js';
 import { PrincipalGuard } from '@/modules/auth/guards/principal.guard.js';
 import { ShowsQueryDto } from '@/modules/sales/dto/list-query.dto.js';
-import { RefundProgressService } from '@/modules/sales/services/refund-progress.service.js';
 import { FairnessService } from '@/modules/sales/services/fairness.service.js';
+import { RefundProgressService } from '@/modules/sales/services/refund-progress.service.js';
 import { ShowsService } from '@/modules/sales/services/shows.service.js';
 
 /** The whole team may see how shows sell; only those who may see orders see the money. */

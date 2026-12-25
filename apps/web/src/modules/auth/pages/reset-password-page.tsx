@@ -4,9 +4,10 @@ import { MIN_PASSWORD_LENGTH } from '@kataar/shared';
 import { Button, ButtonLink } from '@/common/components/button';
 import { Field } from '@/common/components/field';
 import { TextLink } from '@/common/components/text-link';
+import { BUTTON_TONE } from '@/common/constants/looks';
+import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
 import { Entrance } from '@/modules/auth/components/entrance';
-import { explainAuth } from '@/common/helpers/auth-message';
 import { PASSWORD_RESET } from '@/modules/auth/helpers/says';
 import { resetPassword } from '@/modules/auth/services/auth-api';
 
@@ -27,7 +28,7 @@ export const ResetPasswordPage = () => {
         <p className="mb-6 text-lg leading-snug">
           Every device is signed out. Log in with the new one.
         </p>
-        <ButtonLink href="/login" tone="rani" className="w-full">
+        <ButtonLink href="/login" tone={BUTTON_TONE.PRIMARY} className="w-full">
           Log in
         </ButtonLink>
       </Entrance>
@@ -51,7 +52,7 @@ export const ResetPasswordPage = () => {
           autoComplete="new-password"
           hint={`At least ${MIN_PASSWORD_LENGTH} characters. A few words in a row work well.`}
         />
-        <Button type="submit" tone="rani" busy={busy}>
+        <Button type="submit" tone={BUTTON_TONE.PRIMARY} busy={busy}>
           Save it
         </Button>
       </form>

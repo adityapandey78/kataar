@@ -1,3 +1,4 @@
+import { HOLD_ERROR } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
 
 /** What a buyer has done at one event so far. */
@@ -36,7 +37,7 @@ export const assertWithinPersonLimit = (
   if (left === 0) {
     message = `You have ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'} for this event, the most for one person.`;
   }
-  throw new ConflictError('hold.person_limit', message, { max, left });
+  throw new ConflictError(HOLD_ERROR.PERSON_LIMIT, message, { max, left });
 };
 
 export const assertBuyerMayHold = (
@@ -48,13 +49,13 @@ export const assertBuyerMayHold = (
   assertWithinPersonLimit(event.maxTicketsPerPerson, tickets, quantity);
   if (boughtInTurn) {
     throw new ConflictError(
-      'hold.admission_used',
+      HOLD_ERROR.ADMISSION_USED,
       'You have already bought tickets in this turn. To buy more, join the line again.',
     );
   }
   if (unpaid >= MAX_UNPAID) {
     throw new ConflictError(
-      'hold.too_many_unpaid',
+      HOLD_ERROR.TOO_MANY_UNPAID,
       `You have held tickets ${MAX_UNPAID} times without buying. Try again later.`,
     );
   }

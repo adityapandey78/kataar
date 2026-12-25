@@ -1,4 +1,10 @@
-import { mayLeave, MIN_PAYOUT_MINOR, PAYOUT_COOLING_HOURS, PAYOUT_CURRENCY } from '@kataar/shared';
+import {
+  mayLeave,
+  MIN_PAYOUT_MINOR,
+  PAYOUT_ACCOUNT_STATUS,
+  PAYOUT_COOLING_HOURS,
+  PAYOUT_CURRENCY,
+} from '@kataar/shared';
 import { formatDayTime, formatMoney } from '@/common/helpers/format';
 import { PAYOUT_ZONE, payoutDay } from '@/common/helpers/payout-day';
 import type { Account, Payouts } from '@/modules/money/services/payouts-api';
@@ -37,11 +43,11 @@ export const outlook = ({
         : 'Add a bank account before the first event is due.';
     }
     switch (account.status) {
-      case 'checking':
+      case PAYOUT_ACCOUNT_STATUS.CHECKING:
         return 'Payouts start once Razorpay has checked your details.';
-      case 'needs_attention':
+      case PAYOUT_ACCOUNT_STATUS.NEEDS_ATTENTION:
         return 'Nothing can leave until your bank details are put right.';
-      case 'active':
+      case PAYOUT_ACCOUNT_STATUS.ACTIVE:
         break;
     }
     if (isCooling(account, now)) {

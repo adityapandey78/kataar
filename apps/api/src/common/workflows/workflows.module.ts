@@ -7,6 +7,7 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
+import { ENVIRONMENT } from '@/common/constants/environment.js';
 import { ENV, type Env } from '@/config/env.js';
 
 /**
@@ -35,7 +36,7 @@ export class WorkflowRuntime implements OnApplicationBootstrap, OnApplicationShu
       runMigrations: false,
       // Unfinished workflows resume only on the same version. Bump it when a workflow's steps change order.
       applicationVersion: '1',
-      logLevel: this.env.NODE_ENV === 'test' ? 'error' : 'info',
+      logLevel: this.env.NODE_ENV === ENVIRONMENT.TEST ? 'error' : 'info',
     });
     // On start, DBOS re-queues the unfinished workflows of this process's executor id (DBOS__VMID, default "local"),
     // and any process of this application and version may run them.

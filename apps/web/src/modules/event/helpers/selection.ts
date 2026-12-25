@@ -1,4 +1,5 @@
 import type { Told } from '@/common/components/notice';
+import { MOOD } from '@/common/constants/moods';
 import { formatCount, plural } from '@/common/helpers/format';
 import { seatName } from '@/common/helpers/seat-words';
 import { standingLines } from '@/common/helpers/standing-lines';
@@ -59,7 +60,7 @@ export const carriedTo = (selection: Selection, from: Sections, to: Sections): S
 export const elsewhereInWords = (day: string): Told => ({
   title: `${day} is at another venue`,
   text: 'The places you picked are not there, so nothing is picked now. Choose others, or another date.',
-  mark: 'pity',
+  mark: MOOD.PITY,
 });
 
 /** What was picked for another date of the series, or before signing in, as far as it is free here and now. Null when all of it is. */
@@ -81,7 +82,7 @@ export const fittedTo = (
 export const fewerInWords = (before: number, after: number, day: string): Told => ({
   title: `${day} has fewer places left`,
   text: `${after === 0 ? 'What you picked is not free on this date, so nothing is picked now.' : `${after} of your ${before} places ${after === 1 ? 'is' : 'are'} still picked.`} Choose others, or another date.`,
-  mark: 'pity',
+  mark: MOOD.PITY,
 });
 
 /** What the buyer has lost to others. Seats are named, so that a second loss does not look like the first. */
@@ -111,7 +112,7 @@ export const takenInWords = (
   return {
     title: title(),
     text: `${stillPicked(has)} ${had - has === 1 ? 'Choose another one.' : 'Choose others.'} Seats are kept for you only once you press Hold tickets.`,
-    mark: 'pity',
+    mark: MOOD.PITY,
   };
 };
 
@@ -130,7 +131,7 @@ export const letGoInWords = (count: number): Told => ({
     count === 1
       ? 'The place you picked was not held, so others can take it.'
       : `The ${count} places you picked were not held, so others can take them.`,
-  mark: 'pity',
+  mark: MOOD.PITY,
 });
 
 /** `standing`: some of them are not seats, which are easily forgotten here. */

@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { EVENT_STATUS } from '@kataar/shared';
 import type { EventDetails } from '@/common/types/event';
 import { getEvent } from '@/modules/event/services/event-api';
 
@@ -48,7 +49,7 @@ export const useEvent = (storeSlug: string, loaded: EventDetails) => {
   const lookAgain = useCallback((withinMs = 0) => setAsking({ withinMs }), []);
   /** For someone who has just been told so. Whether its organizer closed it or Kataar did is told by the event itself. */
   const close = useCallback(() => {
-    setEvent((current) => ({ ...current, status: 'closed' }));
+    setEvent((current) => ({ ...current, status: EVENT_STATUS.CLOSED }));
     lookAgain(CROWD_MS);
   }, [lookAgain]);
   return { event, lookAgain, close };

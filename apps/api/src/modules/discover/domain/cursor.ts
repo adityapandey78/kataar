@@ -1,4 +1,4 @@
-import type { DiscoverSort } from '@kataar/shared';
+import { DISCOVER_SORT, type DiscoverSort } from '@kataar/shared';
 
 /** The last event of a page, by everything that puts it in its place. */
 export interface Place {
@@ -27,7 +27,7 @@ export const writeCursor = (sort: DiscoverSort, { now, value, startsAt, id }: Pl
 export const readCursor = (text: string, sort: DiscoverSort, today: Date): Place | null => {
   const [, now, value, startsAt, id] =
     (text.startsWith(`${sort}.`) && SHAPE.exec(text.slice(sort.length + 1))) || [];
-  const moments = sort === 'price' ? [now, startsAt] : [now, startsAt, value];
+  const moments = sort === DISCOVER_SORT.PRICE ? [now, startsAt] : [now, startsAt, value];
   if (
     !id ||
     moments.some((moment) => Number(moment) >= END_OF_TIME) ||

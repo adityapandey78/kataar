@@ -1,4 +1,5 @@
-import { daysOf } from '@kataar/shared';
+import { daysOf, TICKET_STATUS } from '@kataar/shared';
+import { DAY_NAME } from '@/common/constants/day-names';
 import { todayIn } from '@/common/helpers/calendar';
 import { isOver } from '@/common/helpers/show-state';
 import type { MyTicket } from '@/common/services/my-tickets';
@@ -30,7 +31,8 @@ export const sortShows = (
   };
   // With every ticket cancelled there is nothing left to go to
   const isGone = (show: MyShow) =>
-    isOver(show.event, now) || show.tickets.every(({ status }) => status === 'cancelled');
+    isOver(show.event, now) ||
+    show.tickets.every(({ status }) => status === TICKET_STATUS.CANCELLED);
   return {
     coming: shows
       .filter((show) => !isGone(show))
@@ -49,10 +51,10 @@ export const howSoon = (startsAt: string, now: number, timeZone: string): string
   }
   const days = (Date.parse(todayIn(timeZone, start)) - Date.parse(todayIn(timeZone, now))) / DAY_MS;
   if (days === 0) {
-    return 'Today';
+    return DAY_NAME.TODAY;
   }
   if (days === 1) {
-    return 'Tomorrow';
+    return DAY_NAME.TOMORROW;
   }
   if (days < 14) {
     return `In ${days} days`;

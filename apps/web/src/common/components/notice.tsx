@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Figure, type Mark } from '@/common/components/moods';
+import { NOTICE_TONE, type NoticeTone } from '@/common/constants/looks';
+import { SIGN } from '@/common/constants/moods';
 import '@/common/components/messages.css';
 
 /** What a page has to say, when it is found out elsewhere. */
@@ -11,7 +13,7 @@ export interface Told {
 
 interface Props {
   /** `careful`: they should know this first. `failed`: it did not work, and is announced. */
-  tone?: 'calm' | 'careful' | 'failed';
+  tone?: NoticeTone;
   /** A face only beside a title, and never for money. */
   mark?: Mark;
   /** What happened, in six words. Left out when one sentence says it all. */
@@ -25,15 +27,19 @@ interface Props {
 
 /** A ticket printed on the page, with something the reader must know. */
 export const Notice = ({
-  tone = 'calm',
-  mark = tone === 'calm' ? 'note' : 'alert',
+  tone = NOTICE_TONE.CALM,
+  mark = tone === NOTICE_TONE.CALM ? SIGN.NOTE : SIGN.ALERT,
   title,
   text,
   children = text,
   action,
 }: Props) => {
   return (
-    <div role={tone === 'failed' ? 'alert' : undefined} data-tone={tone} className="notice">
+    <div
+      role={tone === NOTICE_TONE.FAILED ? 'alert' : undefined}
+      data-tone={tone}
+      className="notice"
+    >
       <span aria-hidden className="notice-stub">
         <Figure of={mark} />
       </span>

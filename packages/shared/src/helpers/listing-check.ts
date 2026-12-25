@@ -1,23 +1,10 @@
-import type { EventCategory } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
+import type { EventCategory } from '../constants/event.ts';
 import { TELLING_DESCRIPTION } from '../constants/explore.ts';
 import type { Language } from '../constants/languages.ts';
+import { LISTING_POINT, LISTING_POINTS, type ListingPoint } from '../constants/listing.ts';
 import type { Visit } from '../contracts/visit.ts';
 import { isOuting, levelOf } from './visit.ts';
-
-/** What makes a listing whole, in the order an organizer is asked for it. */
-export const LISTING_POINTS = [
-  'type',
-  'poster',
-  'about',
-  'address',
-  'end',
-  'age',
-  'language',
-  'level',
-  'weather',
-] as const;
-export type ListingPoint = (typeof LISTING_POINTS)[number];
 
 export interface ListingFacts extends Pick<Visit, 'level' | 'weather'> {
   type: EventType | null;
@@ -43,10 +30,10 @@ export const listingCheck = (facts: ListingFacts): { point: ListingPoint; isDone
 
 const isAsked = (point: ListingPoint, ofOuting: boolean): boolean => {
   switch (point) {
-    case 'language':
+    case LISTING_POINT.LANGUAGE:
       return !ofOuting;
-    case 'level':
-    case 'weather':
+    case LISTING_POINT.LEVEL:
+    case LISTING_POINT.WEATHER:
       return ofOuting;
     default:
       return true;
@@ -66,23 +53,23 @@ const isDone = (point: ListingPoint, facts: ListingFacts): boolean => {
     weather,
   } = facts;
   switch (point) {
-    case 'type':
+    case LISTING_POINT.TYPE:
       return type !== null || suggestedType !== null;
-    case 'poster':
+    case LISTING_POINT.POSTER:
       return hasPoster;
-    case 'about':
+    case LISTING_POINT.ABOUT:
       return aboutLength >= TELLING_DESCRIPTION;
-    case 'address':
+    case LISTING_POINT.ADDRESS:
       return address !== null;
-    case 'end':
+    case LISTING_POINT.END:
       return endIsSaid;
-    case 'age':
+    case LISTING_POINT.AGE:
       return ageIsSaid;
-    case 'language':
+    case LISTING_POINT.LANGUAGE:
       return languages.length > 0;
-    case 'level':
+    case LISTING_POINT.LEVEL:
       return levelOf(facts) !== null;
-    case 'weather':
+    case LISTING_POINT.WEATHER:
       return weather !== null;
   }
 };

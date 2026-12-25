@@ -11,6 +11,7 @@ import {
 import { RadioChips } from '@/common/components/check-chips';
 import { Beneath, Field, TextArea } from '@/common/components/field';
 import { LEVEL_WORDS, SETTING_NAMES, WEATHER_WORDS } from '@/common/constants/visit';
+import { YES_NO } from '@/modules/shows/constants/form';
 import type { Errors } from '@/modules/shows/helpers/event-form';
 import {
   questionsFor,
@@ -104,10 +105,12 @@ export const VisitFields = ({ event, form, errors, change, leaveField }: Props) 
         <RadioChips
           legend="Is it for children?"
           hint="Made for them, not only allowed."
-          value={isForChildren({ ...event, forChildren: form.forChildren }) ? 'yes' : 'no'}
-          options={['yes', 'no']}
-          name={(answer) => (answer === 'yes' ? 'Yes' : 'No')}
-          onChange={(answer) => change({ forChildren: answer === 'yes' })}
+          value={
+            isForChildren({ ...event, forChildren: form.forChildren }) ? YES_NO.YES : YES_NO.NO
+          }
+          options={[YES_NO.YES, YES_NO.NO]}
+          name={(answer) => (answer === YES_NO.YES ? 'Yes' : 'No')}
+          onChange={(answer) => change({ forChildren: answer === YES_NO.YES })}
         />
       </div>
     </>

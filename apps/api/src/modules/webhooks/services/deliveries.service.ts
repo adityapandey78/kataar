@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, count, desc, eq, lt, or } from 'drizzle-orm';
 import {
+  DELIVERY_STATE,
   MAX_SENT_BY_HAND,
+  PERMISSION,
+  WEBHOOK_ERROR,
   WEBHOOK_TEST,
   type WebhookDeliveries,
   type WebhookDelivery,
@@ -33,7 +36,7 @@ export class DeliveriesService {
     endpointId: string,
     { state, cursor, limit }: DeliveriesQueryDto,
   ): Promise<WebhookDeliveries> {
-    assertCan(principal, 'webhook.manage');
+    assertCan(principal, PERMISSION.WEBHOOK_MANAGE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       await findEndpoint(tx, endpointId);
       const rows = await tx
@@ -92,8 +95,8 @@ export class DeliveriesService {
       if (!before) {
         throw new NotFoundException('Delivery not found');
       }
-      if (before.state === 'waiting') {
-        throw new ConflictError('webhook.still_sending', 'This one is still being sent');
+      if (before.state === DELIVERY_STATE.WAITING) {
+        throw new ConflictError(WEBHOOK_ERROR.STILL_SENDING, 'This one is still being sent');
       }
       return { eventId: before.eventId, type: before.type, body: before.body, isRepeat: true };
     });
@@ -104,12 +107,12 @@ export class DeliveriesService {
     endpointId: string,
     what: (tx: Tx) => Promise<Pick<Delivery, 'eventId' | 'type' | 'body'> & { isRepeat?: boolean }>,
   ): Promise<WebhookDelivery> {
-    assertCan(principal, 'webhook.manage');
+    assertCan(principal, PERMISSION.WEBHOOK_MANAGE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       // Locked alone, so that two at once cannot both be the last one allowed
       const { enabledSince } = await findEndpoint(tx, endpointId, 'update');
       if (enabledSince === null) {
-        throw new ConflictError('webhook.off', 'This address is off. Turn it on first.');
+        throw new ConflictError(WEBHOOK_ERROR.OFF, 'This address is off. Turn it on first.');
       }
       const byHand = or(
         eq(webhookDeliveries.type, WEBHOOK_TEST),
@@ -122,14 +125,14 @@ export class DeliveriesService {
           .where(
             and(
               eq(webhookDeliveries.endpointId, endpointId),
-              eq(webhookDeliveries.state, 'waiting'),
+              eq(webhookDeliveries.state, DELIVERY_STATE.WAITING),
               byHand,
             ),
           ),
       );
       if (waiting >= MAX_SENT_BY_HAND) {
         throw new ConflictError(
-          'webhook.too_many_waiting',
+          WEBHOOK_ERROR.TOO_MANY_WAITING,
           `${MAX_SENT_BY_HAND} messages are still on their way to this address. Wait for them first.`,
         );
       }
@@ -140,7 +143,7 @@ export class DeliveriesService {
         createdAt: this.clock.now(),
       });
       if (!queued) {
-        throw new ConflictError('webhook.still_sending', 'This one is still being sent');
+        throw new ConflictError(WEBHOOK_ERROR.STILL_SENDING, 'This one is still being sent');
       }
       return view(queued);
     });

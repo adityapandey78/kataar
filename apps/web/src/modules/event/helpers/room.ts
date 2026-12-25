@@ -1,4 +1,15 @@
-import type { Json, RoomAdmission, RoomView } from '@kataar/shared';
+import {
+  type Json,
+  ROOM_ERROR,
+  ROOM_STATE,
+  type RoomAdmission,
+  type RoomView,
+} from '@kataar/shared';
+import {
+  ENTRY_REFUSAL,
+  type EntryRefusal,
+  ROOM_STEP,
+} from '@/modules/event/constants/waiting-room';
 import type { KeptPlace } from '@/modules/event/helpers/place-store';
 import type { RoomStep } from '@/modules/event/types';
 
@@ -32,41 +43,41 @@ export const roomStep = (
   now: number,
 ): RoomStep => {
   if (!asked) {
-    return { name: 'asking' };
+    return { name: ROOM_STEP.ASKING };
   }
   if (turn) {
     return now < Date.parse(turn.expiresAt)
-      ? { name: 'inside', until: turn.expiresAt }
-      : { name: 'over' };
+      ? { name: ROOM_STEP.INSIDE, until: turn.expiresAt }
+      : { name: ROOM_STEP.OVER };
   }
   if (turnOver) {
-    return { name: 'over' };
+    return { name: ROOM_STEP.OVER };
   }
   if (!joined) {
-    return { name: 'outside', soldOut: view?.state === 'sold_out' };
+    return { name: ROOM_STEP.OUTSIDE, soldOut: view?.state === ROOM_STATE.SOLD_OUT };
   }
   switch (view?.state) {
     case undefined:
-    case 'closed': // the page is about to say so itself
-      return { name: 'asking' };
-    case 'waiting':
+    case ROOM_STATE.CLOSED: // the page is about to say so itself
+      return { name: ROOM_STEP.ASKING };
+    case ROOM_STATE.WAITING:
       return view?.opensAt && now < Date.parse(view.opensAt)
-        ? { name: 'lobby' }
-        : { name: 'drawing' };
-    case 'sold_out':
-    case 'open': {
+        ? { name: ROOM_STEP.LOBBY }
+        : { name: ROOM_STEP.DRAWING };
+    case ROOM_STATE.SOLD_OUT:
+    case ROOM_STATE.OPEN: {
       if (position === null) {
-        return { name: 'drawing' };
+        return { name: ROOM_STEP.DRAWING };
       }
       const ahead = Math.max(0, position - view!.called - 1);
-      if (view!.state === 'sold_out') {
-        return { name: 'sold_out', number: position, ahead };
+      if (view!.state === ROOM_STATE.SOLD_OUT) {
+        return { name: ROOM_STEP.SOLD_OUT, number: position, ahead };
       }
       if (position <= view!.called) {
-        return { name: 'called' };
+        return { name: ROOM_STEP.CALLED };
       }
       return {
-        name: 'line',
+        name: ROOM_STEP.IN_QUEUE,
         number: position,
         ahead,
         minutes: pace === null ? null : Math.max(1, Math.ceil(ahead / pace)),
@@ -77,23 +88,23 @@ export const roomStep = (
 
 /** Whoever was called, and is not in. Also while nothing is free: a turn that is running goes on after a reload, and one that is over ends. */
 export const mayEnter = (step: RoomStep, called: number): boolean =>
-  step.name === 'called' || (step.name === 'sold_out' && step.number <= called);
+  step.name === ROOM_STEP.CALLED || (step.name === ROOM_STEP.SOLD_OUT && step.number <= called);
 
 /** Whether they may be inside, as far as the page knows. A turn that runs goes on after a reload, and it takes a moment to hear of it. */
 export const mayBeInside = (step: RoomStep, called: number): boolean =>
-  step.name === 'asking' || step.name === 'drawing' || mayEnter(step, called);
+  step.name === ROOM_STEP.ASKING || step.name === ROOM_STEP.DRAWING || mayEnter(step, called);
 
 /** What it means when the gate does not let in someone who was called. */
-export const whenRefused = (code: string | null): 'turn_over' | 'place_lost' | 'try_again' => {
+export const whenRefused = (code: string | null): EntryRefusal => {
   switch (code) {
-    case 'room.place_used':
-      return 'turn_over';
-    case 'room.place_refused':
-      return 'place_lost';
+    case ROOM_ERROR.PLACE_USED:
+      return ENTRY_REFUSAL.TURN_OVER;
+    case ROOM_ERROR.PLACE_REFUSED:
+      return ENTRY_REFUSAL.PLACE_LOST;
     // Full for a moment, not their turn after all, or no answer. Also when it says that sales are closed, which it says of a room it
     // has lost too: which of the two it is, the page hears when it asks for the room
     default:
-      return 'try_again';
+      return ENTRY_REFUSAL.TRY_AGAIN;
   }
 };
 
@@ -136,7 +147,7 @@ export const askAgainIn = (
   isOpen = false,
 ): number => {
   switch (view?.state) {
-    case 'waiting':
+    case ROOM_STATE.WAITING:
       return (
         Math.min(
           30_000,
@@ -144,10 +155,10 @@ export const askAgainIn = (
         ) +
         chance * 2_000
       );
-    case 'open':
+    case ROOM_STATE.OPEN:
       return 4_000 + chance * 2_000;
-    case 'sold_out':
-    case 'closed':
+    case ROOM_STATE.SOLD_OUT:
+    case ROOM_STATE.CLOSED:
       return 10_000 + chance * 5_000;
     case undefined:
       return 2_000 + chance * 2_000;

@@ -8,6 +8,7 @@ import { PageTitle } from '@/common/components/page-title';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
 import { LOGGED_OUT } from '@/common/helpers/account-says';
 import { loginPath } from '@/common/helpers/sign-in-path';
@@ -109,7 +110,7 @@ const LogOut = () => {
       >
         Log out
       </TextButton>
-      {error && <Notice tone="failed">{error}</Notice>}
+      {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
     </div>
   );
 };
@@ -122,7 +123,7 @@ const ChooseOrganization = ({ organizations }: { organizations: Account['organiz
       <PageTitle>Choose an organization</PageTitle>
       <p className="mb-10 text-lg text-mute">You are no longer on the team you had open.</p>
       <Panel title="Your organizations">
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <Rows>
           {organizations.map(({ id, name, role }) => (
             <Row

@@ -17,6 +17,7 @@ import {
   signOut,
 } from '@/common/services/account';
 import { SeatsArt, TicketArt } from '@/modules/landing/components/choice-art';
+import { VISITOR_SIDE, type VisitorSide } from '@/modules/landing/constants/sale';
 import type { DemoPeople } from '@/modules/landing/types';
 import '@/modules/landing/first-page.css';
 
@@ -77,7 +78,7 @@ export const FirstPage = ({ demo }: { demo: DemoPeople | null }) => {
       <h1 className="display first-question">What brings you here?</h1>
       <div className="first-choices">
         <Choice
-          side="buyer"
+          side={VISITOR_SIDE.BUYER}
           title="I want tickets"
           text="Find something to go to, and keep every ticket in one place."
           art={<TicketArt />}
@@ -94,7 +95,7 @@ export const FirstPage = ({ demo }: { demo: DemoPeople | null }) => {
           }
         />
         <Choice
-          side="organizer"
+          side={VISITOR_SIDE.ORGANIZER}
           title="I run events"
           text="Create events, watch the seats sell, and look after your orders."
           art={<SeatsArt />}
@@ -154,7 +155,7 @@ interface DemoEntry {
 }
 
 interface ChoiceProps {
-  side: 'buyer' | 'organizer';
+  side: VisitorSide;
   title: string;
   text: string;
   art: ReactNode;

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gt } from 'drizzle-orm';
-import { isOrgRole, type TeamView } from '@kataar/shared';
+import { isOrgRole, PERMISSION, type TeamView } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { invitation, member, user } from '@/common/db/schema/index.js';
@@ -17,7 +17,7 @@ export class TeamService {
   /** These tables belong to the auth library and have no row-level security, so both queries name the organization. */
   // ponytail: no paging; the library caps an organization at 100 members and 100 open invitations.
   async view(principal: Principal): Promise<TeamView> {
-    assertCan(principal, 'team.manage');
+    assertCan(principal, PERMISSION.TEAM_MANAGE);
     const { orgId } = principal;
     const [members, invitations] = await Promise.all([
       this.db

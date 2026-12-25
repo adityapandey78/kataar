@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { errorCode } from '@test/unit/domain-error.js';
 import { holdTotal } from '@/modules/inventory/domain/pricing.js';
+import { errorCode } from '@test/unit/domain-error.js';
 
 describe('holdTotal', () => {
   it('adds price times quantity across lines, in minor units', () => {

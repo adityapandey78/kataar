@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { Setup } from '@/modules/shows/services/shows-api';
 import {
   endTimeOf,
   NO_TIMES,
@@ -10,6 +9,7 @@ import {
   timesFrom,
   timesToSend,
 } from '@/modules/shows/helpers/form-times';
+import type { Setup } from '@/modules/shows/services/shows-api';
 
 const zone = 'Asia/Kolkata';
 const now = Date.parse('2026-12-23T10:00:00Z');

@@ -1,9 +1,11 @@
 import {
   endOf,
+  EVENT_ERROR,
   type EventStatus,
   MAX_EVENT_DAYS,
   MAX_MOVES_A_DAY,
   MOVE_NOTICE_HOURS,
+  SERIES_ERROR,
 } from '@kataar/shared';
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 import {
@@ -70,7 +72,7 @@ export const assertCanMove = (
 ): void => {
   if (isPass) {
     throw new DomainError(
-      'series.pass_cannot_move',
+      SERIES_ERROR.PASS_CANNOT_MOVE,
       'This is a pass for all dates, so it has no date of its own. Move one of the dates.',
     );
   }
@@ -79,7 +81,7 @@ export const assertCanMove = (
   assertNotStopped(stoppedBecause);
   if (startsAt <= now) {
     throw new ConflictError(
-      'event.has_started',
+      EVENT_ERROR.HAS_STARTED,
       'The event has started, so its date stays as it is.',
     );
   }
@@ -89,7 +91,7 @@ export const assertCanMove = (
 export const assertMoves = (before: Date, after: Date): void => {
   if (before.getTime() === after.getTime()) {
     throw new DomainError(
-      'event.same_start',
+      EVENT_ERROR.SAME_START,
       'It starts when it did before. Choose another day or another start time.',
     );
   }
@@ -99,7 +101,7 @@ export const assertMoves = (before: Date, after: Date): void => {
 export const assertInTime = (before: Date, after: Date, now: Date): void => {
   if (after < before && after.getTime() - now.getTime() < MOVE_NOTICE_HOURS * HOUR_MS) {
     throw new DomainError(
-      'event.moved_too_soon',
+      EVENT_ERROR.MOVED_TOO_SOON,
       `An event moves to an earlier time only when it starts ${MOVE_NOTICE_HOURS} hours from now or later, so that everybody with a ticket hears of it in time. Choose a later one.`,
     );
   }
@@ -111,7 +113,7 @@ export const assertNotMovedTooOften = (moves: { movedAt: Date }[], now: Date): v
   const againAt = first && new Date(first.movedAt.getTime() + DAY_MS);
   if (againAt && now < againAt) {
     throw new ConflictError(
-      'event.moved_too_often',
+      EVENT_ERROR.MOVED_TOO_OFTEN,
       `This event was moved ${MAX_MOVES_A_DAY} times in 24 hours, and each time everybody with a ticket got an email. Move it again later.`,
       { againAt },
     );
@@ -132,7 +134,7 @@ export const reaching = (pass: EventTimes, date: EventTimes): EventTimes => {
     overAt.getTime() - startsAt.getTime() > MAX_EVENT_DAYS * DAY_MS
   ) {
     throw new DomainError(
-      'series.pass_cannot_follow',
+      SERIES_ERROR.PASS_CANNOT_FOLLOW,
       'The pass for all dates would have to reach this one, and it cannot: its sales would open after its first date, or it would be longer than a year. Choose a day closer to the other dates.',
     );
   }

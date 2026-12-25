@@ -1,3 +1,4 @@
+import { EVENT_STATUS } from '@kataar/shared';
 import { People, Rope } from '@/common/components/icons';
 import { ConfirmButton } from '@/common/components/text-button';
 import type { Show } from '@/common/services/sales';
@@ -17,9 +18,9 @@ interface Props {
 export const SalesSwitch = ({ show, change, onChanged }: Props) => {
   const { id, name, status } = show;
   switch (status) {
-    case 'draft':
+    case EVENT_STATUS.DRAFT:
       return null;
-    case 'on_sale':
+    case EVENT_STATUS.ON_SALE:
       return (
         <ConfirmButton
           key={status}
@@ -33,7 +34,7 @@ export const SalesSwitch = ({ show, change, onChanged }: Props) => {
           Close sales
         </ConfirmButton>
       );
-    case 'closed':
+    case EVENT_STATUS.CLOSED:
       return (
         <ConfirmButton
           key={status}

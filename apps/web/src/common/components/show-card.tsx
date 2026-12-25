@@ -1,10 +1,12 @@
 import Link from 'next/link';
+import { EVENT_STATUS, PLACES_LEFT } from '@kataar/shared';
 import { OutingFacts } from '@/common/components/outing-facts';
 import { BlankPoster, Poster, PosterPile } from '@/common/components/poster';
 import { SaveOnPoster } from '@/common/components/save-event';
 import { Strokes } from '@/common/components/strokes';
-import { labelOf } from '@/common/helpers/event-label';
+import { CARD_SHAPE } from '@/common/constants/looks';
 import { cardDays } from '@/common/helpers/event-days';
+import { labelOf } from '@/common/helpers/event-label';
 import { formatDateTime, formatDayTime, formatFrom } from '@/common/helpers/format';
 import { paletteFor } from '@/common/helpers/poster-seed';
 import type { ListedEvent } from '@/common/types/event';
@@ -67,18 +69,19 @@ export const ShowCard = ({
   event,
   now,
   storeName,
-  shape = 'standing',
+  shape = CARD_SHAPE.STANDING,
   when,
   time,
   as: Name = 'h3',
   canSave = false,
 }: Props) => {
   const { name, city } = event.venue;
-  const grey = event.status === 'closed' || event.left === 'none';
+  const grey = event.status === EVENT_STATUS.CLOSED || event.left === PLACES_LEFT.NONE;
   const { dark, paper } = paletteFor(event.id);
   const look = SHAPES[shape];
   // Whoever strolls past a row of posters does not read five facts on each
-  const isOuting = event.level !== null && (shape === 'lying' || shape === 'large');
+  const isOuting =
+    event.level !== null && (shape === CARD_SHAPE.LYING || shape === CARD_SHAPE.LARGE);
   const place = [isOuting ? `Meet at ${name}` : name, city].filter(Boolean).join(', ');
   const card = (
     <Link href={`/${slug}/events/${event.id}`} className={`poster-link ${look.card}`}>
@@ -114,7 +117,7 @@ export const ShowCard = ({
             </>
           )}
         </p>
-        {event.status === 'on_sale' && <Price {...event} />}
+        {event.status === EVENT_STATUS.ON_SALE && <Price {...event} />}
         {storeName && (
           <p className="mt-1 text-[0.9375rem] leading-snug text-faint">by {storeName}</p>
         )}
@@ -137,7 +140,7 @@ export const moreOf = ({ series }: Pick<ListedEvent, 'series'>): number =>
   series ? series.dates + series.times : 0;
 
 const Price = ({ cheapest, left, salesOpenAt, nextTicketsAt, venue }: ListedEvent) => {
-  if (left === 'none') {
+  if (left === PLACES_LEFT.NONE) {
     return <p className="mt-2 font-bold text-mute">Sold out</p>;
   }
   return (
@@ -145,7 +148,7 @@ const Price = ({ cheapest, left, salesOpenAt, nextTicketsAt, venue }: ListedEven
       {formatFrom(cheapest)}
       {salesOpenAt && <span>Opens {formatDateTime(salesOpenAt, venue.timezone)}</span>}
       {nextTicketsAt && <span>Next tickets {formatDayTime(nextTicketsAt, venue.timezone)}</span>}
-      {left === 'few' && !salesOpenAt && !nextTicketsAt && (
+      {left === PLACES_LEFT.FEW && !salesOpenAt && !nextTicketsAt && (
         <span className="text-alert">Few left</span>
       )}
     </p>
@@ -156,7 +159,7 @@ const Price = ({ cheapest, left, salesOpenAt, nextTicketsAt, venue }: ListedEven
 export const BlankShowCard = ({
   title,
   venue,
-  shape = 'standing',
+  shape = CARD_SHAPE.STANDING,
 }: {
   title: string;
   venue: string;

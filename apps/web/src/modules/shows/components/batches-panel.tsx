@@ -1,12 +1,21 @@
 'use client';
 import { useState } from 'react';
-import { type BatchChange, type HourCycle, type Json, type TicketBatch } from '@kataar/shared';
+import {
+  BATCH_CHANGE,
+  type BatchChange,
+  EVENT_ERROR,
+  type HourCycle,
+  type Json,
+  type TicketBatch,
+} from '@kataar/shared';
 import { BatchList } from '@/common/components/batch-list';
 import { Field } from '@/common/components/field';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { batchLines } from '@/common/helpers/batch-words';
 import { formatCount, formatDay } from '@/common/helpers/format';
+import { wallClock } from '@/common/helpers/wall-clock';
 import { useAction } from '@/common/hooks/use-action';
 import { ApiError } from '@/common/services/api';
 import type { Sales } from '@/common/services/sales';
@@ -29,7 +38,6 @@ import { isOneDate } from '@/modules/shows/helpers/cancel-words';
 import { isEmpty, only, placesOf } from '@/modules/shows/helpers/event-form';
 import { buyersPay, minorToPrice, priceToMinor } from '@/modules/shows/helpers/price';
 import { batchesSaved } from '@/modules/shows/helpers/says';
-import { wallClock } from '@/common/helpers/wall-clock';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 
 type BatchSales = Sales['batches'][number];
@@ -87,7 +95,11 @@ const TicketType = ({
   const [{ ticketType, currency }, last] = [known[0]!, known.at(-1)!];
   const namesOf = (what: BatchChange) =>
     known.filter(({ mayChange: which }) => which === what).map(({ name }) => name);
-  const [over, onSale, sold] = [namesOf('nothing'), namesOf('quantity_and_end'), namesOf('times')];
+  const [over, onSale, sold] = [
+    namesOf(BATCH_CHANGE.NOTHING),
+    namesOf(BATCH_CHANGE.QUANTITY_AND_END),
+    namesOf(BATCH_CHANGE.TIMES),
+  ];
   const heading = <h3 className="text-[1.0625rem] font-bold break-words">{ticketType}</h3>;
 
   if (!form) {
@@ -124,7 +136,7 @@ const TicketType = ({
 
   const { rows, lastPrice, seen } = form;
   const wasOf = ({ key }: BatchRow): BatchSales | undefined => seen[key];
-  const changes = rows.map((row) => wasOf(row)?.mayChange ?? 'all');
+  const changes = rows.map((row) => wasOf(row)?.mayChange ?? BATCH_CHANGE.ALL);
   const errors = batchErrors(rows, {
     lastPriceMinor: priceToMinor(lastPrice),
     places: placesOf(sections.filter((section) => section.ticketType === ticketType)),
@@ -136,7 +148,7 @@ const TicketType = ({
     onSale: new Map(
       rows.flatMap((row): [number, BatchOnSale][] => {
         const batch = wasOf(row);
-        return batch?.mayChange === 'quantity_and_end'
+        return batch?.mayChange === BATCH_CHANGE.QUANTITY_AND_END
           ? [[row.key, takenNow(batches[row.key] ?? batch)]]
           : [];
       }),
@@ -160,7 +172,7 @@ const TicketType = ({
           const less = lessInWords(seen, batches);
           if (less) {
             return void run(
-              () => Promise.reject(new ApiError(409, 'event.changed', less)),
+              () => Promise.reject(new ApiError(409, EVENT_ERROR.CHANGED, less)),
               batchesSaved(show.name),
             );
           }
@@ -192,7 +204,7 @@ const TicketType = ({
         {over.length > 0 && <p className="text-mute">{staysInWords(over)}</p>}
         {onSale.length > 0 && <p className="text-mute">{onSaleInWords(onSale)}</p>}
         {sold.length > 0 && <p className="text-mute">{onlyTimesInWords(sold)}</p>}
-        {last.mayChange === 'all' && (
+        {last.mayChange === BATCH_CHANGE.ALL && (
           <div className="max-w-56">
             <Field
               label={`Price of ${last.name}`}
@@ -220,7 +232,7 @@ const TicketType = ({
           hourCycle={hourCycle}
           changes={changes}
         />
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <SaveOrCancel busy={busy} disabled={false} onCancel={stop} />
       </form>
     </section>

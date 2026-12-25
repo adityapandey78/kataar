@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { momentAt, wallClock } from '@/common/helpers/wall-clock';
+import { type BatchRow, firstRows } from '@/modules/shows/helpers/batch-form';
 import {
   copyOf,
   EMPTY_EVENT,
@@ -18,13 +20,11 @@ import {
   toBody,
   withMaxTickets,
 } from '@/modules/shows/helpers/event-form';
-import { type BatchRow, firstRows } from '@/modules/shows/helpers/batch-form';
 import { startOf } from '@/modules/shows/helpers/form-times';
 import { newPerson } from '@/modules/shows/helpers/people-form';
 import { minorToPrice, priceToMinor } from '@/modules/shows/helpers/price';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
 import { NOTHING_SAID } from '@/modules/shows/helpers/visit-form';
-import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import type { Setup } from '@/modules/shows/services/shows-api';
 
 const section = (id: string, name: string, capacity: number) => ({

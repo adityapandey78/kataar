@@ -1,12 +1,13 @@
 'use client';
 import { type SubmitEvent, useState } from 'react';
-import type { OrgRole } from '@kataar/shared';
+import { ORG_ROLE, type OrgRole } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
 import { Share } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
 import { useAction } from '@/common/hooks/use-action';
 import { explainTeam, invited } from '@/modules/team/helpers/says';
@@ -18,7 +19,7 @@ interface Props {
 }
 
 /** Whoever is invited most. */
-const USUAL: OrgRole = 'event_manager';
+const USUAL: OrgRole = ORG_ROLE.EVENT_MANAGER;
 
 export const InviteForm = ({ choices, disabled, onInvite }: Props) => {
   const [email, setEmail] = useState('');
@@ -59,7 +60,7 @@ export const InviteForm = ({ choices, disabled, onInvite }: Props) => {
           }))}
           onChange={(value) => setRole(value as OrgRole)}
         />
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <Button type="submit" busy={busy} disabled={disabled}>
           <Share />
           Send invitation

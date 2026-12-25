@@ -1,9 +1,11 @@
 'use client';
 import { LongList } from '@/common/components/long-list';
 import { ShowCard } from '@/common/components/show-card';
+import { CARD_SHAPE } from '@/common/constants/looks';
 import { useList } from '@/common/hooks/use-list';
 import { DayList } from '@/modules/explore/components/day-list';
 import { MonthList } from '@/modules/explore/components/month-list';
+import { LIST_LAYOUT } from '@/modules/explore/constants/page';
 import { dayGroups } from '@/modules/explore/helpers/days';
 import type { View } from '@/modules/explore/helpers/page';
 import { byWeekend } from '@/modules/explore/helpers/weekends';
@@ -60,11 +62,11 @@ const Laid = ({
   now: string;
 }) => {
   switch (view) {
-    case 'days':
+    case LIST_LAYOUT.DAYS:
       return (
         <DayList filters={filters} groups={dayGroups(pages, isCut)} now={now} without={without} />
       );
-    case 'weekends':
+    case LIST_LAYOUT.WEEKENDS:
       return (
         <DayList
           filters={filters}
@@ -73,12 +75,12 @@ const Laid = ({
           without={without}
         />
       );
-    case 'months':
+    case LIST_LAYOUT.MONTHS:
       return <MonthList filters={filters} groups={dayGroups(pages, isCut)} now={now} />;
-    case 'posters':
-      return <Grid pages={pages} now={now} className={RESULT_GRID} shape="standing" />;
-    case 'rows':
-      return <Grid pages={pages} now={now} className={ROWS} shape="lying" />;
+    case LIST_LAYOUT.POSTERS:
+      return <Grid pages={pages} now={now} className={RESULT_GRID} shape={CARD_SHAPE.STANDING} />;
+    case LIST_LAYOUT.ROWS:
+      return <Grid pages={pages} now={now} className={ROWS} shape={CARD_SHAPE.LYING} />;
   }
 };
 
@@ -91,7 +93,7 @@ const Grid = ({
   pages: Results[];
   now: string;
   className: string;
-  shape: 'standing' | 'lying';
+  shape: typeof CARD_SHAPE.STANDING | typeof CARD_SHAPE.LYING;
 }) => {
   return (
     <ul className={className}>

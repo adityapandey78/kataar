@@ -1,5 +1,5 @@
-import type { Json, Suggestions } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
+import type { Json, Suggestions } from '@kataar/shared';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { suggestionGroups } from '@/modules/explore/helpers/suggestions';
 

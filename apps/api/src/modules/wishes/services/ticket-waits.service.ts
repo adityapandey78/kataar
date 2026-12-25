@@ -1,7 +1,7 @@
 import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { MAX_TICKET_WAITS } from '@kataar/shared';
+import { MAX_TICKET_WAITS, WAIT_ERROR, WISH_ERROR } from '@kataar/shared';
 import { SharedAnswers } from '@/common/cache/shared-answers.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -69,17 +69,17 @@ export class TicketWaitsService {
       throw new NotFoundException('Event not found');
     }
     if (vacancy.isOver) {
-      throw new ConflictError('wish.over', 'This event is over, so no tickets come back.');
+      throw new ConflictError(WISH_ERROR.OVER, 'This event is over, so no tickets come back.');
     }
     if (!vacancy.isSelling) {
       throw new ConflictError(
-        'wait.not_selling',
+        WAIT_ERROR.NOT_SELLING,
         'No tickets are sold for this event right now, so there is nothing to wait for.',
       );
     }
     if (vacancy.free > 0) {
       throw new ConflictError(
-        'wait.has_places',
+        WAIT_ERROR.HAS_PLACES,
         'This event is not sold out. Its page says when you can choose your places.',
       );
     }
@@ -94,7 +94,7 @@ export class TicketWaitsService {
         .limit(1);
       if (theirs) {
         throw new ConflictError(
-          'wait.has_tickets',
+          WAIT_ERROR.HAS_TICKETS,
           'You have tickets for this event already. We write only to people who have none.',
         );
       }

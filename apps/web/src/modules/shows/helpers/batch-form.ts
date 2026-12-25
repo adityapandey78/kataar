@@ -1,4 +1,5 @@
 import {
+  BATCH_CHANGE,
   BATCH_CHANGES,
   type BatchChange,
   hasOpenedOnline,
@@ -8,9 +9,9 @@ import {
   type TicketBatch,
 } from '@kataar/shared';
 import { formatCount, formatDayTime, formatPrice, plural } from '@/common/helpers/format';
+import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import { CURRENCY, minorToPrice, PRICE_RULE, priceToMinor } from '@/modules/shows/helpers/price';
 import { PASSED } from '@/modules/shows/helpers/series-form';
-import { momentAt, wallClock } from '@/common/helpers/wall-clock';
 import { wholeNumber } from '@/modules/shows/helpers/whole-number';
 
 /** One batch as typed. Days and times by the clock at the venue. */
@@ -78,7 +79,11 @@ export const lessInWords = (seen: Known[], now: Known[]): string | null => {
           BATCH_CHANGES.indexOf(what) < BATCH_CHANGES.indexOf(seen[index]!.mayChange),
       )
       .map(({ name }) => name);
-  const [over, onSale, taken] = [became('nothing'), became('quantity_and_end'), became('times')];
+  const [over, onSale, taken] = [
+    became(BATCH_CHANGE.NOTHING),
+    became(BATCH_CHANGE.QUANTITY_AND_END),
+    became(BATCH_CHANGE.TIMES),
+  ];
   if (over.length + onSale.length + taken.length === 0) {
     return null;
   }
@@ -195,7 +200,7 @@ export const batchErrors = (
   let counted = 0;
   for (const [index, row] of rows.entries()) {
     const isLast = index === rows.length - 1;
-    const mayChange = changes[index] ?? 'all';
+    const mayChange = changes[index] ?? BATCH_CHANGE.ALL;
     const isTyped = (field: string) => mayBeTyped(mayChange, field);
     const saved = onSale?.get(row.key);
     const wrong = (field: string, words: string) => {
@@ -212,7 +217,8 @@ export const batchErrors = (
       .slice(0, index)
       .filter(
         ({ quantity }, before) =>
-          !hasOpenedOnline(changes[before] ?? 'all') || (!quantity.trim() && mayChange === 'all'),
+          !hasOpenedOnline(changes[before] ?? BATCH_CHANGE.ALL) ||
+          (!quantity.trim() && mayChange === BATCH_CHANGE.ALL),
       );
     const lastOpening = Math.max(0, ...ahead.flatMap((one) => opensOf(one, timezone) ?? []));
 
@@ -320,13 +326,13 @@ export const batchErrors = (
 /** What nobody can type cannot be wrong either: Save would do nothing, and nobody would see why. */
 const mayBeTyped = (change: BatchChange, field: string): boolean => {
   switch (change) {
-    case 'nothing':
+    case BATCH_CHANGE.NOTHING:
       return false;
-    case 'quantity_and_end':
+    case BATCH_CHANGE.QUANTITY_AND_END:
       return field === 'quantity' || field.startsWith('ends');
-    case 'times':
+    case BATCH_CHANGE.TIMES:
       return field.startsWith('opens') || field.startsWith('ends');
-    case 'all':
+    case BATCH_CHANGE.ALL:
       return true;
   }
 };
@@ -338,11 +344,11 @@ export const asItStays = (
 ): ChangedBatch => {
   switch (saved?.mayChange) {
     case undefined: // a new one
-    case 'all':
+    case BATCH_CHANGE.ALL:
       return typed;
-    case 'times':
+    case BATCH_CHANGE.TIMES:
       return { ...asSetUp(saved), opensAt: typed.opensAt, endsAt: typed.endsAt };
-    case 'quantity_and_end': {
+    case BATCH_CHANGE.QUANTITY_AND_END: {
       const [typedEnd, savedEnd] = [typed.endsAt, saved.endsAt].map((end) =>
         end === null ? null : Date.parse(end),
       ) as [number | null, number | null];
@@ -354,7 +360,7 @@ export const asItStays = (
         ...(typed.endsNow && { endsNow: true }),
       };
     }
-    case 'nothing':
+    case BATCH_CHANGE.NOTHING:
       return asSetUp(saved);
   }
 };

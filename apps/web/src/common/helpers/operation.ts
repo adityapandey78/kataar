@@ -1,3 +1,4 @@
+import { TOAST_TONE } from '@/common/constants/progress';
 import type { Sound } from '@/common/constants/sounds';
 import { isSlip } from '@/common/helpers/auth-message';
 import { play } from '@/common/helpers/sound';
@@ -74,7 +75,7 @@ const takeBack = (
       one.words === before ||
       one.words === unsure?.words ||
       (before === null && one.about === about);
-    if (one.tone === 'failed' && same && one.words !== now) {
+    if (one.tone === TOAST_TONE.FAILED && same && one.words !== now) {
       dismiss(one);
     }
   }

@@ -13,6 +13,7 @@ import { Back, Trash } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import type { FileUpload } from '@/common/hooks/use-file-upload';
 import { PosterField } from '@/modules/shows/components/poster-field';
+import { PEOPLE_LIST } from '@/modules/shows/constants/form';
 import type { Errors } from '@/modules/shows/helpers/event-form';
 import {
   changePerson,
@@ -62,8 +63,8 @@ export const PeopleFields = (props: Props) => {
   const { performers, sponsors } = props.people;
   return (
     <>
-      <PeopleList kind="performers" {...props} />
-      <PeopleList kind="sponsors" {...props} />
+      <PeopleList kind={PEOPLE_LIST.PERFORMERS} {...props} />
+      <PeopleList kind={PEOPLE_LIST.SPONSORS} {...props} />
       {performers.length + sponsors.length > 0 && (
         <p className="text-[0.9375rem] leading-snug">
           Add only names and pictures you have permission to use, from the person or whoever speaks
@@ -206,7 +207,7 @@ const Person = ({
             onChange={({ target }) => onChange({ role: target.value })}
           />
         </div>
-        {kind === 'sponsors' && (
+        {kind === PEOPLE_LIST.SPONSORS && (
           <div className="mt-4">
             <Field
               label="Their page, optional"

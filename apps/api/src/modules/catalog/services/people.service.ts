@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
-import type { EventSetup } from '@kataar/shared';
+import { AUDIT_ACTION, type EventSetup, PERMISSION } from '@kataar/shared';
+import { PERSON_KIND } from '@/common/constants/people.js';
 import type { Tx } from '@/common/db/db.js';
 import { eventPeople, events, mediaFiles } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -38,7 +39,7 @@ export class PeopleService {
     { version, ...lists }: PeopleDto,
     which: WhichDates,
   ): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const { event, others } = await this.setups.lock(tx, eventId, which);
       assertNotCancelled(event.cancelledAt);
@@ -49,11 +50,11 @@ export class PeopleService {
       const after = await onRecord(tx, ids);
       // Somebody may have bought because of a name, or followed a link, so what stood there stays on record
       for (const id of ids) {
-        await this.setups.record(tx, principal, 'event.people_changed', id, {
-          performers: after(id, 'performer'),
-          performersBefore: before(id, 'performer'),
-          sponsors: after(id, 'sponsor'),
-          sponsorsBefore: before(id, 'sponsor'),
+        await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_PEOPLE_CHANGED, id, {
+          performers: after(id, PERSON_KIND.PERFORMER),
+          performersBefore: before(id, PERSON_KIND.PERFORMER),
+          sponsors: after(id, PERSON_KIND.SPONSOR),
+          sponsorsBefore: before(id, PERSON_KIND.SPONSOR),
         });
       }
       return this.setups.find(tx, eventId);
@@ -68,14 +69,14 @@ export class PeopleService {
     { performers, sponsors }: Partial<PeopleDto>,
   ): Promise<void> {
     if (performers) {
-      await this.replaceKind(tx, principal, eventIds, 'performer', performers);
+      await this.replaceKind(tx, principal, eventIds, PERSON_KIND.PERFORMER, performers);
       await tx
         .update(events)
         .set({ performerNames: performers.map(({ name }) => name) })
         .where(inArray(events.id, eventIds));
     }
     if (sponsors) {
-      await this.replaceKind(tx, principal, eventIds, 'sponsor', sponsors);
+      await this.replaceKind(tx, principal, eventIds, PERSON_KIND.SPONSOR, sponsors);
     }
   }
 
@@ -168,7 +169,7 @@ export class PeopleService {
       (one) => one.eventId,
     )) {
       const idsOf = (those: Row[]) => those.map(({ id }) => id);
-      if (kind === 'performer') {
+      if (kind === PERSON_KIND.PERFORMER) {
         await this.greetings.leave(tx, principal, eventId, idsOf(theirs));
       }
       await tx

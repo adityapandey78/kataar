@@ -4,6 +4,7 @@ import { Digits } from '@/common/components/digits';
 import { Rupee, Ticket } from '@/common/components/icons';
 import { Queue } from '@/common/components/queue';
 import { ActionLink } from '@/common/components/text-button';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import { formatCountdown, formatPrice, plural } from '@/common/helpers/format';
 import { secondsUntil } from '@/common/hooks/use-server-time';
 import type { MyHold } from '@/common/services/my-tickets';
@@ -60,7 +61,11 @@ export const HeldSeats = ({
           className={urgent ? 'text-rani' : ''}
         />
       </div>
-      <ButtonLink href={`/${store.slug}/checkout/${id}`} tone="rani" className="max-lg:w-full">
+      <ButtonLink
+        href={`/${store.slug}/checkout/${id}`}
+        tone={BUTTON_TONE.PRIMARY}
+        className="max-lg:w-full"
+      >
         {totalMinor === 0 ? <Ticket /> : <Rupee />}
         {totalMinor === 0 ? 'Get tickets' : 'Finish paying'}
       </ButtonLink>

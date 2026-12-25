@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { ageInWords } from '@/common/helpers/age';
 import { languagesInWords } from '@/common/helpers/languages';
 import { useAction } from '@/common/hooks/use-action';
@@ -84,7 +85,7 @@ export const RulesPanel = ({ name, event, mayChange, asked, onSave }: Props) => 
         <p className="text-mute">
           Whoever has a ticket already is not told. Write to them about anything that matters.
         </p>
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <SaveOrCancel busy={busy} disabled={!isEmpty(wrong)} onCancel={stop} />
       </form>
     </Panel>

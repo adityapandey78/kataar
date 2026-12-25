@@ -3,18 +3,22 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import axios from 'axios';
 import type { Redis } from 'ioredis';
 import { z } from 'zod';
-import { CHECK_REQUIRED, type CheckFigures, type CheckNeeded } from '@kataar/shared';
+import { CHECK_REQUIRED, type CheckFigures, type CheckNeeded, SHIELD_ERROR } from '@kataar/shared';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { ENVIRONMENT } from '@/common/constants/environment.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { DomainError, UnavailableError } from '@/common/errors/domain-error.js';
 import { countRequest } from '@/common/http/rate-limit.js';
 import { ENV, type Env } from '@/config/env.js';
+import { BOT_CHECK_VERDICT, type BotCheckVerdict } from '@/modules/shield/constants/bot-check.js';
 
 /** How long a buyer who has solved it is not asked again for the same event. */
 const PASSED_SECONDS = 60 * 60;
 /** Cloudflare takes a token for five minutes. */
 const TOKEN_MS = 5 * 60 * 1000;
+/** Valkey's answer when it has written a key. */
+const WAS_SET = 'OK';
 const MAX_TOKEN_LENGTH = 2048;
 /** Of one account. A person needs two, and a script must not use up our memory, or what Cloudflare answers us. */
 const REQUESTS_PER_MINUTE = 10;
@@ -43,11 +47,9 @@ const siteverifyAnswer = z.object({
   'error-codes': z.array(z.string()).default([]),
 });
 
-type Verdict = 'solved' | 'refused' | 'no_answer';
-
 const checkBusy = () =>
   new UnavailableError(
-    'shield.check_busy',
+    SHIELD_ERROR.CHECK_BUSY,
     'The check is very busy right now. Try again in a moment.',
   );
 
@@ -86,7 +88,7 @@ export class BotCheck implements OnModuleInit {
   }
 
   onModuleInit(): void {
-    if (!this.service && this.env.NODE_ENV === 'production') {
+    if (!this.service && this.env.NODE_ENV === ENVIRONMENT.PRODUCTION) {
       this.logger.warn(
         'Buyers are not checked for bots: TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are not set',
       );
@@ -127,15 +129,15 @@ export class BotCheck implements OnModuleInit {
         ? 'refused'
         : await this.verdict(this.service, token)
     ) {
-      case 'refused':
-        throw new DomainError('shield.check_failed', 'The check did not work. Try again.');
-      case 'solved':
+      case BOT_CHECK_VERDICT.REFUSED:
+        throw new DomainError(SHIELD_ERROR.CHECK_FAILED, 'The check did not work. Try again.');
+      case BOT_CHECK_VERDICT.SOLVED:
         await this.ask(
           () => this.valkey.set(keys.passed(buyerId), '1', 'EX', PASSED_SECONDS),
           null,
         );
         return this.countIn(keys, buyerId, keys.through);
-      case 'no_answer':
+      case BOT_CHECK_VERDICT.NO_ANSWER:
         // The queue and the limits still hold. Refusing everybody would end the sale for a trouble that is not theirs
         return this.countIn(keys, buyerId, keys.through, keys.unchecked);
     }
@@ -160,7 +162,7 @@ export class BotCheck implements OnModuleInit {
   private async verdict(
     { url, secret }: NonNullable<BotCheck['service']>,
     token: string,
-  ): Promise<Verdict> {
+  ): Promise<BotCheckVerdict> {
     // Before the token is marked as used, so that it still works for the next try
     if (this.asking >= MAX_ASKING) {
       throw checkBusy();
@@ -168,7 +170,7 @@ export class BotCheck implements OnModuleInit {
     this.asking++;
     try {
       if (!(await this.isNew(token))) {
-        return 'refused';
+        return BOT_CHECK_VERDICT.REFUSED;
       }
       const { status, data } = await axios.post<unknown>(
         `${url}/siteverify`,
@@ -189,14 +191,14 @@ export class BotCheck implements OnModuleInit {
           throw new Error(trouble.join(', '));
         }
         this.answeredAt = this.clock.now().getTime();
-        return answer.success ? 'solved' : 'refused';
+        return answer.success ? BOT_CHECK_VERDICT.SOLVED : BOT_CHECK_VERDICT.REFUSED;
       }
       if (status < 400) {
         throw new Error('an answer that cannot be read');
       }
       // Something in between may have stopped it for what is in it, and then says so in its own way
       this.logger.warn(`Turnstile refused a question with status ${status}, and the buyer with it`);
-      return 'refused';
+      return BOT_CHECK_VERDICT.REFUSED;
     } catch (error) {
       const trouble = describeError(error);
       if (this.clock.now().getTime() - this.answeredAt < OUTAGE_MS) {
@@ -206,7 +208,7 @@ export class BotCheck implements OnModuleInit {
         throw checkBusy();
       }
       this.logger.error(`Turnstile does not answer, so a buyer goes on unchecked: ${trouble}`);
-      return 'no_answer';
+      return BOT_CHECK_VERDICT.NO_ANSWER;
     } finally {
       this.asking--;
     }
@@ -215,7 +217,9 @@ export class BotCheck implements OnModuleInit {
   /** Cloudflare notices a second use only after some seconds. Until then one solved check would serve a hundred accounts. */
   private async isNew(token: string): Promise<boolean> {
     const key = `shield:token:${createHash('sha256').update(token).digest('base64url')}`;
-    return (await this.ask(() => this.valkey.set(key, '1', 'PX', TOKEN_MS, 'NX'), 'OK')) === 'OK';
+    return (
+      (await this.ask(() => this.valkey.set(key, '1', 'PX', TOKEN_MS, 'NX'), WAS_SET)) === WAS_SET
+    );
   }
 
   private countIn(

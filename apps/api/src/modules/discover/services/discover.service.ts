@@ -17,16 +17,21 @@ import {
   asBuyerPays,
   cityNamed,
   dearestWithin,
+  DISCOVER_ERROR,
+  DISCOVER_SORT,
+  type DiscoverSort,
   type Discovery,
   type DiscoveryCounts,
-  type DiscoverSort,
+  EVENT_CATEGORY,
   type EventCategory,
   type EventType,
-  type Language,
   FESTIVALS_FOR_MONTHS,
   isListOfOutings,
+  type Language,
   MOST_OF_ORGANIZER,
   NIGHT_ENDS_HOUR,
+  PLACES_LEFT,
+  SETTING,
 } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow, type Tx } from '@/common/db/db.js';
@@ -34,14 +39,16 @@ import { moment } from '@/common/db/event-times.js';
 import { cheapestNow } from '@/common/db/on-sale-now.js';
 import { capacityOf, events, organization, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { MediaStorage } from '@/common/storage/media-storage.js';
 import { BadRequestError } from '@/common/errors/domain-error.js';
+import { MediaStorage } from '@/common/storage/media-storage.js';
+import { DISCOVER_FILTER, type DiscoverFilter } from '@/modules/discover/constants/filters.js';
 import { type Place, readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
 import { daysOfPage } from '@/modules/discover/domain/days.js';
 import { whereRunningStands } from '@/modules/discover/domain/running.js';
 import { type SearchTerm, searchTerms } from '@/modules/discover/domain/search-terms.js';
-import { isSearch, worthKeeping } from '@/modules/discover/domain/worth-keeping.js';
 import { spellingsOf } from '@/modules/discover/domain/suggested.js';
+import { isSearch, worthKeeping } from '@/modules/discover/domain/worth-keeping.js';
+import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
 import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
 import {
   cityKey,
@@ -60,7 +67,6 @@ import {
   standsIn,
   tellsEnough,
 } from '@/modules/discover/helpers/visits.js';
-import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
 import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
 import { KeptAnswersService } from '@/modules/discover/services/kept-answers.service.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
@@ -94,7 +100,7 @@ export class DiscoverService {
         : readCursor(query.cursor, query.sort, this.clock.now());
     if (last === null) {
       throw new BadRequestError(
-        'discover.invalid_cursor',
+        DISCOVER_ERROR.INVALID_CURSOR,
         'This cursor belongs to another question. Start again without it',
       );
     }
@@ -157,7 +163,7 @@ export class DiscoverService {
     const orderedAt = last?.now ?? now;
     const running = whereRunningStands(since, orderedAt);
     const { value, after, orderBy } = ordered(sort, last, running, cheapestNow(now));
-    const byDate = sort === 'soonest';
+    const byDate = sort === DISCOVER_SORT.SOONEST;
 
     const find = (tx: Tx, soldOut: string[]) => {
       // One more than asked for, to know whether there is a next page
@@ -194,7 +200,7 @@ export class DiscoverService {
           if (!isKnown) {
             counted.cities.push(...(await nameOf(tx, and(listed(now), inCity))));
           }
-          return category === 'festival'
+          return category === EVENT_CATEGORY.FESTIVAL
             ? { ...counted, months: await monthsOf(tx, now, isAsked({ ...asked, others: anyDay })) }
             : counted;
         });
@@ -204,7 +210,7 @@ export class DiscoverService {
     return {
       events: page.map((event) => ({
         ...asCard(event, finished.get(event.id)!, this.storage),
-        ...(category === 'festival' && event.seriesId
+        ...(category === EVENT_CATEGORY.FESTIVAL && event.seriesId
           ? { dates: finished.get(event.id)!.days }
           : {}),
       })),
@@ -235,7 +241,7 @@ export class DiscoverService {
         .where(and(listed(now), isNotNull(events.pickedAt))),
     );
     const left = await this.placesLeft.of(picks);
-    return picks.filter(({ id }) => left.get(id) === 'none').map(({ id }) => id);
+    return picks.filter(({ id }) => left.get(id) === PLACES_LEFT.NONE).map(({ id }) => id);
   }
 }
 
@@ -257,9 +263,7 @@ const isFound = ({ text, places, types, categories }: SearchTerm): SQL | undefin
   );
 
 /** What was asked for, in parts, because every choice is counted without itself. */
-type Choice =
-  'inCity' | 'ofKind' | 'inLanguage' | 'inSetting' | 'forTheYoung' | 'ofLevel' | 'forPrice';
-type Asked = Record<'others' | Choice, SQL | undefined>;
+type Asked = Record<'others' | DiscoverFilter, SQL | undefined>;
 
 const isAsked = (asked: Asked) => and(...Object.values(asked));
 
@@ -355,7 +359,7 @@ const count = async (
   const holds = (condition: SQL | undefined) =>
     sql<boolean>`coalesce(${condition ?? sql`true`}, false)`;
   const chosenOnes = Object.entries(choices).filter(([, condition]) => condition !== undefined) as [
-    Choice,
+    DiscoverFilter,
     SQL,
   ][];
   const seen = tx.$with('seen').as(
@@ -370,8 +374,8 @@ const count = async (
         languages: sql`${events.languages}`.as('languages'),
         price: cheapestNow(now).as('price'),
         tellsEnough: tellsEnough.as('tells_enough'),
-        indoors: holds(isHeld('indoors')).as('indoors'),
-        outdoors: holds(isHeld('outdoors')).as('outdoors'),
+        indoors: holds(isHeld(SETTING.INDOORS)).as('indoors'),
+        outdoors: holds(isHeld(SETTING.OUTDOORS)).as('outdoors'),
         children: isForChildren.as('children'),
         // By our own names for them, never by what somebody sent
         ...Object.fromEntries(
@@ -383,7 +387,7 @@ const count = async (
       .innerJoin(organization, eq(organization.id, events.orgId))
       .where(others),
   );
-  const without = (left?: Choice) =>
+  const without = (left?: DiscoverFilter) =>
     sql.join(
       [
         sql`true`,
@@ -395,14 +399,14 @@ const count = async (
   const countedBy = <Kind extends string>(what: SQL, among: SQL) =>
     rowsOf<{ kind: Kind; events: number; outings: number }>(
       sql`select kind, count(*)::int as events, count(*) filter (where ready)::int as outings
-        from (select ${what} as kind, bool_or(tells_enough) as ready from ${among} where ${without('ofKind')} group by 1, series) one where kind is not null group by kind`,
+        from (select ${what} as kind, bool_or(tells_enough) as ready from ${among} where ${without(DISCOVER_FILTER.OF_KIND)} group by 1, series) one where kind is not null group by kind`,
     );
   const { total, byCity, byCategory, byType, byLanguage, visits, prices } = oneRow(
     await tx
       .with(seen)
       .select({
         byCity: rowsOf<{ city: string; events: number }>(
-          sql`select min(city) as city, count(distinct series)::int as events from seen where city is not null and ${without('inCity')} group by key order by count(distinct series) desc, key limit ${MOST_CITIES}`,
+          sql`select min(city) as city, count(distinct series)::int as events from seen where city is not null and ${without(DISCOVER_FILTER.IN_CITY)} group by key order by count(distinct series) desc, key limit ${MOST_CITIES}`,
         ),
         total: sql<number>`(select count(*)::int from (select distinct series from seen where ${without()}) one)`,
         byCategory: countedBy<EventCategory>(
@@ -411,14 +415,14 @@ const count = async (
         ),
         byType: countedBy<EventType>(sql`type`, sql`seen`),
         byLanguage: rowsOf<{ language: Language; events: number }>(
-          sql`select language, count(distinct series)::int as events from seen, unnest(languages) language where ${without('inLanguage')} group by 1`,
+          sql`select language, count(distinct series)::int as events from seen, unnest(languages) language where ${without(DISCOVER_FILTER.IN_LANGUAGE)} group by 1`,
         ),
         visits: rowsOf<{ indoors: number; outdoors: number; forChildren: number }>(
-          sql`select count(distinct series) filter (where indoors and ${without('inSetting')})::int as indoors, count(distinct series) filter (where outdoors and ${without('inSetting')})::int as outdoors,
-            count(distinct series) filter (where children and ${without('forTheYoung')})::int as "forChildren" from seen`,
+          sql`select count(distinct series) filter (where indoors and ${without(DISCOVER_FILTER.IN_SETTING)})::int as indoors, count(distinct series) filter (where outdoors and ${without(DISCOVER_FILTER.IN_SETTING)})::int as outdoors,
+            count(distinct series) filter (where children and ${without(DISCOVER_FILTER.FOR_THE_YOUNG)})::int as "forChildren" from seen`,
         ),
         prices: rowsOf<{ lowestMinor: number | null; highestMinor: number | null }>(
-          sql`select min(price) as "lowestMinor", max(price) as "highestMinor" from seen where ${without('forPrice')}`,
+          sql`select min(price) as "lowestMinor", max(price) as "highestMinor" from seen where ${without(DISCOVER_FILTER.FOR_PRICE)}`,
         ),
       })
       .from(sql`(select 1) one`),
@@ -433,7 +437,7 @@ const count = async (
   }
   // A type is counted as the list shows it that a press on it leads to
   const isOfOutings = (type: EventType) =>
-    isListOfOutings({ type }) || chosen.category === 'outdoors';
+    isListOfOutings({ type }) || chosen.category === EVENT_CATEGORY.OUTDOORS;
   const categories = byCategory.map(({ kind, events: all, outings }): [EventCategory, number] => [
     kind,
     isListOfOutings({ category: kind }) ? outings : all,
@@ -531,7 +535,7 @@ const ordered = (
   cheapest: SQL<number>,
 ): { value: SQL<number>; after: SQL | undefined; orderBy: SQL[] } => {
   switch (sort) {
-    case 'soonest': {
+    case DISCOVER_SORT.SOONEST: {
       const place = sql`case when ${events.startsAt} < ${moment(running.since)} then ${moment(running.at)} else ${events.startsAt} end`;
       return {
         value: milliseconds(place),
@@ -540,7 +544,7 @@ const ordered = (
         orderBy: [asc(place), asc(events.id)],
       };
     }
-    case 'price':
+    case DISCOVER_SORT.PRICE:
       return {
         value: cheapest,
         after:
@@ -548,7 +552,7 @@ const ordered = (
           sql`(${cheapest}, ${events.startsAt}, ${events.id}) > (${last.value}, ${moment(last.startsAt)}, ${last.id})`,
         orderBy: [asc(cheapest), asc(events.startsAt), asc(events.id)],
       };
-    case 'new':
+    case DISCOVER_SORT.NEW:
       return {
         value: milliseconds(publishedAt),
         after:

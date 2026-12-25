@@ -1,6 +1,7 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { EVENT_STATUS, PERMISSION } from '@kataar/shared';
 import { Empty } from '@/common/components/empty';
 import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
@@ -9,17 +10,18 @@ import { FieldsBlank } from '@/common/components/panel';
 import { Strokes } from '@/common/components/strokes';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { EMPTY_SIZE } from '@/common/constants/looks';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { StepsBar } from '@/modules/shows/components/steps-bar';
-import { copyOf, fromSetup, STEPS } from '@/modules/shows/helpers/event-form';
+import { comingDrafts } from '@/modules/shows/helpers/dates';
+import { copyOf, fromSetup, STEP, STEPS } from '@/modules/shows/helpers/event-form';
 import { CURRENCY } from '@/modules/shows/helpers/price';
 import { EventWizard, HEADINGS, WizardPage } from '@/modules/shows/pages/event-wizard';
-import { comingDrafts } from '@/modules/shows/helpers/dates';
 import { formQuestion } from '@/modules/shows/services/shows-api';
 
 export const EditPage = ({ eventId }: { eventId: string }) => {
-  return useAccount().can('catalog.write') ? (
+  return useAccount().can(PERMISSION.CATALOG_WRITE) ? (
     <SavedForm eventId={eventId} />
   ) : (
     <NoAccess cannot="change events" />
@@ -49,7 +51,7 @@ export const SavedForm = ({ eventId, copy = false }: { eventId: string; copy?: b
       </Page>
     );
   }
-  if (!copy && setup.status !== 'draft') {
+  if (!copy && setup.status !== EVENT_STATUS.DRAFT) {
     return (
       <Refused title={setup.name} href={`/dashboard/shows/${eventId}`} link="Open the event">
         Its venue and prices can no longer be changed, because it has been put on sale. You can
@@ -112,12 +114,12 @@ const Blank = ({
   children: ReactNode;
 }) => {
   const asked = useSearchParams().get('step');
-  const step = STEPS.find((name) => name === asked) ?? 'details';
+  const step = STEPS.find((name) => name === asked) ?? STEP.DETAILS;
   return (
     <WizardPage
       title={title}
       seed={eventId}
-      bar={<StepsBar step={step} last="details" onStep={() => undefined} />}
+      bar={<StepsBar step={step} last={STEP.DETAILS} onStep={() => undefined} />}
       heading={HEADINGS[step]}
     >
       {children}
@@ -145,7 +147,12 @@ const Refused = ({
   link: string;
 }) => (
   <Page>
-    <Empty as="h1" size="part" title={title} action={<ActionLink href={href}>{link}</ActionLink>}>
+    <Empty
+      as="h1"
+      size={EMPTY_SIZE.PART}
+      title={title}
+      action={<ActionLink href={href}>{link}</ActionLink>}
+    >
       {children}
     </Empty>
   </Page>

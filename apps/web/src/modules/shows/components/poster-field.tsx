@@ -3,6 +3,7 @@ import { FileField } from '@/common/components/file-field';
 import { Trash } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
+import { UPLOAD_STEP } from '@/common/constants/progress';
 import { isSmall, SHARP_FROM } from '@/common/helpers/poster-fit';
 import type { FileUpload } from '@/common/hooks/use-file-upload';
 
@@ -40,7 +41,10 @@ export const PosterField = ({
           : hint
       }
       upload={upload}
-      doing={{ sending: 'Sending your picture', checking: 'Checking your picture' }}
+      doing={{
+        [UPLOAD_STEP.SENDING]: 'Sending your picture',
+        [UPLOAD_STEP.CHECKING]: 'Checking your picture',
+      }}
       aside={
         picture && (
           <TextButton

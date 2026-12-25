@@ -6,6 +6,7 @@ import {
   MAX_SPONSORS,
   type Picture,
 } from '@kataar/shared';
+import { PEOPLE_LIST } from '@/modules/shows/constants/form';
 import type { Errors } from '@/modules/shows/helpers/event-form';
 
 /** One name on the bill, or one sponsor, as it is typed. */
@@ -24,7 +25,7 @@ export interface PersonForm {
 export type PeopleKind = keyof EventPeople;
 export type PeopleForm = Record<PeopleKind, PersonForm[]>;
 
-export const NOBODY: PeopleForm = { performers: [], sponsors: [] };
+export const NOBODY: PeopleForm = { [PEOPLE_LIST.PERFORMERS]: [], [PEOPLE_LIST.SPONSORS]: [] };
 
 let made = 0;
 export const newPerson = (): PersonForm => ({
@@ -50,7 +51,10 @@ export const peopleFrom = ({ performers, sponsors }: Json<EventPeople>): PeopleF
     link: link ?? '',
     picture,
   });
-  return { performers: performers.map(typed), sponsors: sponsors.map(typed) };
+  return {
+    [PEOPLE_LIST.PERFORMERS]: performers.map(typed),
+    [PEOPLE_LIST.SPONSORS]: sponsors.map(typed),
+  };
 };
 
 /** Somebody pressed "Add" and left the fields empty. That is no mistake, and nothing to send. */
@@ -154,4 +158,9 @@ export const movePerson = (
 
 /** For whoever it was sent. They may have moved since, or be gone. */
 export const withPicture = (people: PeopleForm, key: string, picture: Picture): PeopleForm =>
-  changePerson(changePerson(people, 'performers', key, { picture }), 'sponsors', key, { picture });
+  changePerson(
+    changePerson(people, PEOPLE_LIST.PERFORMERS, key, { picture }),
+    PEOPLE_LIST.SPONSORS,
+    key,
+    { picture },
+  );

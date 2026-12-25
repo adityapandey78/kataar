@@ -1,8 +1,10 @@
 import {
   type GreetingInvitation,
+  HTTP_METHOD,
   type Json,
   type NewVideo,
   UPLOAD_SECONDS,
+  VIDEO_PROBLEM,
   type VideoFile,
 } from '@kataar/shared';
 import { refusedVideo } from '@/common/helpers/video-file';
@@ -22,7 +24,7 @@ export interface Link {
 export const linkQuestion = (token: string) => ({
   key: ['greeting', token],
   ask: (): Promise<Link> =>
-    api<Json<GreetingInvitation>>('GET', pathOf(token)).then(
+    api<Json<GreetingInvitation>>(HTTP_METHOD.GET, pathOf(token)).then(
       (invitation) => ({ invitation, refusal: null, answered: performance.now() }),
       (failure: unknown) => {
         if (isRefusal(failure)) {
@@ -37,12 +39,13 @@ export const linkQuestion = (token: string) => ({
 export const sendGreeting =
   (token: string) =>
   (file: File, signal: AbortSignal, onProgress: (progress: Progress) => void) => {
-    const sent = (id: string) => api<Json<VideoFile>>('POST', `${pathOf(token)}/videos/${id}/sent`);
+    const sent = (id: string) =>
+      api<Json<VideoFile>>(HTTP_METHOD.POST, `${pathOf(token)}/videos/${id}/sent`);
     return sendFile(
       file,
       {
         expect: () =>
-          api<Json<NewVideo>>('POST', `${pathOf(token)}/videos`, {
+          api<Json<NewVideo>>(HTTP_METHOD.POST, `${pathOf(token)}/videos`, {
             type: file.type,
             bytes: file.size,
           }),
@@ -53,7 +56,7 @@ export const sendGreeting =
         lookEveryMs: 4_000,
         lookForMs: 1_800_000,
         words: {
-          lost: refusedVideo('missing'),
+          lost: refusedVideo(VIDEO_PROBLEM.MISSING),
           slow: 'Many others are sending videos right now, and yours did not get its turn. Choose it again in an hour.',
         },
       },

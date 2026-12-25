@@ -1,14 +1,15 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
+import { BUTTON_SIZE, BUTTON_TONE, type ButtonTone } from '@/common/constants/looks';
 
-type Tone = 'rani' | 'plain' | 'quiet' | 'danger';
+type Tone = ButtonTone;
 interface Look {
   tone?: Tone;
-  size?: 'small';
+  size?: typeof BUTTON_SIZE.SMALL;
 }
 
 export const Button = ({
-  tone = 'plain',
+  tone = BUTTON_TONE.PLAIN,
   size,
   busy = false,
   disabled,
@@ -33,7 +34,7 @@ export const Button = ({
 };
 
 export const ButtonLink = ({
-  tone = 'plain',
+  tone = BUTTON_TONE.PLAIN,
   size,
   className = '',
   ...rest

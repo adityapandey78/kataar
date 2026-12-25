@@ -1,5 +1,6 @@
 'use client';
 import type { ReactNode } from 'react';
+import { ORDER_STATUS } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { CancelOrder } from '@/common/components/cancel-order';
 import { Help } from '@/common/components/controls';
@@ -13,6 +14,7 @@ import { ABOUT_MONEY } from '@/common/components/receipt';
 import { Strokes } from '@/common/components/strokes';
 import { BackLink, ConfirmButton } from '@/common/components/text-button';
 import { BlankTicket, placeOf, sectionOf, TicketObject } from '@/common/components/ticket';
+import { NOTICE_TONE, TICKET_STOCK } from '@/common/constants/looks';
 import { formatMoney, formatPrice, plural } from '@/common/helpers/format';
 import {
   orderStatus,
@@ -150,7 +152,7 @@ export const OrderScreen = ({
                   </ConfirmButton>
                 </div>
               )}
-              {(mayCancel || order.boxOffice) && order.status === 'sold' && (
+              {(mayCancel || order.boxOffice) && order.status === ORDER_STATUS.SOLD && (
                 <div className="flex flex-wrap items-center gap-x-6">
                   {mayCancel && <CancelOrder order={order} raised onDone={onCancelled} />}
                   {order.boxOffice && (
@@ -168,7 +170,7 @@ export const OrderScreen = ({
         {lines.length > 0 && (
           <TicketObject
             event={{ ...event, venue: order.venue }}
-            stock={cancelled ? 'void' : 'printed'}
+            stock={cancelled ? TICKET_STOCK.CANCELLED : TICKET_STOCK.PRINTED}
           >
             <ul className="grid gap-4">
               {lines.map((line) => (
@@ -232,22 +234,22 @@ const Standing = ({
     );
   }
   switch (status) {
-    case 'sold':
+    case ORDER_STATUS.SOLD:
       return (
         payment === null &&
         totalMinor > 0 && (
           <Sentence>Paid outside Kataar, so give it back where it was paid.</Sentence>
         )
       );
-    case 'refunding':
+    case ORDER_STATUS.REFUNDING:
       return (
         tooLate || (
           <Sentence>On its way back to the buyer. Banks usually take 5 to 7 working days.</Sentence>
         )
       );
-    case 'refunded':
+    case ORDER_STATUS.REFUNDED:
       return tooLate;
-    case 'cancelled':
+    case ORDER_STATUS.CANCELLED:
       return (
         <Sentence>
           {totalMinor === 0
@@ -265,7 +267,7 @@ const Refused = ({ order, onRetry }: { order: OrderDetails; onRetry: Props['onRe
   const provider = order.provider ? PROVIDERS[order.provider] : 'The payment company';
   return (
     <Notice
-      tone="failed"
+      tone={NOTICE_TONE.FAILED}
       title={error ? 'Refund not sent' : 'Refund refused'}
       action={
         onRetry && (
@@ -355,7 +357,7 @@ const Payment = ({
             >
               {formatMoney(gstMinor, currency)}
             </Fact>
-            <Fact term={status === 'sold' ? 'Yours' : 'Yours, until the refund'}>
+            <Fact term={status === ORDER_STATUS.SOLD ? 'Yours' : 'Yours, until the refund'}>
               <span className="text-xl">{formatMoney(yoursMinor, currency)}</span>
             </Fact>
           </>

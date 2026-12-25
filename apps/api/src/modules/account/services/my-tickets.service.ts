@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, max, ne, or } from 'drizzle-orm';
-import type { MyTickets } from '@kataar/shared';
+import { HOLD_STATUS, type MyTickets, REFUND_STATUS } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import {
@@ -54,7 +54,10 @@ export class MyTicketsService {
         .where(
           and(
             eq(holds.buyerId, userId),
-            or(inArray(holds.status, ['active', 'confirmed']), isNotNull(holds.checkoutId)),
+            or(
+              inArray(holds.status, [HOLD_STATUS.ACTIVE, HOLD_STATUS.CONFIRMED]),
+              isNotNull(holds.checkoutId),
+            ),
           ),
         )
         .groupBy(organization.id)
@@ -83,7 +86,7 @@ export class MyTicketsService {
         .where(
           and(
             eq(holds.buyerId, userId),
-            eq(holds.status, 'active'),
+            eq(holds.status, HOLD_STATUS.ACTIVE),
             gt(holds.expiresAt, now),
             isNull(events.cancelledAt),
           ),
@@ -109,7 +112,7 @@ export class MyTicketsService {
           and(
             eq(holds.buyerId, userId),
             or(
-              ne(refunds.status, 'succeeded'),
+              ne(refunds.status, REFUND_STATUS.SUCCEEDED),
               gt(refunds.updatedAt, new Date(now.getTime() - REFUND_NEWS_MS)),
             ),
           ),

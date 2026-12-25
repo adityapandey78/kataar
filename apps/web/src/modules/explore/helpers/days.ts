@@ -2,7 +2,7 @@ import { addDays, dayParts, todayIn, weekday as weekdayOf } from '@/common/helpe
 import { cardDays, FAR_DAYS } from '@/common/helpers/event-days';
 import { eventDate, formatDay } from '@/common/helpers/format';
 import { EVENTS_OF_DAY } from '@/modules/explore/helpers/filters';
-import type { Filters, Results } from '@/modules/explore/types';
+import { type Filters, NAMED_DAY, type Results } from '@/modules/explore/types';
 
 export type FoundEvent = Results['events'][number];
 
@@ -111,9 +111,9 @@ export const onlyDay = (filters: Filters, day: string, now: string): Filters => 
   const today = todayIn('Asia/Kolkata', Date.parse(now));
   switch (day) {
     case today:
-      return { ...filters, when: 'today' };
+      return { ...filters, when: NAMED_DAY.TODAY };
     case addDays(today, 1):
-      return { ...filters, when: 'tomorrow' };
+      return { ...filters, when: NAMED_DAY.TOMORROW };
     default:
       return { ...filters, when: { from: day, to: day } };
   }

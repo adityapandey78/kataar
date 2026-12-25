@@ -2,8 +2,13 @@
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
+  DATE_SCOPE,
+  EVENT_STATUS,
+  EXPLORE_STATE,
+  LISTING_POINT,
   type ListingPoint,
   PAYOUT_CURRENCY,
+  PERMISSION,
   type RoomFigures,
   salesEndOf,
   WAITING_STEP,
@@ -11,8 +16,8 @@ import {
 import { CopyButton } from '@/common/components/copy-button';
 import { Headline } from '@/common/components/headline';
 import { Copy, Edit, Open, People, Ticket, Trash } from '@/common/components/icons';
-import { Notice } from '@/common/components/notice';
 import { Missing } from '@/common/components/missing';
+import { Notice } from '@/common/components/notice';
 import { NoOrdersYet, OrderRows, OrderRowsBlank } from '@/common/components/order-rows';
 import { Page } from '@/common/components/page';
 import { Panel, RowsBlank } from '@/common/components/panel';
@@ -22,6 +27,8 @@ import { ShowLabel } from '@/common/components/show-label';
 import { Strokes } from '@/common/components/strokes';
 import { ActionLink, BackLink, ConfirmButton } from '@/common/components/text-button';
 import { Loading, LoadError, Waiting } from '@/common/components/waiting';
+import { NOTICE_TONE } from '@/common/constants/looks';
+import { SHOW_STATE } from '@/common/constants/show-state';
 import { eventDays } from '@/common/helpers/event-days';
 import {
   formatCount,
@@ -38,11 +45,11 @@ import { useAccount } from '@/common/hooks/use-account';
 import { REFRESH_MS, useAnswer } from '@/common/hooks/use-answer';
 import { useServerClock } from '@/common/hooks/use-server-time';
 import { type Orders, ordersQuestion, type Sales, salesQuestion } from '@/common/services/sales';
-import { DatesPanel } from '@/modules/shows/components/dates-panel';
 import { AboutPanel } from '@/modules/shows/components/about-panel';
 import { BatchesPanel } from '@/modules/shows/components/batches-panel';
 import { CancelEvent, RefundsUnderway } from '@/modules/shows/components/cancel-event';
 import { DatePanel } from '@/modules/shows/components/date-panel';
+import { DatesPanel } from '@/modules/shows/components/dates-panel';
 import { ExplorePanel } from '@/modules/shows/components/explore-panel';
 import { FairnessPanel } from '@/modules/shows/components/fairness-panel';
 import { ListingCheck, type Way } from '@/modules/shows/components/listing-check';
@@ -50,14 +57,14 @@ import { LiveMark } from '@/modules/shows/components/live-mark';
 import { OpeningPanel } from '@/modules/shows/components/opening-panel';
 import { PeoplePanel } from '@/modules/shows/components/people-panel';
 import { PosterPanel } from '@/modules/shows/components/poster-panel';
-import { RulesPanel } from '@/modules/shows/components/rules-panel';
 import { RoomPanel } from '@/modules/shows/components/room-panel';
+import { RulesPanel } from '@/modules/shows/components/rules-panel';
 import { SalesSwitch } from '@/modules/shows/components/sales-switch';
 import { SectionLines } from '@/modules/shows/components/section-sales';
 import { TypePanel } from '@/modules/shows/components/type-panel';
-import { ShowVideos } from '@/modules/shows/pages/show-videos';
 import { VisitPanel } from '@/modules/shows/components/visit-panel';
 import { putOnSale } from '@/modules/shows/constants/put-on-sale';
+import { NEXT_STEP, SAVE_OUTCOME } from '@/modules/shows/constants/save-outcome';
 import { comingDates, comingDrafts } from '@/modules/shows/helpers/dates';
 import { limitWords, sameAgain } from '@/modules/shows/helpers/event-form';
 import { cardOfSales } from '@/modules/shows/helpers/listing-card';
@@ -67,6 +74,7 @@ import { newsNotice } from '@/modules/shows/helpers/notices';
 import { draftDeleted, endSaved, onSale, rulesSaved } from '@/modules/shows/helpers/says';
 import { timesWords } from '@/modules/shows/helpers/times-words';
 import { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
+import { ShowVideos } from '@/modules/shows/pages/show-videos';
 import {
   addDates,
   changeBatches,
@@ -101,7 +109,7 @@ const isSelling = (sales: Sales | null | undefined) => {
     return false;
   }
   const state = showState(sales.show, sales.now);
-  return state !== 'draft' && !hasEnded(state);
+  return state !== SHOW_STATE.DRAFT && !hasEnded(state);
 };
 
 /** The queue moves faster than sales do. */
@@ -111,7 +119,7 @@ const FAIRNESS_MS = 60_000;
 
 export const ShowPage = ({ eventId }: { eventId: string }) => {
   const { account, active, can } = useAccount();
-  const mayReadOrders = can('order.read');
+  const mayReadOrders = can(PERMISSION.ORDER_READ);
   // The panels below begin their forms with it
   const {
     data: sales,
@@ -128,7 +136,7 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
     mayReadOrders ? ordersQuestion({ eventId, limit: 10 }) : null,
     whileSelling,
   );
-  const onExplore = sales?.show.explore.state === 'shown' && selling;
+  const onExplore = sales?.show.explore.state === EXPLORE_STATE.SHOWN && selling;
   // The shelves are up to some seconds old, so what was just saved may not show in the first answer
   const place = useAnswer(onExplore ? placeQuestion(eventId) : null, whileSelling);
   const inSeries = Boolean(sales?.show.seriesId);
@@ -165,9 +173,9 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
   }
 
   const { show } = sales;
-  const draft = state === 'draft';
+  const draft = state === SHOW_STATE.DRAFT;
   // Everybody has been told that it is off, and the API changes nothing about it any more
-  const mayChange = can('catalog.write') && state !== 'cancelled';
+  const mayChange = can(PERMISSION.CATALOG_WRITE) && state !== SHOW_STATE.CANCELLED;
   // Sales can go on until the end, so an event on sale may have begun days ago
   const hasBegun = Date.parse(show.startsAt) <= Date.parse(sales.now);
   // From then on buyers can ask for their money, so it takes who may give it back
@@ -177,12 +185,12 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
     !show.isPass &&
     show.cancelledAt === null &&
     show.stoppedBecause === null &&
-    can('catalog.write') &&
-    can('order.refund');
+    can(PERMISSION.CATALOG_WRITE) &&
+    can(PERMISSION.ORDER_REFUND);
   const listing = listingOfSales(sales);
   /** A draft is changed in its form, and an event on sale in the panels below. */
   const wayTo = (point: ListingPoint): Way => {
-    if (point === 'address') {
+    if (point === LISTING_POINT.ADDRESS) {
       return { href: `/dashboard/shows/venues/${sales.place.venueId}` };
     }
     if (draft) {
@@ -201,14 +209,14 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
         </div>
       )}
       {/* The answer may have been lost on the way, and the event be on sale after all */}
-      {news && (draft || news.kind !== 'not_on_sale') && (
+      {news && (draft || news.kind !== SAVE_OUTCOME.NOT_ON_SALE) && (
         <div className="mb-8">
-          <Outcome news={news} show={show} opensLater={state === 'opens_later'} />
+          <Outcome news={news} show={show} opensLater={state === SHOW_STATE.OPENS_LATER} />
         </div>
       )}
       {show.stoppedBecause !== null && selling && (
         <div className="mb-8">
-          <Notice tone="careful" title="Sales stopped by Kataar">
+          <Notice tone={NOTICE_TONE.CAREFUL} title="Sales stopped by Kataar">
             {show.stoppedBecause} Tickets sold stay as they are, and the money of this event is not
             paid out until this is settled. Answer our email and tell us what we should know. If
             everything is in order, sales open again on the same day.
@@ -234,7 +242,7 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
             action={
               !(state && hasEnded(state)) &&
               show.stoppedBecause === null &&
-              can('catalog.write') && (
+              can(PERMISSION.CATALOG_WRITE) && (
                 <SalesSwitch
                   show={show}
                   change={which.ask}
@@ -254,7 +262,7 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
               drafts={dates.data ? comingDrafts(show, dates.data) : 1}
               onPublished={async () => {
                 await reloadAll();
-                setNews({ kind: 'on_sale' });
+                setNews({ kind: SAVE_OUTCOME.ON_SALE });
               }}
             />
           ) : undefined
@@ -263,7 +271,7 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
       <Said sales={sales} />
       <div className="mt-16 grid items-start gap-x-16 gap-y-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid min-w-0 gap-14">
-          {state === 'cancelled' && <RefundsUnderway eventId={show.id} />}
+          {state === SHOW_STATE.CANCELLED && <RefundsUnderway eventId={show.id} />}
           {selling && <AtTheDoor sales={sales} change={which.ask} onChanged={reloadAll} />}
           {mayMove && (
             <DatePanel
@@ -298,7 +306,7 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
               changeBatches(show.id, ticketType, seen, batches).finally(reloadAll)
             }
           />
-          {state !== 'over' && dates.data !== undefined && (
+          {state !== SHOW_STATE.OVER && dates.data !== undefined && (
             <DatesPanel
               show={show}
               doorsAt={sales.doorsAt}
@@ -307,7 +315,9 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
               mayChange={mayChange && show.stoppedBecause === null}
               hourCycle={account.preferences.hourCycle}
               onAdd={(more) => addDates(show.id, more).then(reloadAll)}
-              onPublish={(draftId) => publishShow(draftId, undefined, 'coming').then(reloadAll)}
+              onPublish={(draftId) =>
+                publishShow(draftId, undefined, DATE_SCOPE.ALL_COMING).then(reloadAll)
+              }
             />
           )}
           {mayChange && !hasBegun && (
@@ -334,21 +344,24 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
               says={{ end: endSaved(show.name), allAges: rulesSaved(show.name) }}
             />
           )}
-          {selling && state !== 'closed' && state !== 'started' && !show.isPass && (
-            <ExplorePanel
-              name={show.name}
-              event={sales}
-              explore={show.explore}
-              place={place.data ?? null}
-              starts={hasBegun ? null : formatDay(show.startsAt, show.venue.timezone)}
-              sold={show.sold}
-              fromExplore={sales.fromExplore}
-              mayChange={can('catalog.write')}
-              onSave={(on) =>
-                which.ask((dates) => changeExplore(show.id, on, dates)).then(reloadAll)
-              }
-            />
-          )}
+          {selling &&
+            state !== SHOW_STATE.CLOSED &&
+            state !== SHOW_STATE.STARTED &&
+            !show.isPass && (
+              <ExplorePanel
+                name={show.name}
+                event={sales}
+                explore={show.explore}
+                place={place.data ?? null}
+                starts={hasBegun ? null : formatDay(show.startsAt, show.venue.timezone)}
+                sold={show.sold}
+                fromExplore={sales.fromExplore}
+                mayChange={can(PERMISSION.CATALOG_WRITE)}
+                onSave={(on) =>
+                  which.ask((dates) => changeExplore(show.id, on, dates)).then(reloadAll)
+                }
+              />
+            )}
           {!draft && (
             <PosterPanel
               event={show}
@@ -382,7 +395,7 @@ export const ShowPage = ({ eventId }: { eventId: string }) => {
               }
             />
           )}
-          {can('catalog.write') && (
+          {can(PERMISSION.CATALOG_WRITE) && (
             <ShowVideos
               show={show}
               performers={sales.performers}
@@ -479,27 +492,27 @@ const Said = ({ sales: { show, now, money } }: { sales: Sales }) => {
 
   const sentenceFor = (): string | null => {
     switch (showState(show, now)) {
-      case 'sold_out':
+      case SHOW_STATE.SOLD_OUT:
         return `All ${formatCount(show.capacity)} places have an owner.`;
-      case 'on_sale':
-      case 'nearly_gone':
-      case 'all_taken':
+      case SHOW_STATE.ON_SALE:
+      case SHOW_STATE.NEARLY_GONE:
+      case SHOW_STATE.ALL_TAKEN:
         if (show.sold > 0 || !show.publishedAt) {
           return null;
         }
         return `On sale since ${formatWhen(onSaleSince(show.publishedAt, show.salesOpenAt), account.preferences)}, and no tickets sold yet. Share the link so people can find it.`;
-      case 'over': {
+      case SHOW_STATE.OVER: {
         const leaves = leavesFrom(show);
         const paidOut = money?.currency === PAYOUT_CURRENCY && money.yoursMinor > 0;
-        return paidOut && can('payout.read') && leaves > now
+        return paidOut && can(PERMISSION.PAYOUT_READ) && leaves > now
           ? `The money can leave from ${payoutDay(leaves)}.`
           : null;
       }
-      case 'draft':
-      case 'cancelled':
-      case 'started':
-      case 'closed':
-      case 'opens_later':
+      case SHOW_STATE.DRAFT:
+      case SHOW_STATE.CANCELLED:
+      case SHOW_STATE.STARTED:
+      case SHOW_STATE.CLOSED:
+      case SHOW_STATE.OPENS_LATER:
         return null;
     }
   };
@@ -527,7 +540,7 @@ const Heading = ({
       <div className="mt-2 flex min-h-11 flex-wrap items-center gap-x-6">
         <ShowLabel show={show} now={now} />
         {live}
-        {show.status !== 'draft' && (
+        {show.status !== EVENT_STATUS.DRAFT && (
           <>
             <ActionLink href={path}>
               <Open />
@@ -538,13 +551,13 @@ const Heading = ({
             </CopyButton>
           </>
         )}
-        {can('sale.operate') && show.status === 'on_sale' && (
+        {can(PERMISSION.SALE_OPERATE) && show.status === EVENT_STATUS.ON_SALE && (
           <ActionLink href={`/dashboard/shows/${show.id}/box-office`}>
             <Ticket />
             Sell at the door
           </ActionLink>
         )}
-        {can('catalog.write') && !show.isPass && (
+        {can(PERMISSION.CATALOG_WRITE) && !show.isPass && (
           <ActionLink href={`/dashboard/shows/new?from=${show.id}`}>
             <Copy />
             Make a copy
@@ -573,7 +586,7 @@ const AtTheDoor = ({
   const room = useAnswer(hasRoom ? roomQuestion(id) : null, { every: ROOM_MS });
   return (
     <>
-      {status !== 'closed' && salesOpenAt && clock < Date.parse(salesOpenAt) && (
+      {status !== EVENT_STATUS.CLOSED && salesOpenAt && clock < Date.parse(salesOpenAt) && (
         <OpeningPanel
           name={name}
           opensAt={salesOpenAt}
@@ -582,7 +595,7 @@ const AtTheDoor = ({
           waitingRoom={waitingRoom}
           joined={room.data?.joined ?? null}
           now={clock}
-          mayChange={can('catalog.write')}
+          mayChange={can(PERMISSION.CATALOG_WRITE)}
           hourCycle={account.preferences.hourCycle}
           onSave={(opening) => change((dates) => changeOpening(id, opening, dates)).then(onChanged)}
         />
@@ -650,7 +663,7 @@ const Draft = ({
     <section aria-label="Before it goes on sale">
       <p className="display text-[clamp(3rem,14vw,6.5rem)]">{formatCount(show.capacity)} places</p>
       <p className="mt-3 mb-6 text-xl font-bold">Not on sale yet</p>
-      {can('catalog.write') && (
+      {can(PERMISSION.CATALOG_WRITE) && (
         <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
           <ConfirmButton
             raised
@@ -663,7 +676,9 @@ const Draft = ({
             )}
             keep="Not yet"
             onConfirm={() =>
-              publishShow(show.id, undefined, drafts > 1 ? 'coming' : undefined).then(onPublished)
+              publishShow(show.id, undefined, drafts > 1 ? DATE_SCOPE.ALL_COMING : undefined).then(
+                onPublished,
+              )
             }
             says={onSale(show.name, opensAt && formatDayTime(opensAt, timezone))}
           >
@@ -714,7 +729,7 @@ const Outcome = ({
 
   const wayOn = (on: NonNullable<typeof way>): ReactNode => {
     switch (on) {
-      case 'Copy link':
+      case NEXT_STEP.COPY_LINK:
         return (
           <CopyButton
             value={`${window.location.origin}/${active.slug}/events/${id}`}
@@ -723,8 +738,8 @@ const Outcome = ({
             {on}
           </CopyButton>
         );
-      case 'Change the date':
-      case 'Check the event':
+      case NEXT_STEP.CHANGE_DATE:
+      case NEXT_STEP.CHECK_EVENT:
         return <ActionLink href={`/dashboard/shows/${id}/edit`}>{on}</ActionLink>;
     }
   };

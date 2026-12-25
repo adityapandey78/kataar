@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useEffectEvent, useRef } from 'react';
 import { Button } from '@/common/components/button';
 import { Notice } from '@/common/components/notice';
+import { BUTTON_SIZE, BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
 import { formatCount } from '@/common/helpers/format';
 import type { NextPage } from '@/common/hooks/use-list';
 
@@ -76,9 +77,15 @@ export const LongList = ({ list: { pages, next }, shown, what, children }: Props
       <output className="sr-only">{opened > 1 && `${formatCount(shown)} ${what} shown`}</output>
       {exists && (
         <div ref={end} className="mt-7 grid justify-items-start gap-4">
-          {error && <Notice tone="failed">{error}</Notice>}
+          {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
           {/* Not switched off while it loads: that would take the keyboard away from it */}
-          <Button ref={button} tone="quiet" size="small" aria-disabled={busy} onClick={press}>
+          <Button
+            ref={button}
+            tone={BUTTON_TONE.QUIET}
+            size={BUTTON_SIZE.SMALL}
+            aria-disabled={busy}
+            onClick={press}
+          >
             {busy && <span aria-hidden className="spinner" />}
             Show more
           </Button>

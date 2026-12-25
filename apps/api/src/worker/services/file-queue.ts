@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import type { MediaKind } from '@kataar/shared';
+import { MEDIA_FILE_STATUS, MEDIA_KIND, type MediaKind } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { UNUSED_FILE_MS } from '@/common/constants/media.js';
 import { DB, type Db, type Tx } from '@/common/db/db.js';
@@ -21,8 +21,8 @@ const ELSEWHERE_MS = 60_000;
 /** Two tables with the same columns, one for each kind. */
 type Queue = typeof mediaQueue;
 const QUEUES: Readonly<Record<MediaKind, Queue>> = {
-  picture: mediaQueue,
-  video: videoQueue as unknown as Queue,
+  [MEDIA_KIND.PICTURE]: mediaQueue,
+  [MEDIA_KIND.VIDEO]: videoQueue as unknown as Queue,
 };
 type Queued = Queue['$inferSelect'];
 type Problem = NonNullable<(typeof mediaFiles.$inferSelect)['problem']>;
@@ -107,7 +107,7 @@ export class FileQueue {
           .from(mediaFiles)
           .where(eq(mediaFiles.id, fileId)),
       );
-      if (file?.status !== 'checking') {
+      if (file?.status !== MEDIA_FILE_STATUS.CHECKING) {
         await this.sweep(queued, work);
       } else if (work.check === null) {
         await this.giveBack(queued, work, ELSEWHERE_MS);
@@ -154,8 +154,12 @@ export class FileQueue {
     await this.tenantDb.withTenant(orgId, async (tx) => {
       const [finished] = await tx
         .update(mediaFiles)
-        .set(problem === null ? { status: 'ready', ...made } : { status: 'refused', problem })
-        .where(and(eq(mediaFiles.id, fileId), eq(mediaFiles.status, 'checking')))
+        .set(
+          problem === null
+            ? { status: MEDIA_FILE_STATUS.READY, ...made }
+            : { status: MEDIA_FILE_STATUS.REFUSED, problem },
+        )
+        .where(and(eq(mediaFiles.id, fileId), eq(mediaFiles.status, MEDIA_FILE_STATUS.CHECKING)))
         .returning({ id: mediaFiles.id });
       // Somebody took it away meanwhile, and it is deleted when they said
       if (finished) {
@@ -185,16 +189,16 @@ export class FileQueue {
         .where(eq(mediaFiles.id, fileId))
         .for('update');
       // It arrived a moment ago, and with that it is due again
-      if (!file || file.status === 'checking') {
+      if (!file || file.status === MEDIA_FILE_STATUS.CHECKING) {
         return null;
       }
       const isNamed = await isUsed(tx, fileId);
       // What was taken down goes, whoever still names it
-      const isShown = isNamed && file.status !== 'removed';
+      const isShown = isNamed && file.status !== MEDIA_FILE_STATUS.REMOVED;
       if (!isShown) {
         await tx
           .update(mediaFiles)
-          .set({ status: 'removed', problem: null })
+          .set({ status: MEDIA_FILE_STATUS.REMOVED, problem: null })
           .where(eq(mediaFiles.id, fileId));
       }
       return { isNamed, isShown, folder: file.publishedAs ?? fileId };

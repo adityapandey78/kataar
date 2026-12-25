@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import { DOMAIN_EVENT_TYPES } from '@/common/events/domain-events.js';
 import { organization } from '@/common/db/schema/auth.js';
+import { DOMAIN_EVENT_TYPES } from '@/common/events/domain-events.js';
 
 // Both are platform tables without row-level security, like payment_routes: the worker reads them for every
 // organization, and they hold only ids. Everything an id points to is still read through the tenant.

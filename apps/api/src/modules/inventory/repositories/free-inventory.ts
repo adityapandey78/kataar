@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { HOLD_ERROR, SECTION_KIND } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import {
   eventSeats,
@@ -54,7 +55,7 @@ export const lockFreeSeats = async (tx: Tx, eventId: string, seatIds: string[], 
   ];
   if (taken.length > 0) {
     throw new ConflictError(
-      'hold.seats_unavailable',
+      HOLD_ERROR.SEATS_UNAVAILABLE,
       'Someone just took a seat you picked. Choose another.',
       { seatIds: taken.toSorted() },
     );
@@ -75,7 +76,7 @@ const assertSeatsBelongToEvent = async (
   const unknown = seatIds.filter((id) => !knownIds.has(id));
   if (unknown.length > 0) {
     throw new DomainError(
-      'hold.unknown_seat',
+      HOLD_ERROR.UNKNOWN_SEAT,
       'We do not know one of these seats. Nothing is held yet. Load the page again, then choose.',
       { seatIds: unknown },
     );
@@ -106,7 +107,7 @@ export const gaPriceLines = async (tx: Tx, eventId: string, lines: GeneralAdmiss
           eventSections.sectionId,
           lines.map((line) => line.sectionId),
         ),
-        eq(venueSections.kind, 'general_admission'),
+        eq(venueSections.kind, SECTION_KIND.GENERAL_ADMISSION),
       ),
     );
   const priceBySection = new Map(sections.map(({ sectionId, ...price }) => [sectionId, price]));
@@ -115,7 +116,7 @@ export const gaPriceLines = async (tx: Tx, eventId: string, lines: GeneralAdmiss
     const price = priceBySection.get(line.sectionId);
     if (!price) {
       throw new DomainError(
-        'hold.unknown_section',
+        HOLD_ERROR.UNKNOWN_SECTION,
         'Not a general admission section of this event',
         { sectionId: line.sectionId },
       );
@@ -177,7 +178,7 @@ export const takeAcrossBuckets = async (
   const allocation = allocateAcrossBuckets(buckets, line.quantity);
   if (!allocation) {
     throw new ConflictError(
-      'hold.sold_out',
+      HOLD_ERROR.SOLD_OUT,
       'There are not that many places left here. Choose fewer, or another section.',
       { sectionId: line.sectionId },
     );

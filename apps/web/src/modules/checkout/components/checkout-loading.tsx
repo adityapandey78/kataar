@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { ButtonLink } from '@/common/components/button';
 import { Loading, LoadError } from '@/common/components/waiting';
+import { MOOD } from '@/common/constants/moods';
 import { DIM } from '@/modules/checkout/components/checkout-frame';
 import { ProblemNotice } from '@/modules/checkout/components/problem-notice';
 import type { Problem } from '@/modules/checkout/helpers/says';
@@ -8,7 +9,7 @@ import type { Problem } from '@/modules/checkout/helpers/says';
 const UNREACHABLE: Problem = {
   title: 'We cannot reach Kataar right now',
   text: 'If you are holding tickets, they stay held until your time runs out. This page keeps trying by itself.',
-  mark: 'patience',
+  mark: MOOD.PATIENCE,
 };
 
 interface Props {

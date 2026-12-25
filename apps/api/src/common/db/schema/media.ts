@@ -1,6 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { MEDIA_FILE_STATUSES, MEDIA_KINDS, PICTURE_PROBLEMS, VIDEO_PROBLEMS } from '@kataar/shared';
+import {
+  MEDIA_FILE_STATUS,
+  MEDIA_FILE_STATUSES,
+  MEDIA_KIND,
+  MEDIA_KINDS,
+  PICTURE_PROBLEMS,
+  VIDEO_PROBLEMS,
+} from '@kataar/shared';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
 /** A picture or a video somebody sent. The file as it was sent is in the storage under this id. */
@@ -11,8 +18,10 @@ export const mediaFiles = pgTable(
       .primaryKey()
       .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
-    kind: text('kind', { enum: MEDIA_KINDS }).notNull().default('picture'),
-    status: text('status', { enum: MEDIA_FILE_STATUSES }).notNull().default('waiting'),
+    kind: text('kind', { enum: MEDIA_KINDS }).notNull().default(MEDIA_KIND.PICTURE),
+    status: text('status', { enum: MEDIA_FILE_STATUSES })
+      .notNull()
+      .default(MEDIA_FILE_STATUS.WAITING),
     /** Each kind has its own. */
     problem: text('problem', { enum: [...PICTURE_PROBLEMS, ...VIDEO_PROBLEMS] }),
     width: integer('width'),

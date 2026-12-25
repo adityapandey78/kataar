@@ -1,4 +1,5 @@
 import { and, eq, ne } from 'drizzle-orm';
+import { CHECKOUT_STATUS } from '@kataar/shared';
 import { bookings, checkouts } from '@/common/db/schema/index.js';
 
 /**
@@ -7,6 +8,6 @@ import { bookings, checkouts } from '@/common/db/schema/index.js';
  */
 export const paidFor = and(
   eq(checkouts.holdId, bookings.holdId),
-  ne(checkouts.status, 'failed'),
+  ne(checkouts.status, CHECKOUT_STATUS.FAILED),
   eq(checkouts.bookingId, bookings.id),
 )!;

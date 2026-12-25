@@ -3,6 +3,7 @@ import { Headline } from '@/common/components/headline';
 import { HouseCounts, HouseLine } from '@/common/components/house-line';
 import { Poster } from '@/common/components/poster';
 import { ShowHero } from '@/common/components/show-hero';
+import { SHOW_STATE } from '@/common/constants/show-state';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatCount } from '@/common/helpers/format';
 import { showState, stateLabel } from '@/common/helpers/show-state';
@@ -23,7 +24,9 @@ export const LeadSale = ({ show, now }: { show: Show; now: string }) => {
               {show.name}
             </Headline>
             <p className="mt-4 text-lg leading-snug">
-              <strong>{state === 'on_sale' ? 'Selling now' : stateLabel(state, show)}</strong>
+              <strong>
+                {state === SHOW_STATE.ON_SALE ? 'Selling now' : stateLabel(state, show)}
+              </strong>
               <span className="block text-mute">
                 {eventDays(show, show.venue.timezone, now)}, {show.venue.name}
               </span>

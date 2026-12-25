@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import {
   GREETING_DAYS,
+  GREETING_STATE,
   type Json,
   MAX_VIDEO_WORDS,
   type Preferences,
@@ -16,6 +17,8 @@ import { SecretOnce } from '@/common/components/secret-once';
 import { Switch } from '@/common/components/switch';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { VideoPlayer } from '@/common/components/video-player';
+import { BUTTON_NAME } from '@/common/constants/buttons';
+import { BUTTON_SIZE, NOTICE_TONE } from '@/common/constants/looks';
 import { formatWhen } from '@/common/helpers/when';
 import { useAction } from '@/common/hooks/use-action';
 import type { Sales } from '@/common/services/sales';
@@ -137,7 +140,7 @@ const Ask = ({
         onChange={setChosen}
       />
       <div>
-        <Button type="submit" size="small" busy={busy} disabled={!performer}>
+        <Button type="submit" size={BUTTON_SIZE.SMALL} busy={busy} disabled={!performer}>
           Make a link
         </Button>
       </div>
@@ -163,7 +166,7 @@ const Greeting = ({
   if (video) {
     return <Arrived {...{ greeting, video, inSeries, mayChange, onChange, onRemove }} />;
   }
-  if (state === 'refused') {
+  if (state === GREETING_STATE.REFUSED) {
     return <Refused performer={performer} onRemove={onRemove} />;
   }
   return (
@@ -171,7 +174,7 @@ const Greeting = ({
       <div className="min-w-0 grow basis-48">
         <h3 className="text-[1.0625rem] font-bold break-words">{performer}</h3>
         <p className="text-mute">
-          {state === 'preparing' || !linkExpiresAt
+          {state === GREETING_STATE.PREPARING || !linkExpiresAt
             ? 'Has sent a video. We are preparing it.'
             : `Has a link, good until ${formatWhen(linkExpiresAt, preferences)}`}
         </p>
@@ -224,7 +227,7 @@ const Arrived = ({
   onRemove,
 }: Omit<GreetingProps, 'preferences'> & { video: Json<ShownVideo> }) => {
   const { performer, state } = greeting;
-  const shown = state === 'shown';
+  const shown = state === GREETING_STATE.SHOWN;
   const [words, setWords] = useState(video.words ?? '');
   const [onAllDates, setOnAllDates] = useState(greeting.onAllDates);
   const { busy, error, run, pressed } = useAction();
@@ -263,11 +266,11 @@ const Arrived = ({
           On every date that names {performer}
         </Switch>
       )}
-      {error && <Notice tone="failed">{error}</Notice>}
+      {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {mayChange && (
           <Button
-            size="small"
+            size={BUTTON_SIZE.SMALL}
             busy={busy && pressed === undefined}
             disabled={busy || (shown && isAsItWas)}
             aria-label={`${shown ? 'Save' : 'Show it'}: the greeting from ${performer}`}
@@ -278,7 +281,7 @@ const Arrived = ({
         )}
         {mayChange && shown && (
           <TextButton
-            busy={busy && pressed === 'hide'}
+            busy={busy && pressed === BUTTON_NAME.HIDE}
             disabled={busy}
             aria-label={`Stop showing it: the greeting from ${performer}`}
             onClick={() => save(false)}

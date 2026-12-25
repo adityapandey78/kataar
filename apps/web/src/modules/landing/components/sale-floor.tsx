@@ -1,5 +1,4 @@
 'use client';
-
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -9,14 +8,27 @@ import {
 } from 'react';
 import { Button } from '@/common/components/button';
 import { Queue } from '@/common/components/queue';
+import { KEYBOARD_KEY } from '@/common/constants/keyboard';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import { formatCountdown, formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import { boxAround, placeSections, seatPosition } from '@/common/helpers/seat-geometry';
-import { HOLD_SECONDS, HOUSE, MOST_SEATS, SECTIONS } from '@/modules/landing/constants';
-import { openSale, type Sale, seatsThat, sell } from '@/modules/landing/helpers/sale';
 import { useEvery } from '@/common/hooks/use-every';
-import { useVisible } from '@/modules/landing/hooks/use-visible';
 import { type Seat, useShow } from '@/modules/landing/components/show';
+import {
+  HOLD_SECONDS,
+  HOUSE,
+  MOST_SEATS,
+  SECTIONS,
+} from '@/modules/landing/constants/example-house';
+import {
+  EXAMPLE_SALE_ACTION,
+  EXAMPLE_SALE_NEWS,
+  EXAMPLE_SALE_STAGE,
+  EXAMPLE_SEAT,
+} from '@/modules/landing/constants/sale';
+import { openSale, type Sale, seatsThat, sell } from '@/modules/landing/helpers/sale';
+import { useVisible } from '@/modules/landing/hooks/use-visible';
 
 const RIVAL_MS = 850;
 const PLACED = placeSections(HOUSE)!;
@@ -56,13 +68,13 @@ const neighbour = (from: number, key: string): number | undefined => {
       (a, b) => Math.abs(SEATS[a]!.x - SEATS[from]!.x) - Math.abs(SEATS[b]!.x - SEATS[from]!.x),
     )[0];
   switch (key) {
-    case 'ArrowLeft':
+    case KEYBOARD_KEY.ARROW_LEFT:
       return ROWS[row]!.find((seat) => seat === from - 1);
-    case 'ArrowRight':
+    case KEYBOARD_KEY.ARROW_RIGHT:
       return ROWS[row]!.find((seat) => seat === from + 1);
-    case 'ArrowUp':
+    case KEYBOARD_KEY.ARROW_UP:
       return nearest(ROWS[row - 1]);
-    case 'ArrowDown':
+    case KEYBOARD_KEY.ARROW_DOWN:
       return nearest(ROWS[row + 1]);
     default:
       return undefined;
@@ -74,16 +86,20 @@ export const SaleFloor = ({ children }: { children: ReactNode }) => {
   const [sale, act] = useReducer(sell, undefined, openSale);
   const [reached, setReached] = useState(24);
   const [floor, visible] = useVisible<HTMLDivElement>();
-  const mine = seatsThat(sale, 'yours');
-  const left = seatsThat(sale, 'free').length;
+  const mine = seatsThat(sale, EXAMPLE_SEAT.YOURS);
+  const left = seatsThat(sale, EXAMPLE_SEAT.FREE).length;
 
-  useEvery(RIVAL_MS, visible && left > 0, () => act({ type: 'rival', random: Math.random() }));
-  useEvery(1_000, visible && sale.stage === 'held', () => act({ type: 'second' }));
+  useEvery(RIVAL_MS, visible && left > 0, () =>
+    act({ type: EXAMPLE_SALE_ACTION.RIVAL_BUYS, random: Math.random() }),
+  );
+  useEvery(1_000, visible && sale.stage === EXAMPLE_SALE_STAGE.HELD, () =>
+    act({ type: EXAMPLE_SALE_ACTION.SECOND_PASSED }),
+  );
 
   const move = (event: KeyboardEvent<SVGGElement>, from: number) => {
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (event.key === KEYBOARD_KEY.ENTER || event.key === KEYBOARD_KEY.SPACE) {
       event.preventDefault();
-      return act({ type: 'toggle', seat: from });
+      return act({ type: EXAMPLE_SALE_ACTION.TOGGLE_SEAT, seat: from });
     }
     const to = neighbour(from, event.key);
     if (to === undefined) {
@@ -95,7 +111,7 @@ export const SaleFloor = ({ children }: { children: ReactNode }) => {
   };
 
   const pay = () => {
-    act({ type: 'pay' });
+    act({ type: EXAMPLE_SALE_ACTION.PAY });
     setSeat(SEATS[mine[0]!]!);
   };
 
@@ -140,15 +156,17 @@ export const SaleFloor = ({ children }: { children: ReactNode }) => {
               // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a <button> cannot be drawn inside an SVG
               role="button"
               tabIndex={i === reached ? 0 : -1}
-              aria-label={`${nameOf(seat)}, ${formatPrice(seat.priceMinor, 'INR')}${state === 'taken' ? ', taken' : ''}`}
-              aria-pressed={state === 'yours'}
-              aria-disabled={state === 'taken' || sale.stage !== 'choosing'}
+              aria-label={`${nameOf(seat)}, ${formatPrice(seat.priceMinor, 'INR')}${state === EXAMPLE_SEAT.TAKEN ? ', taken' : ''}`}
+              aria-pressed={state === EXAMPLE_SEAT.YOURS}
+              aria-disabled={
+                state === EXAMPLE_SEAT.TAKEN || sale.stage !== EXAMPLE_SALE_STAGE.CHOOSING
+              }
               transform={seat.at}
               className="land-seat"
               style={{ '--seat': seat.colour } as CSSProperties}
               onClick={() => {
                 setReached(i);
-                act({ type: 'toggle', seat: i });
+                act({ type: EXAMPLE_SALE_ACTION.TOGGLE_SEAT, seat: i });
               }}
               onKeyDown={(event) => move(event, i)}
             >
@@ -185,14 +203,19 @@ const Counter = ({
   sale: Sale;
   left: number;
   mine: number[];
-  act: (action: { type: 'hold' | 'release' | 'again' }) => void;
+  act: (action: {
+    type:
+      | typeof EXAMPLE_SALE_ACTION.HOLD
+      | typeof EXAMPLE_SALE_ACTION.RELEASE
+      | typeof EXAMPLE_SALE_ACTION.START_AGAIN;
+  }) => void;
   onPay: () => void;
 }) => {
   const total = formatPrice(
     mine.reduce((sum, i) => sum + SEATS[i]!.priceMinor, 0),
     'INR',
   );
-  if (sale.stage === 'held') {
+  if (sale.stage === EXAMPLE_SALE_STAGE.HELD) {
     return (
       <>
         <p className="text-lg font-bold">Held for you</p>
@@ -207,20 +230,20 @@ const Counter = ({
           Nobody else can take {mine.length === 1 ? 'this seat' : 'these seats'} now. Real sales
           give minutes, not {HOLD_SECONDS} seconds.
         </p>
-        <Button tone="rani" className="mt-5 w-full" onClick={onPay}>
+        <Button tone={BUTTON_TONE.PRIMARY} className="mt-5 w-full" onClick={onPay}>
           Pay {total}, pretend money
         </Button>
         <button
           type="button"
           className="mt-2 min-h-11 font-semibold text-mute hover:text-ink"
-          onClick={() => act({ type: 'release' })}
+          onClick={() => act({ type: EXAMPLE_SALE_ACTION.RELEASE })}
         >
           Let {mine.length === 1 ? 'it' : 'them'} go
         </button>
       </>
     );
   }
-  if (sale.stage === 'paid') {
+  if (sale.stage === EXAMPLE_SALE_STAGE.PAID) {
     return (
       <>
         <p className="display text-[3.5rem] lg:text-[4.5rem]">
@@ -240,7 +263,10 @@ const Counter = ({
       <>
         <p className="display text-[4.5rem] lg:text-[6rem]">Sold out</p>
         <output className="mt-4 block text-lg text-mute">Everyone else was quicker.</output>
-        <Button className="mt-6 w-full" onClick={() => act({ type: 'again' })}>
+        <Button
+          className="mt-6 w-full"
+          onClick={() => act({ type: EXAMPLE_SALE_ACTION.START_AGAIN })}
+        >
           Open the sale again
         </Button>
       </>
@@ -261,10 +287,10 @@ const Counter = ({
         <News sale={sale} count={mine.length} />
       </output>
       <Button
-        tone="rani"
+        tone={BUTTON_TONE.PRIMARY}
         className="mt-3 w-full"
         disabled={mine.length === 0}
-        onClick={() => act({ type: 'hold' })}
+        onClick={() => act({ type: EXAMPLE_SALE_ACTION.HOLD })}
       >
         {mine.length === 0 ? 'Pick a seat first' : `Hold ${plural(mine.length, 'seat')}, ${total}`}
       </Button>
@@ -273,7 +299,7 @@ const Counter = ({
 };
 
 const News = ({ sale, count }: { sale: Sale; count: number }) => {
-  if (sale.news === 'lapsed') {
+  if (sale.news === EXAMPLE_SALE_NEWS.TIME_RAN_OUT) {
     return 'Time ran out, so your seats went back. The next buyer is already on them.';
   }
   if (sale.news === 'beaten') {

@@ -1,3 +1,4 @@
+import { TICKET_STATUS } from '@kataar/shared';
 import type { Ticket } from '@/modules/tickets/types';
 
 export type MovedOrder = NonNullable<Ticket['moved']> & {
@@ -9,7 +10,9 @@ export type MovedOrder = NonNullable<Ticket['moved']> & {
 
 /** The orders that somebody bought before their event was moved. `tickets` are those of one event. */
 export const movedOrders = (tickets: Ticket[], now: number): MovedOrder[] => {
-  const standing = tickets.filter(({ status, event }) => status === 'valid' && !event.cancelled);
+  const standing = tickets.filter(
+    ({ status, event }) => status === TICKET_STATUS.VALID && !event.cancelled,
+  );
   return [...Map.groupBy(standing, ({ bookingId }) => bookingId)].flatMap(([bookingId, group]) => {
     const { moved } = group[0]!;
     return moved

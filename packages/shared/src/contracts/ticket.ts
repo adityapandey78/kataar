@@ -1,12 +1,13 @@
-import type { EventCategory } from '../constants/event.ts';
 import type { EventType } from '../constants/event-types.ts';
+import type { EventCategory } from '../constants/event.ts';
+import type { TicketStatus } from '../constants/ticket.ts';
 import type { Coordinates, Gate } from './place.ts';
 import type { Visit } from './visit.ts';
 
 export interface TicketView {
   id: string;
   bookingId: string;
-  status: 'valid' | 'cancelled';
+  status: TicketStatus;
   ticketType: string;
   section: string;
   /** Null for standing places. */

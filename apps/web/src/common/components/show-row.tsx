@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { ExploreState } from '@kataar/shared';
+import { EVENT_STATUS, EXPLORE_STATE, type ExploreState } from '@kataar/shared';
 import { HouseLine } from '@/common/components/house-line';
 import { Rows } from '@/common/components/panel';
 import { BlankPoster, Poster, PosterPile } from '@/common/components/poster';
 import { ShowLabel } from '@/common/components/show-label';
 import { Strokes } from '@/common/components/strokes';
+import { SHOW_STATE } from '@/common/constants/show-state';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatCount, formatMoney, plural } from '@/common/helpers/format';
 import { showState } from '@/common/helpers/show-state';
@@ -46,7 +47,7 @@ export const ShowRow = ({
           <HouseLine show={show} most={60} className={HOUSE} />
           <span className="figures flex max-lg:col-span-2 max-lg:-mt-1 max-lg:self-start lg:mt-2 flex-wrap gap-x-5 font-semibold">
             <span>
-              {status === 'draft'
+              {status === EVENT_STATUS.DRAFT
                 ? `${formatCount(capacity)} places`
                 : `${formatCount(sold)} of ${formatCount(capacity)} sold`}
             </span>
@@ -69,18 +70,20 @@ export const ShowRow = ({
 /** Where strangers stand with an event that is still to come. What needs its organizer is in amber. */
 const OnExplore = ({ show, now }: { show: Show; now: string }) => {
   switch (showState(show, now)) {
-    case 'draft':
-    case 'cancelled':
-    case 'over':
-    case 'started':
-    case 'closed':
+    case SHOW_STATE.DRAFT:
+    case SHOW_STATE.CANCELLED:
+    case SHOW_STATE.OVER:
+    case SHOW_STATE.STARTED:
+    case SHOW_STATE.CLOSED:
       return null;
     default: {
       const { state } = show.explore;
       return (
         <span
           className={
-            state === 'taken_off' || state === 'not_yet' ? 'font-semibold text-alert' : 'text-mute'
+            state === EXPLORE_STATE.TAKEN_OFF || state === EXPLORE_STATE.NOT_YET
+              ? 'font-semibold text-alert'
+              : 'text-mute'
           }
         >
           {EXPLORE_WORDS[state]}
@@ -91,11 +94,11 @@ const OnExplore = ({ show, now }: { show: Show; now: string }) => {
 };
 
 const EXPLORE_WORDS: Readonly<Record<ExploreState, string>> = {
-  shown: 'On Explore',
-  off: 'By link only',
-  waiting: 'Being checked',
-  not_yet: 'Answer our email',
-  taken_off: 'Off Explore',
+  [EXPLORE_STATE.SHOWN]: 'On Explore',
+  [EXPLORE_STATE.OFF]: 'By link only',
+  [EXPLORE_STATE.WAITING]: 'Being checked',
+  [EXPLORE_STATE.NOT_YET]: 'Answer our email',
+  [EXPLORE_STATE.TAKEN_OFF]: 'Off Explore',
 };
 
 const NAMES = ['8em', '5.5em', '7em', '4.5em'];

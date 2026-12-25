@@ -1,3 +1,5 @@
+import { REFUND_STATUS } from '@kataar/shared';
+import { SIGN } from '@/common/constants/moods';
 import { formatMoney, plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import type { OrderDetails } from '@/common/services/sales';
@@ -6,7 +8,7 @@ import type { OrderDetails } from '@/common/services/sales';
 export const owedIn = ({ refunds, currency }: Pick<OrderDetails, 'refunds' | 'currency'>): string =>
   formatMoney(
     refunds
-      .filter(({ status }) => status === 'failed')
+      .filter(({ status }) => status === REFUND_STATUS.FAILED)
       .reduce((sum, { amountMinor }) => sum + amountMinor, 0),
     currency,
   );
@@ -27,9 +29,9 @@ export const refundSays = ({ money, buyer, tickets }: About): Says => ({
   done: {
     words: `Refund on its way: ${money}`,
     spoken: `${money} is on its way back to ${buyer}. ${plural(tickets, 'ticket')} no longer ${tickets === 1 ? 'works' : 'work'}.`,
-    mark: 'refund',
+    mark: SIGN.REFUND,
   },
-  failed: { words: `Not refunded: ${money}`, mark: 'alert' },
+  failed: { words: `Not refunded: ${money}`, mark: SIGN.ALERT },
   unsure: unsure(money),
 });
 
@@ -37,9 +39,9 @@ export const retrySays = ({ money, buyer }: Pick<About, 'money' | 'buyer'>): Say
   done: {
     words: `Refund on its way again: ${money}`,
     spoken: `${money} is on its way back to ${buyer} again.`,
-    mark: 'refund',
+    mark: SIGN.REFUND,
   },
-  failed: { words: `The refund was not sent: ${money}`, mark: 'alert' },
+  failed: { words: `The refund was not sent: ${money}`, mark: SIGN.ALERT },
   unsure: unsure(money),
 });
 

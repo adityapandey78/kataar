@@ -10,6 +10,7 @@ import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
 import { TextLink } from '@/common/components/text-link';
 import { Waiting } from '@/common/components/waiting';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
@@ -110,7 +111,12 @@ export const WelcomePage = () => {
           hint={`${window.location.host}/${slug || '...'} You cannot change it later.`}
           error={slugProblem(slug, slugMissing)}
         />
-        <Button type="submit" tone="rani" busy={busy} disabled={slugProblem(slug, false) !== null}>
+        <Button
+          type="submit"
+          tone={BUTTON_TONE.PRIMARY}
+          busy={busy}
+          disabled={slugProblem(slug, false) !== null}
+        >
           Open the store
         </Button>
       </form>

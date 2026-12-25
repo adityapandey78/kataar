@@ -1,6 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import type { VenueDetails, VenueList } from '@kataar/shared';
+import {
+  AUDIT_ACTION,
+  AUDIT_TARGET_TYPE,
+  PERMISSION,
+  SECTION_KIND,
+  VENUE_ERROR,
+  type VenueDetails,
+  type VenueList,
+} from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { coordinatesOf, pointColumns } from '@/common/db/coordinates.js';
@@ -37,7 +45,7 @@ export class VenuesService {
   // ponytail: a whole venue is written in one transaction (up to 200k seats, a few seconds); move large imports to a
   // background job when organizers upload venues bigger than that.
   create(principal: Principal, input: CreateVenueDto): Promise<VenueDetails> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const sections = input.sections.map(toSectionSpec);
     const { capacity } = validateVenueLayout(sections, input.stage);
     const { orgId } = principal;
@@ -73,15 +81,15 @@ export class VenuesService {
             })
             .returning({ id: venueSections.id }),
         );
-        if (section.kind === 'reserved') {
+        if (section.kind === SECTION_KIND.RESERVED) {
           await insertSeats(tx, orgId, savedSection.id, section.rows);
         }
       }
 
       await this.audit.record(tx, orgId, {
         actor: auditActorFor(principal),
-        action: 'venue.created',
-        target: { type: 'venue', id: venue.id },
+        action: AUDIT_ACTION.VENUE_CREATED,
+        target: { type: AUDIT_TARGET_TYPE.VENUE, id: venue.id },
         metadata: { capacity },
       });
       return venueDetails(tx, venue.id);
@@ -94,7 +102,7 @@ export class VenuesService {
     venueId: string,
     { sections, stage }: ChangeMapDto,
   ): Promise<VenueDetails> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const { orgId } = principal;
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const venue = await lockVenue(tx, venueId);
@@ -102,7 +110,7 @@ export class VenuesService {
       const known = new Set(venue.sections.map(({ id }) => id));
       if (placements.size < sections.length || sections.some(({ id }) => !known.has(id))) {
         throw new DomainError(
-          'venue.unknown_section',
+          VENUE_ERROR.UNKNOWN_SECTION,
           'Name each section of this venue once, and no others',
         );
       }
@@ -123,8 +131,8 @@ export class VenuesService {
       }
       await this.audit.record(tx, orgId, {
         actor: auditActorFor(principal),
-        action: 'venue.map_changed',
-        target: { type: 'venue', id: venueId },
+        action: AUDIT_ACTION.VENUE_MAP_CHANGED,
+        target: { type: AUDIT_TARGET_TYPE.VENUE, id: venueId },
       });
       return {
         ...venue,
@@ -144,7 +152,7 @@ export class VenuesService {
     venueId: string,
     { address, coordinates, gates }: ChangePlaceDto,
   ): Promise<VenueDetails> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const { orgId } = principal;
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const venue = await lockVenue(tx, venueId);
@@ -175,8 +183,8 @@ export class VenuesService {
       }
       await this.audit.record(tx, orgId, {
         actor: auditActorFor(principal),
-        action: 'venue.place_changed',
-        target: { type: 'venue', id: venueId },
+        action: AUDIT_ACTION.VENUE_PLACE_CHANGED,
+        target: { type: AUDIT_TARGET_TYPE.VENUE, id: venueId },
       });
       return venueDetails(tx, venueId);
     });
@@ -323,10 +331,15 @@ const venueDetails = async (tx: Tx, venueId: string): Promise<VenueDetails> => {
 const toSectionSpec = (section: SectionDto): SectionSpec => {
   const { name, placement } = section;
   switch (section.kind) {
-    case 'reserved':
-      return { name, placement, kind: 'reserved', rows: section.rows ?? [] };
-    case 'general_admission':
-      return { name, placement, kind: 'general_admission', capacity: section.capacity ?? 0 };
+    case SECTION_KIND.RESERVED:
+      return { name, placement, kind: SECTION_KIND.RESERVED, rows: section.rows ?? [] };
+    case SECTION_KIND.GENERAL_ADMISSION:
+      return {
+        name,
+        placement,
+        kind: SECTION_KIND.GENERAL_ADMISSION,
+        capacity: section.capacity ?? 0,
+      };
   }
 };
 

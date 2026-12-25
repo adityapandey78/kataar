@@ -1,6 +1,7 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useEffectEvent } from 'react';
+import { PERMISSION } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { CopyButton } from '@/common/components/copy-button';
 import { Empty } from '@/common/components/empty';
@@ -11,6 +12,7 @@ import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { TextButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { BUTTON_SIZE } from '@/common/constants/looks';
 import { plural } from '@/common/helpers/format';
 import { zoneOf } from '@/common/helpers/wall-clock';
 import { useAccount } from '@/common/hooks/use-account';
@@ -44,7 +46,7 @@ const change = (part: Partial<Filters>) =>
 const clear = () => change(NO_FILTERS);
 
 export const OrdersPage = () => {
-  return useAccount().can('order.read') ? <AllOrders /> : <NoAccess to="orders" />;
+  return useAccount().can(PERMISSION.ORDER_READ) ? <AllOrders /> : <NoAccess to="orders" />;
 };
 
 const AllOrders = () => {
@@ -93,7 +95,7 @@ const AllOrders = () => {
       <OrderTools filters={filters} shows={shows ?? []} timeZone={timeZone} onChange={change} />
       <output className="sticky top-3 z-10 flex justify-center">
         {news > 0 && (
-          <Button size="small" className="my-3" onClick={showNew}>
+          <Button size={BUTTON_SIZE.SMALL} className="my-3" onClick={showNew}>
             {plural(news, 'new order')}
           </Button>
         )}

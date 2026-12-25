@@ -1,32 +1,41 @@
-export const CHECKOUT_STATUSES = [
+import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+export const CHECKOUT_STATUS = {
   // The checkout exists; its payment is being opened at the provider.
-  'opening',
+  OPENING: 'opening',
   // The buyer can pay, until the hold expires.
-  'awaiting_payment',
+  AWAITING_PAYMENT: 'awaiting_payment',
   // Paid, and the hold became a booking.
-  'completed',
+  COMPLETED: 'completed',
   // The payment that closed this checkout is being returned to the buyer.
-  'refunding',
-  'refunded',
+  REFUNDING: 'refunding',
+  REFUNDED: 'refunded',
   // The provider refused to open a payment.
-  'failed',
-] as const;
-export type CheckoutStatus = (typeof CHECKOUT_STATUSES)[number];
+  FAILED: 'failed',
+} as const;
+export type CheckoutStatus = ValueOf<typeof CHECKOUT_STATUS>;
+export const CHECKOUT_STATUSES = valuesOf(CHECKOUT_STATUS);
 
-export const REFUND_REASONS = [
+export const REFUND_REASON = {
   // Paid after the hold expired or its seats were lost: money with no booking to give.
-  'late_payment',
+  LATE_PAYMENT: 'late_payment',
   // A second payment for a checkout that already has one.
-  'duplicate_payment',
+  DUPLICATE_PAYMENT: 'duplicate_payment',
   // The organizer refunded a sold booking.
-  'organizer_request',
+  ORGANIZER_REQUEST: 'organizer_request',
   // The buyer gave a sold booking back, because its event was given another date.
-  'buyer_request',
-] as const;
-export type RefundReason = (typeof REFUND_REASONS)[number];
+  BUYER_REQUEST: 'buyer_request',
+} as const;
+export type RefundReason = ValueOf<typeof REFUND_REASON>;
+export const REFUND_REASONS = valuesOf(REFUND_REASON);
 
-export const REFUND_STATUSES = ['pending', 'succeeded', 'failed'] as const;
-export type RefundStatus = (typeof REFUND_STATUSES)[number];
+export const REFUND_STATUS = {
+  PENDING: 'pending',
+  SUCCEEDED: 'succeeded',
+  FAILED: 'failed',
+} as const;
+export type RefundStatus = ValueOf<typeof REFUND_STATUS>;
+export const REFUND_STATUSES = valuesOf(REFUND_STATUS);
 
 /** What the API shows: a checkout still waiting when its hold ran out can no longer be paid for. */
-export type VisibleCheckoutStatus = CheckoutStatus | 'expired';
+export const VISIBLE_CHECKOUT_STATUS = { ...CHECKOUT_STATUS, EXPIRED: 'expired' } as const;
+export type VisibleCheckoutStatus = ValueOf<typeof VISIBLE_CHECKOUT_STATUS>;

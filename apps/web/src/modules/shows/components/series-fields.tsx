@@ -5,6 +5,7 @@ import { Button } from '@/common/components/button';
 import { DatePicker, TimePicker } from '@/common/components/controls';
 import { Cross, Plus } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
+import { BUTTON_SIZE } from '@/common/constants/looks';
 import { addDays, addMonths, todayIn } from '@/common/helpers/calendar';
 import { formatDay, plural } from '@/common/helpers/format';
 import type { Errors } from '@/modules/shows/helpers/event-form';
@@ -271,7 +272,7 @@ const OneMore = ({ form, change, hourCycle }: Pick<Props, 'form' | 'change' | 'h
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-6">
         <Button
-          size="small"
+          size={BUTTON_SIZE.SMALL}
           disabled={!slot || isThere}
           onClick={() => {
             if (slot) {

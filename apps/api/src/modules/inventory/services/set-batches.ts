@@ -9,7 +9,15 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
-import { type BatchChange, hasOpenedOnline, type TicketBatch } from '@kataar/shared';
+import {
+  BATCH_CHANGE,
+  BATCH_ERROR,
+  type BatchChange,
+  BUSY_ERROR,
+  hasOpenedOnline,
+  HOLD_STATUS,
+  type TicketBatch,
+} from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { batchBuckets, holdBatches, holds, ticketBatches } from '@/common/db/schema/index.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
@@ -97,7 +105,7 @@ export const changeBatches = async (
   const ofType = eq(ticketBatches.ticketTypeId, type.ticketTypeId);
   // In the order in which a hold takes them. After that nobody can take the first ticket of one of these unseen
   const before = await withChanges(tx, ofType, at);
-  const ids = before.flatMap(({ id, mayChange }) => (mayChange === 'nothing' ? [] : id));
+  const ids = before.flatMap(({ id, mayChange }) => (mayChange === BATCH_CHANGE.NOTHING ? [] : id));
   await tx
     .select({ id: batchBuckets.id })
     .from(batchBuckets)
@@ -115,11 +123,12 @@ export const changeBatches = async (
   // A ticket of the one before it has come back, and this one is locked by nobody
   if (
     own.some(
-      ({ mayChange }, index) => mayChange !== 'nothing' && before[index]!.mayChange === 'nothing',
+      ({ mayChange }, index) =>
+        mayChange !== BATCH_CHANGE.NOTHING && before[index]!.mayChange === BATCH_CHANGE.NOTHING,
     )
   ) {
     throw new ConflictError(
-      'busy.retry',
+      BUSY_ERROR.RETRY,
       'Somebody is buying these tickets at this moment. Try again.',
     );
   }
@@ -129,23 +138,24 @@ export const changeBatches = async (
   // An end that was fine when it was typed may be after the end of sales by now. Nobody is asked for another one unless they change it
   check(
     own.map((was, index) =>
-      was.mayChange === 'quantity_and_end' && isSameMoment(was.endsAt, batches[index]!.endsAt)
-        ? 'nothing'
+      was.mayChange === BATCH_CHANGE.QUANTITY_AND_END &&
+      isSameMoment(was.endsAt, batches[index]!.endsAt)
+        ? BATCH_CHANGE.NOTHING
         : was.mayChange,
     ),
   );
 
-  const kept = own.filter(({ mayChange }) => mayChange !== 'all');
+  const kept = own.filter(({ mayChange }) => mayChange !== BATCH_CHANGE.ALL);
   for (const was of kept) {
     const { opensAt, endsAt, quantity } = batches[was.position]!;
     switch (was.mayChange) {
-      case 'nothing':
-      case 'all':
+      case BATCH_CHANGE.NOTHING:
+      case BATCH_CHANGE.ALL:
         break;
-      case 'times':
+      case BATCH_CHANGE.TIMES:
         await tx.update(ticketBatches).set({ opensAt, endsAt }).where(eq(ticketBatches.id, was.id));
         break;
-      case 'quantity_and_end':
+      case BATCH_CHANGE.QUANTITY_AND_END:
         await tx.update(ticketBatches).set({ endsAt }).where(eq(ticketBatches.id, was.id));
         if (quantity !== null && quantity !== was.quantity) {
           await resizeBatch(tx, was, quantity, at.now);
@@ -158,7 +168,12 @@ export const changeBatches = async (
   const over = tx
     .select({ id: holds.id })
     .from(holds)
-    .where(and(eq(holds.eventId, type.eventId), inArray(holds.status, ['released', 'expired'])));
+    .where(
+      and(
+        eq(holds.eventId, type.eventId),
+        inArray(holds.status, [HOLD_STATUS.RELEASED, HOLD_STATUS.EXPIRED]),
+      ),
+    );
   await tx
     .delete(holdBatches)
     .where(and(inArray(holdBatches.batchId, gone), inArray(holdBatches.holdId, over)));
@@ -180,35 +195,35 @@ const assertKept = (
   const isSameOpening = is !== undefined && isSameMoment(was.opensAt, is.opensAt);
 
   switch (was.mayChange) {
-    case 'all':
+    case BATCH_CHANGE.ALL:
       return;
-    case 'times':
+    case BATCH_CHANGE.TIMES:
       if (isSameOffer && isSameQuantity) {
         return;
       }
       throw new ConflictError(
-        'batch.already_sold',
+        BATCH_ERROR.ALREADY_SOLD,
         `Only the times of "${batch}" can change. Its name, price, number and place in the list stay, because somebody has tickets of it or of a batch after it, or one after it is over.`,
         { batch },
       );
-    case 'quantity_and_end': {
+    case BATCH_CHANGE.QUANTITY_AND_END: {
       const stillHasNumber = (was.quantity === null) === (is?.quantity === null);
       if (isSameOffer && isSameOpening && stillHasNumber) {
         return;
       }
       const canChange = was.quantity === null ? 'its end' : 'its number of tickets and its end';
       throw new ConflictError(
-        'batch.already_open',
+        BATCH_ERROR.ALREADY_OPEN,
         `"${batch}" is on sale, so only ${canChange} can change. Look at the batches again.`,
         { batch },
       );
     }
-    case 'nothing':
+    case BATCH_CHANGE.NOTHING:
       if (isSameOffer && isSameQuantity && isSameOpening && isSameMoment(was.endsAt, is.endsAt)) {
         return;
       }
       throw new ConflictError(
-        'batch.already_open',
+        BATCH_ERROR.ALREADY_OPEN,
         `"${batch}" has opened or ended already, so it stays as it is. Look at the batches again.`,
         { batch },
       );

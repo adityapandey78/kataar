@@ -1,6 +1,6 @@
-import type { EventType } from '../constants/event-types.ts';
 import { TYPE_NAMES } from '../constants/event-type-names.ts';
 import { TYPE_WORDS } from '../constants/event-type-words.ts';
+import type { EventType } from '../constants/event-types.ts';
 
 /** Without accents, capitals and signs: "Children's stand-up" is childrens, stand, up. */
 export const wordsOf = (text: string): string[] =>

@@ -1,4 +1,4 @@
-import { type EventKind, isForChildren, settingOf, type Visit } from '@kataar/shared';
+import { type EventKind, isForChildren, SETTING, settingOf, type Visit } from '@kataar/shared';
 import { SETTING_NAMES } from '@/common/constants/visit';
 import { visitFacts } from '@/common/helpers/visit-words';
 
@@ -7,7 +7,7 @@ export const VisitSaid = ({ event }: { event: EventKind & Visit }) => {
   const facts = visitFacts(event);
   const setting = settingOf(event);
   const held = [
-    setting && (setting === 'both' ? 'Indoors and outdoors' : SETTING_NAMES[setting]),
+    setting && (setting === SETTING.BOTH ? 'Indoors and outdoors' : SETTING_NAMES[setting]),
     isForChildren(event) && 'Made for children',
   ]
     .filter(Boolean)

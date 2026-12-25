@@ -1,4 +1,5 @@
 import { SIGN_IN_CODE_LENGTH } from '@kataar/shared';
+import { MOOD } from '@/common/constants/moods';
 import { TRY_AGAIN } from '@/common/helpers/account-says';
 import type { Says } from '@/common/helpers/operation';
 
@@ -29,13 +30,13 @@ export const PASSWORD_RESET: Says = {
   done: {
     words: 'Password changed. Log in with the new one.',
     spoken: 'Password changed. You are logged out on every device. Log in with the new one.',
-    mark: 'safe',
+    mark: MOOD.SAFE,
   },
   failed: 'Your password was not changed',
 };
 
 export const storeOpened = (name: string): Says => ({
-  done: { words: `Your store is ready: ${name}`, mark: 'welcome' },
+  done: { words: `Your store is ready: ${name}`, mark: MOOD.WELCOME },
   failed: 'Your store is not open yet',
 });
 
@@ -43,7 +44,7 @@ export const joined = (organization: string, role: string): Says => ({
   done: {
     words: `You joined ${organization}`,
     spoken: `You joined ${organization}. Your role is ${role}.`,
-    mark: 'welcome',
+    mark: MOOD.WELCOME,
   },
   failed: `You have not joined yet: ${organization}`,
 });
@@ -51,7 +52,7 @@ export const declined = (organization: string): Says => ({
   done: {
     words: `Invitation declined: ${organization}`,
     spoken: `You said no to ${organization}. You did not join.`,
-    mark: 'farewell',
+    mark: MOOD.FAREWELL,
   },
   failed: `The invitation is still open: ${organization}`,
 });

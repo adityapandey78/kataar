@@ -8,6 +8,7 @@ import {
   MAX_THINGS,
   type Setting,
   type Visit,
+  VISIT_KIND,
   visitKindOf,
   type WeatherPlan,
 } from '@kataar/shared';
@@ -57,15 +58,15 @@ export const questionsFor = (event: EventKind) => {
   const kind = visitKindOf(event);
   return {
     levels: levelsOf(event),
-    things: kind === 'take_part',
+    things: kind === VISIT_KIND.TAKE_PART,
     weather: isOuting(event),
-    openingHours: kind === 'drop_in',
+    openingHours: kind === VISIT_KIND.DROP_IN,
   };
 };
 
 /** Whoever takes part does not go to a venue, but meets the others somewhere. */
 export const venueWords = (event: EventKind) =>
-  visitKindOf(event) === 'take_part'
+  visitKindOf(event) === VISIT_KIND.TAKE_PART
     ? {
         heading: 'Where do you meet?',
         hint: 'Say it so that a stranger finds it at 5 in the morning.',

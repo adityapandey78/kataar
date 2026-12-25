@@ -4,7 +4,9 @@ import type { HourCycle } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
 import { ConfirmButton } from '@/common/components/text-button';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { formatDateTime, formatDayTime, plural } from '@/common/helpers/format';
+import { wallClock } from '@/common/helpers/wall-clock';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import {
@@ -15,7 +17,6 @@ import {
 import { isEmpty, openingErrors, openingOf } from '@/modules/shows/helpers/event-form';
 import { roomOffNotice } from '@/modules/shows/helpers/notices';
 import { openingChanged, salesOpened } from '@/modules/shows/helpers/says';
-import { wallClock } from '@/common/helpers/wall-clock';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 
 interface Props {
@@ -144,7 +145,7 @@ export const OpeningPanel = ({
             <Notice {...roomOff} />
           </div>
         )}
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <SaveOrCancel
           busy={busy}
           disabled={!isEmpty(errors)}

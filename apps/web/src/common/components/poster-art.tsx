@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { POSTER_FACE, type PosterFace } from '@/common/constants/looks';
 import { onGround, type Palette } from '@/common/helpers/poster-seed';
 
 type Random = () => number;
@@ -8,7 +9,7 @@ interface Art {
   strip: number;
   /** Where the event's name is set: the box is in % of the poster's width, on a 100 x 125 sheet. */
   type: {
-    face: 'fat' | 'slab';
+    face: PosterFace;
     at: string;
     width: number;
     height: number;
@@ -79,7 +80,7 @@ const sun: Art = {
   },
   strip: 205,
   type: {
-    face: 'slab',
+    face: POSTER_FACE.SLAB,
     at: 'inset-x-[7%] top-[6%]',
     width: 86,
     height: 42,
@@ -104,7 +105,7 @@ const genda: Art = {
   },
   strip: 250,
   type: {
-    face: 'fat',
+    face: POSTER_FACE.FAT,
     at: 'inset-x-[7%] top-[6%]',
     width: 86,
     height: 24,
@@ -141,7 +142,7 @@ const jharokha: Art = {
   },
   strip: 12,
   type: {
-    face: 'fat',
+    face: POSTER_FACE.FAT,
     at: 'inset-x-[17%] top-[43%] h-[46%] flex flex-col justify-center text-center',
     width: 66,
     height: 54,
@@ -193,7 +194,7 @@ const kolam: Art = {
   },
   strip: 60,
   type: {
-    face: 'slab',
+    face: POSTER_FACE.SLAB,
     at: 'inset-x-[7%] bottom-[5%] h-[27%] flex flex-col justify-center',
     width: 86,
     height: 27,
@@ -235,7 +236,7 @@ const beams: Art = {
   },
   strip: 362,
   type: {
-    face: 'slab',
+    face: POSTER_FACE.SLAB,
     at: 'inset-x-[7%] top-[7%]',
     width: 86,
     height: 76,
@@ -276,7 +277,7 @@ const cuts: Art = {
   },
   strip: 220,
   type: {
-    face: 'slab',
+    face: POSTER_FACE.SLAB,
     at: 'inset-x-[7%] top-[5%]',
     width: 86,
     height: 41,
@@ -307,7 +308,7 @@ const tabla: Art = {
   },
   strip: 340,
   type: {
-    face: 'fat',
+    face: POSTER_FACE.FAT,
     at: 'inset-x-[20%] top-[27%] h-[46%] flex flex-col justify-center text-center',
     width: 60,
     height: 40,

@@ -8,6 +8,7 @@ import {
   Texture,
   WebGLRenderer,
 } from 'pixi.js';
+import { STAGE_SHAPE } from '@kataar/shared';
 import { type Camera, toScreen, type View } from '@/common/helpers/camera';
 import {
   type Box,
@@ -16,11 +17,10 @@ import {
   seatPosition,
 } from '@/common/helpers/seat-geometry';
 import type { Stage } from '@/common/types/event';
+import { SEAT_STATE, type SeatState } from '@/modules/event/constants/seats';
 
 // Draws the venue with PixiJS. Knows nothing of React, gestures or data: it is given a camera and each seat's state.
 // Moving the camera changes a few numbers and no seat data, which is why 50,000 seats move as easily as 50.
-
-export type SeatState = 'free' | 'taken' | 'yours';
 
 /** How a section is shown: its name, and the colour of its free seats. */
 export interface SectionLook {
@@ -52,13 +52,13 @@ const SEAT_SIZE = 0.82;
 const NAMES_UNTIL = 14;
 
 const PICTURES: Record<SeatState, (draw: CanvasRenderingContext2D, size: number) => void> = {
-  free(draw, size) {
+  [SEAT_STATE.FREE](draw, size) {
     // White and grey, to be tinted with the colour of the seat's price
     fillRounded(draw, size, '#9a9a9a');
     draw.translate(0, -size * 0.09);
     fillRounded(draw, size, '#ffffff');
   },
-  taken(draw, size) {
+  [SEAT_STATE.TAKEN](draw, size) {
     draw.strokeStyle = '#7b7380';
     draw.lineWidth = size * 0.11;
     draw.lineCap = 'round';
@@ -69,7 +69,7 @@ const PICTURES: Record<SeatState, (draw: CanvasRenderingContext2D, size: number)
     }
     draw.stroke();
   },
-  yours(draw, size) {
+  [SEAT_STATE.YOURS](draw, size) {
     fillRounded(draw, size, RANI);
     draw.strokeStyle = '#1a0009';
     draw.fillStyle = '#1a0009';
@@ -105,7 +105,11 @@ const seatTextures = (): Record<SeatState, Texture> => {
   source.autoGenerateMipmaps = true; // a whole stadium shows seats at 2 pixels; without this they flicker while moving
   const cut = (state: SeatState) =>
     new Texture({ source, frame: new Rectangle(STATES.indexOf(state) * CELL, 0, CELL, CELL) });
-  return { free: cut('free'), taken: cut('taken'), yours: cut('yours') };
+  return {
+    [SEAT_STATE.FREE]: cut(SEAT_STATE.FREE),
+    [SEAT_STATE.TAKEN]: cut(SEAT_STATE.TAKEN),
+    [SEAT_STATE.YOURS]: cut(SEAT_STATE.YOURS),
+  };
 };
 
 export const createVenueMapScene = async (
@@ -147,7 +151,7 @@ export const createVenueMapScene = async (
         particles,
         seats,
         colour: looks[section.id]?.colour ?? INK,
-        states: particles.map((): SeatState => 'taken'),
+        states: particles.map((): SeatState => SEAT_STATE.TAKEN),
       };
     });
 
@@ -192,7 +196,7 @@ export const createVenueMapScene = async (
             states[at] = state;
             const particle = particles[at]!;
             particle.texture = textures[state];
-            particle.tint = state === 'free' ? colour : WHITE;
+            particle.tint = state === SEAT_STATE.FREE ? colour : WHITE;
             changed = true;
           }
         }
@@ -262,7 +266,7 @@ const platesOf = (sections: PlacedSection[], stage: Stage | null): Graphics => {
     return plates;
   }
   const { x, y, width, depth } = stage;
-  if (stage.shape === 'ellipse') {
+  if (stage.shape === STAGE_SHAPE.ELLIPSE) {
     plates.ellipse(x, y, width / 2, depth / 2);
   } else {
     plates.roundRect(x - width / 2, y - depth / 2, width, depth, Math.min(width, depth) * 0.08);

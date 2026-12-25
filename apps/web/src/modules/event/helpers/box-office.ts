@@ -1,4 +1,6 @@
-import { type PaidBy, referenceOf } from '@kataar/shared';
+import { BUSY_ERROR, PAID_BY, type PaidBy, referenceOf, SECTION_KIND } from '@kataar/shared';
+import { MOOD } from '@/common/constants/moods';
+import { SOUND } from '@/common/constants/sounds';
 import { formatPrice, plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { PAID_BY_NAMES } from '@/common/helpers/order-words';
@@ -46,7 +48,7 @@ export const firstPick = ({
   maxTicketsPerHold,
 }: Pick<EventDetails, 'sections' | 'maxTicketsPerHold'>): Selection => {
   const [only, another] = sections;
-  return only && !another && only.kind === 'general_admission'
+  return only && !another && only.kind === SECTION_KIND.GENERAL_ADMISSION
     ? setQuantity(EMPTY_SELECTION, only.id, 1, maxTicketsPerHold)
     : EMPTY_SELECTION;
 };
@@ -56,17 +58,17 @@ export const takenInWords = (
   { totalMinor, currency }: Pick<Held, 'totalMinor' | 'currency'>,
   paidBy: PaidBy,
 ): string =>
-  paidBy === 'free' || totalMinor === 0
+  paidBy === PAID_BY.FREE || totalMinor === 0
     ? 'Free'
-    : `${formatPrice(totalMinor, currency)}, ${paidBy === 'upi' ? 'UPI' : PAID_BY_NAMES[paidBy].toLowerCase()}`;
+    : `${formatPrice(totalMinor, currency)}, ${paidBy === PAID_BY.UPI ? 'UPI' : PAID_BY_NAMES[paidBy].toLowerCase()}`;
 
 export const heldAtDoorSays = (count: number): Says => ({
   done: {
     words: `${plural(count, 'ticket')} held`,
     spoken: `${plural(count, 'ticket')} held. Take the payment, then press Sell.`,
-    mark: 'safe',
+    mark: MOOD.SAFE,
   },
-  failed: { words: 'Nothing is held yet', mark: 'pity' },
+  failed: { words: 'Nothing is held yet', mark: MOOD.PITY },
   unsure: {
     words: 'We could not tell if the tickets are held',
     reason: 'We could not tell whether they are held. Press again: they are not held twice.',
@@ -78,7 +80,7 @@ export const soldSays = (held: Held, buyerEmail: string | null): Says<PaidBy> =>
   done: (paidBy) => ({
     words: `Sold: ${plural(held.lines.length, 'ticket')}, ${takenInWords(held, paidBy)}`,
     spoken: `Sold. ${plural(held.lines.length, 'ticket')}, ${takenInWords(held, paidBy)}. Order ${referenceOf(held.id)}.${buyerEmail ? ` The ticket goes to ${buyerEmail}.` : ''}`,
-    sound: 'hold',
+    sound: SOUND.HOLD,
   }),
   failed: 'Not sold',
   unsure: {
@@ -95,12 +97,16 @@ export const mayBeSold = (failure: unknown, before: boolean): boolean => {
   }
   return (
     before &&
-    !(isRefusal(failure) && ![401, 403].includes(failure.status) && failure.code !== 'busy.retry')
+    !(
+      isRefusal(failure) &&
+      ![401, 403].includes(failure.status) &&
+      failure.code !== BUSY_ERROR.RETRY
+    )
   );
 };
 
 export const letGoSays = (count: number): Says => ({
-  done: { words: `${plural(count, 'ticket')} let go`, mark: 'farewell' },
+  done: { words: `${plural(count, 'ticket')} let go`, mark: MOOD.FAREWELL },
   failed: 'Still held',
   unsure: {
     words: 'We could not tell if they were let go',

@@ -1,10 +1,10 @@
-import { categoryOfType, isListOfOutings, TYPE_NAMES } from '@kataar/shared';
-import { plural } from '@/common/helpers/format';
-import { todayIn, weekdayName } from '@/common/helpers/calendar';
+import { categoryOfType, EVENT_CATEGORY, isListOfOutings, TYPE_NAMES } from '@kataar/shared';
 import { CATEGORIES } from '@/common/constants/categories';
+import { todayIn, weekdayName } from '@/common/helpers/calendar';
+import { plural } from '@/common/helpers/format';
 import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
 import { daysOf, NO_FILTERS } from '@/modules/explore/helpers/filters';
-import type { Counts, Filters } from '@/modules/explore/types';
+import { type Counts, type Filters, NAMED_DAY } from '@/modules/explore/types';
 
 export interface WayOut {
   label: string;
@@ -69,7 +69,7 @@ export const whyNothing = (
       ways: [everything],
     };
   }
-  if (!isFiner && category === 'festival' && (city || when)) {
+  if (!isFiner && category === EVENT_CATEGORY.FESTIVAL && (city || when)) {
     return {
       title: 'No festival here yet',
       text: 'New ones show here as soon as organizers put them on sale.',
@@ -147,13 +147,13 @@ export const whyNothing = (
 
 const quiet = (when: NonNullable<Filters['when']>, now: number): string => {
   switch (when) {
-    case 'today':
+    case NAMED_DAY.TODAY:
       return `A quiet ${weekdayName(todayIn('Asia/Kolkata', now))}`;
-    case 'tomorrow':
-      return `A quiet ${weekdayName(daysOf('tomorrow', now).from)}`;
-    case 'weekend':
+    case NAMED_DAY.TOMORROW:
+      return `A quiet ${weekdayName(daysOf(NAMED_DAY.TOMORROW, now).from)}`;
+    case NAMED_DAY.WEEKEND:
       return 'Nothing this weekend';
-    case 'next-weekend':
+    case NAMED_DAY.NEXT_WEEKEND:
       return 'Nothing next weekend';
     default:
       return 'Nothing on these days';

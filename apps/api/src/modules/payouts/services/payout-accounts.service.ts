@@ -1,6 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import type { AuditAction, PayoutAccount } from '@kataar/shared';
+import {
+  AUDIT_ACTION,
+  AUDIT_TARGET_TYPE,
+  type AuditAction,
+  PAYOUT_ACCOUNT_ERROR,
+  type PayoutAccount,
+  PAYOUTS_ERROR,
+  PERMISSION,
+} from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -22,7 +30,7 @@ import { PaymentProviders } from '@/modules/payments/services/payment-providers.
 
 const taken = () =>
   new ConflictError(
-    'payout_account.exists',
+    PAYOUT_ACCOUNT_ERROR.EXISTS,
     'There is a bank account already. Open Payouts to change it.',
   );
 
@@ -40,7 +48,7 @@ export class PayoutAccountsService {
   ) {}
 
   async create(principal: Principal, details: Omit<NewLinkedAccount, 'reference'>): Promise<void> {
-    assertCan(principal, 'payout_account.manage');
+    assertCan(principal, PERMISSION.PAYOUT_ACCOUNT_MANAGE);
     const { orgId } = principal;
     if (await this.tenantDb.withTenant(orgId, findAccount)) {
       throw taken();
@@ -63,18 +71,18 @@ export class PayoutAccountsService {
       if (created.length === 0) {
         throw taken();
       }
-      await this.recordChange(tx, principal, 'payout_account.created', details);
+      await this.recordChange(tx, principal, AUDIT_ACTION.PAYOUT_ACCOUNT_CREATED, details);
     });
     await this.tellOwners(orgId, details);
   }
 
   async changeBank(principal: Principal, bank: BankAccount): Promise<void> {
-    assertCan(principal, 'payout_account.manage');
+    assertCan(principal, PERMISSION.PAYOUT_ACCOUNT_MANAGE);
     const { orgId } = principal;
     const account = await this.tenantDb.withTenant(orgId, findAccount);
     if (!account) {
       throw new ConflictError(
-        'payout_account.missing',
+        PAYOUT_ACCOUNT_ERROR.MISSING,
         'There is no bank account yet. Add one first.',
       );
     }
@@ -84,7 +92,7 @@ export class PayoutAccountsService {
         .update(payoutAccounts)
         .set({ changedAt: this.clock.now() })
         .where(eq(payoutAccounts.orgId, orgId));
-      await this.recordChange(tx, principal, 'payout_account.change_requested', bank);
+      await this.recordChange(tx, principal, AUDIT_ACTION.PAYOUT_ACCOUNT_CHANGE_REQUESTED, bank);
     });
     await this.tellOwners(orgId, bank);
     const status = await this.ask((route) =>
@@ -98,7 +106,7 @@ export class PayoutAccountsService {
         .update(payoutAccounts)
         .set({ status, ...this.kept(bank) })
         .where(eq(payoutAccounts.orgId, orgId));
-      await this.recordChange(tx, principal, 'payout_account.changed', bank);
+      await this.recordChange(tx, principal, AUDIT_ACTION.PAYOUT_ACCOUNT_CHANGED, bank);
     });
   }
 
@@ -135,7 +143,7 @@ export class PayoutAccountsService {
     const { route } = this.providers;
     if (!route) {
       throw new DomainError(
-        'payouts.unavailable',
+        PAYOUTS_ERROR.UNAVAILABLE,
         'Payouts are not switched on yet. Your money is counted, and stays yours.',
       );
     }
@@ -147,13 +155,13 @@ export class PayoutAccountsService {
       }
       if (error.retryable) {
         throw new UpstreamError(
-          'payouts.provider_unavailable',
+          PAYOUTS_ERROR.PROVIDER_UNAVAILABLE,
           'Razorpay is not answering right now. Try again in a moment.',
         );
       }
       const reason = error.reason?.replace(/\.$/, '');
       throw new DomainError(
-        'payout_account.refused',
+        PAYOUT_ACCOUNT_ERROR.REFUSED,
         `Razorpay did not accept these details: ${reason ?? 'it gave no reason'}. Check them and send them again.`,
         { reason },
       );
@@ -169,7 +177,7 @@ export class PayoutAccountsService {
     return this.audit.record(tx, principal.orgId, {
       actor: auditActorFor(principal),
       action,
-      target: { type: 'payout_account', id: principal.orgId },
+      target: { type: AUDIT_TARGET_TYPE.PAYOUT_ACCOUNT, id: principal.orgId },
       metadata: { holderName, accountLast4: accountNumber.slice(-4) },
     });
   }

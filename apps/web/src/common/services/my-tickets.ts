@@ -1,3 +1,4 @@
+import { HTTP_METHOD } from '@kataar/shared';
 import type * as shared from '@kataar/shared';
 import { clockOffset } from '@/common/hooks/use-server-time';
 import { api } from '@/common/services/api';
@@ -11,7 +12,7 @@ export type MyRefund = MyTickets['refunds'][number];
 export const myTicketsQuestion = (email: string) => ({
   key: [{ person: email }, 'tickets'],
   ask: async () => {
-    const mine = await api<MyTickets>('GET', '/v1/account/tickets');
+    const mine = await api<MyTickets>(HTTP_METHOD.GET, '/v1/account/tickets');
     return { mine, offset: clockOffset(mine.now) };
   },
 });

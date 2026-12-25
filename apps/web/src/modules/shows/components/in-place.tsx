@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import { Button } from '@/common/components/button';
 import { Edit } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
+import { BUTTON_SIZE } from '@/common/constants/looks';
 
 // For panels whose words turn into a form and back (`useInPlace`)
 
@@ -34,7 +35,7 @@ export const SaveOrCancel = ({
   <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
     <Button
       type="submit"
-      size="small"
+      size={BUTTON_SIZE.SMALL}
       busy={busy}
       disabled={disabled}
       aria-describedby={describedBy}

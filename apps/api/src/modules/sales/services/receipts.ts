@@ -1,6 +1,11 @@
 import { and, eq, gt, gte, inArray, isNull, lt, type SQL, sql } from 'drizzle-orm';
 import { type Receipt, REPORT_TIMEZONE } from '@kataar/shared';
-import type { JournalEntryKind, LedgerAccount } from '@/common/constants/ledger.js';
+import {
+  JOURNAL_ENTRY_KIND,
+  type JournalEntryKind,
+  LEDGER_ACCOUNT,
+  type LedgerAccount,
+} from '@/common/constants/ledger.js';
 import { paidFor } from '@/common/db/booking-payment.js';
 import type { Tx } from '@/common/db/db.js';
 import {
@@ -72,11 +77,11 @@ const moved = (
   );
 
 const receiptOf = (lines: Lines) => ({
-  salesMinor: moved(lines, 'sale', 'gateway_clearing'),
-  refundedMinor: moved(lines, 'sale_reversal', 'refunds_payable'),
-  feeMinor: credited(lines, 'platform_fee_revenue'),
-  gstMinor: credited(lines, 'gst_payable'),
-  yoursMinor: credited(lines, 'organizer_payable'),
+  salesMinor: moved(lines, JOURNAL_ENTRY_KIND.SALE, LEDGER_ACCOUNT.GATEWAY_CLEARING),
+  refundedMinor: moved(lines, JOURNAL_ENTRY_KIND.SALE_REVERSAL, LEDGER_ACCOUNT.REFUNDS_PAYABLE),
+  feeMinor: credited(lines, LEDGER_ACCOUNT.PLATFORM_FEE_REVENUE),
+  gstMinor: credited(lines, LEDGER_ACCOUNT.GST_PAYABLE),
+  yoursMinor: credited(lines, LEDGER_ACCOUNT.ORGANIZER_PAYABLE),
 });
 
 /** What each show brought in, one row per currency, from the ledger. */
@@ -92,7 +97,7 @@ export const receiptsByShow = (
       eventId: lines.eventId,
       currency: lines.currency,
       ...receiptOf(lines),
-      owedToBuyersMinor: credited(lines, 'refunds_payable'),
+      owedToBuyersMinor: credited(lines, LEDGER_ACCOUNT.REFUNDS_PAYABLE),
     })
     .from(lines)
     .where(eventId === undefined ? undefined : eq(lines.eventId, eventId))
@@ -148,9 +153,9 @@ export const saleSplit = async (
 ): Promise<{ feeMinor: number; gstMinor: number; yoursMinor: number }> => {
   const [split] = await tx
     .select({
-      feeMinor: credited(ledgerLines, 'platform_fee_revenue'),
-      gstMinor: credited(ledgerLines, 'gst_payable'),
-      yoursMinor: credited(ledgerLines, 'organizer_payable'),
+      feeMinor: credited(ledgerLines, LEDGER_ACCOUNT.PLATFORM_FEE_REVENUE),
+      gstMinor: credited(ledgerLines, LEDGER_ACCOUNT.GST_PAYABLE),
+      yoursMinor: credited(ledgerLines, LEDGER_ACCOUNT.ORGANIZER_PAYABLE),
     })
     .from(journalEntries)
     .innerJoin(ledgerLines, eq(ledgerLines.entryId, journalEntries.id))

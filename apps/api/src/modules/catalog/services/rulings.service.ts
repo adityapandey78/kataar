@@ -1,15 +1,25 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, isNotNull, or } from 'drizzle-orm';
-import { type AuditAction, cityNamed, endOf, type EventType } from '@kataar/shared';
+import {
+  AUDIT_ACTION,
+  AUDIT_ACTOR_TYPE,
+  AUDIT_TARGET_TYPE,
+  type AuditAction,
+  cityNamed,
+  endOf,
+  EVENT_ERROR,
+  EVENT_STATUS,
+  type EventType,
+} from '@kataar/shared';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
-import type { OwnersMailKind } from '@/common/constants/mails.js';
+import { MAIL_KIND, type OwnersMailKind } from '@/common/constants/mails.js';
 import type { Tx } from '@/common/db/db.js';
 import { stillSelling } from '@/common/db/event-times.js';
 import { events, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { plain } from '@/common/mail/plain.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
+import { plain } from '@/common/mail/plain.js';
 import { queueMail, queueMailToHolders } from '@/common/mail/queue-mail.js';
 import { asRead } from '@/modules/catalog/domain/event-people.js';
 import { classify } from '@/modules/catalog/domain/event-rules.js';
@@ -44,10 +54,16 @@ export class RulingsService {
       if (event.takenOffBecause === reason) {
         return;
       }
-      await this.change(tx, event, { takenOffBecause: reason }, 'event.taken_off_explore', {
-        reason,
-      });
-      return 'event.taken_off';
+      await this.change(
+        tx,
+        event,
+        { takenOffBecause: reason },
+        AUDIT_ACTION.EVENT_TAKEN_OFF_EXPLORE,
+        {
+          reason,
+        },
+      );
+      return MAIL_KIND.EVENT_TAKEN_OFF;
     });
   }
 
@@ -56,8 +72,8 @@ export class RulingsService {
       if (event.takenOffBecause === null) {
         return;
       }
-      await this.change(tx, event, { takenOffBecause: null }, 'event.back_on_explore');
-      return 'event.back_on';
+      await this.change(tx, event, { takenOffBecause: null }, AUDIT_ACTION.EVENT_BACK_ON_EXPLORE);
+      return MAIL_KIND.EVENT_BACK_ON;
     });
   }
 
@@ -67,7 +83,7 @@ export class RulingsService {
       // A draft has no sales, and cannot go on sale while another event is stopped. Whoever was there on an earlier date has nothing to fear
       if (
         event.stoppedBecause === reason ||
-        event.status === 'draft' ||
+        event.status === EVENT_STATUS.DRAFT ||
         (event.id !== eventId && endOf(event) <= this.clock.now())
       ) {
         return;
@@ -78,20 +94,20 @@ export class RulingsService {
         {
           stoppedBecause: reason,
           statusBeforeStop: event.statusBeforeStop ?? event.status,
-          status: 'closed',
+          status: EVENT_STATUS.CLOSED,
         },
-        'event.sales_stopped',
+        AUDIT_ACTION.EVENT_SALES_STOPPED,
         { reason },
       );
       // Whoever has heard of the stop need not hear that its reason was put in other words
       if (event.stoppedBecause === null && event.cancelledAt === null) {
         await queueMailToHolders(tx, this.clock.now(), {
-          kind: 'holder.stopped',
+          kind: MAIL_KIND.HOLDER_STOPPED,
           orgId: event.orgId,
           eventId: event.id,
         });
       }
-      return 'event.stopped';
+      return MAIL_KIND.EVENT_STOPPED;
     });
     await this.refresh(ruled);
   }
@@ -106,16 +122,16 @@ export class RulingsService {
         tx,
         event,
         { stoppedBecause: null, statusBeforeStop: null, status: event.statusBeforeStop },
-        'event.stop_lifted',
+        AUDIT_ACTION.EVENT_STOP_LIFTED,
       );
       if (event.cancelledAt === null) {
         await queueMailToHolders(tx, this.clock.now(), {
-          kind: 'holder.goes_ahead',
+          kind: MAIL_KIND.HOLDER_GOES_AHEAD,
           orgId: event.orgId,
           eventId: event.id,
         });
       }
-      return 'event.open_again';
+      return MAIL_KIND.EVENT_OPEN_AGAIN;
     });
     await this.refresh(ruled);
   }
@@ -164,10 +180,16 @@ export class RulingsService {
       }
       await this.videos.takeDown(tx, orgId, videoId);
       for (const event of await tx.select().from(events).where(eq(events.videoId, videoId))) {
-        await this.change(tx, event, { videoId: null, videoWords: null }, 'event.video_changed', {
-          videoId: null,
-          videoBefore: videoId,
-        });
+        await this.change(
+          tx,
+          event,
+          { videoId: null, videoWords: null },
+          AUDIT_ACTION.EVENT_VIDEO_CHANGED,
+          {
+            videoId: null,
+            videoBefore: videoId,
+          },
+        );
       }
     });
   }
@@ -178,29 +200,33 @@ export class RulingsService {
       if (event.type === type) {
         return;
       }
-      await this.change(tx, event, classify({ type }), 'event.type_changed', {
+      await this.change(tx, event, classify({ type }), AUDIT_ACTION.EVENT_TYPE_CHANGED, {
         typeBefore: event.type,
         suggestedTypeBefore: event.suggestedType,
       });
-      return 'event.moved';
+      return MAIL_KIND.EVENT_MOVED;
     });
   }
 
   /** Onto the shelf "Picked by Kataar", with every date that is published. Said again, also those that were added since. `/explore/how` promises that no organizer stands there twice for one city, so a second one has to wait. */
   async pick(eventId: string): Promise<void> {
     await this.rule(eventId, async (tx, event) => {
-      if (event.pickedAt !== null || event.cancelledAt !== null || event.status === 'draft') {
+      if (
+        event.pickedAt !== null ||
+        event.cancelledAt !== null ||
+        event.status === EVENT_STATUS.DRAFT
+      ) {
         return;
       }
       await this.refuseSecondPick(tx, event);
-      await this.change(tx, event, { pickedAt: this.clock.now() }, 'event.picked');
+      await this.change(tx, event, { pickedAt: this.clock.now() }, AUDIT_ACTION.EVENT_PICKED);
     });
   }
 
   async unpick(eventId: string): Promise<void> {
     await this.rule(eventId, async (tx, event) => {
       if (event.pickedAt !== null) {
-        await this.change(tx, event, { pickedAt: null }, 'event.unpicked');
+        await this.change(tx, event, { pickedAt: null }, AUDIT_ACTION.EVENT_UNPICKED);
       }
     });
   }
@@ -227,7 +253,7 @@ export class RulingsService {
     );
     if (other) {
       throw new ConflictError(
-        'event.organizer_is_picked',
+        EVENT_ERROR.ORGANIZER_IS_PICKED,
         `"${plain(other).name}" (${other.id}) of the same organizer is picked in this city already. Take it off first, or wait until it is over`,
       );
     }
@@ -292,12 +318,12 @@ export class RulingsService {
         tx,
         event,
         { posterId: null, posterWidth: null, posterHeight: null },
-        'event.poster_changed',
+        AUDIT_ACTION.EVENT_POSTER_CHANGED,
         metadata,
       );
     }
     for (const id of await this.people.withoutPicture(tx, pictureBefore)) {
-      await this.record(tx, orgId, id, 'event.people_changed', metadata);
+      await this.record(tx, orgId, id, AUDIT_ACTION.EVENT_PEOPLE_CHANGED, metadata);
     }
   }
 
@@ -326,9 +352,9 @@ export class RulingsService {
     metadata?: Record<string, unknown>,
   ): Promise<void> {
     return this.audit.record(tx, orgId, {
-      actor: { type: 'system' },
+      actor: { type: AUDIT_ACTOR_TYPE.SYSTEM },
       action,
-      target: { type: 'event', id },
+      target: { type: AUDIT_TARGET_TYPE.EVENT, id },
       metadata,
     });
   }

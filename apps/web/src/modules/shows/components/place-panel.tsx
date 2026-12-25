@@ -1,6 +1,6 @@
 'use client';
-import { MAX_ADDRESS, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES } from '@kataar/shared';
 import { useRef, useState } from 'react';
+import { MAX_ADDRESS, MAX_GATE_NAME, MAX_GATE_NOTE, MAX_GATES } from '@kataar/shared';
 import { CheckChips } from '@/common/components/check-chips';
 import { Field, TextArea } from '@/common/components/field';
 import { Trash } from '@/common/components/icons';
@@ -8,6 +8,7 @@ import { MapsLink } from '@/common/components/maps-link';
 import { Notice } from '@/common/components/notice';
 import { NothingYet, Panel, Row, Rows } from '@/common/components/panel';
 import { TextButton } from '@/common/components/text-button';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { plural } from '@/common/helpers/format';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
@@ -187,7 +188,7 @@ const Change = ({ ref, venue, form, onChange, onSave, onStop }: ChangeProps) => 
             Add a gate
           </TextButton>
         )}
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <SaveOrCancel busy={busy} disabled={tried && !isEmpty(wrong)} onCancel={onStop} />
       </form>
     </Panel>
@@ -272,7 +273,7 @@ const GateFields = ({
           onChange={(typed) => onChange({ point: typed })}
         />
         {away !== undefined && (
-          <Notice tone="careful" title="Is this right?">
+          <Notice tone={NOTICE_TONE.CAREFUL} title="Is this right?">
             {called} is {plural(away, 'kilometre')} from the venue. The two numbers may be in the
             wrong order.
           </Notice>

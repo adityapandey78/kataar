@@ -1,4 +1,4 @@
-import { bookingFeeOn } from '@kataar/shared';
+import { bookingFeeOn, PRICING_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 
 export interface PriceLine {
@@ -28,17 +28,17 @@ export const holdTotal = (
 } => {
   const [first] = lines;
   if (!first) {
-    throw new DomainError('pricing.empty', 'Nothing to price');
+    throw new DomainError(PRICING_ERROR.EMPTY, 'Nothing to price');
   }
   if (lines.some((line) => line.currency !== first.currency)) {
-    throw new DomainError('pricing.mixed_currencies', 'All lines must use one currency');
+    throw new DomainError(PRICING_ERROR.MIXED_CURRENCIES, 'All lines must use one currency');
   }
   const sumOf = (each: (line: PriceLine) => number) =>
     lines.reduce((sum, line) => sum + BigInt(each(line)) * BigInt(line.quantity), 0n);
   const total = sumOf((line) => line.priceMinor);
   const bookingFee = sumOf((line) => bookingFeeOn(line.priceMinor));
   if (total + bookingFee > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new DomainError('pricing.overflow', 'Total is too large');
+    throw new DomainError(PRICING_ERROR.OVERFLOW, 'Total is too large');
   }
   return {
     totalMinor: Number(total),

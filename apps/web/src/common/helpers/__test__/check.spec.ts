@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { CHECK_REQUIRED } from '@kataar/shared';
-import { ApiError, NoAnswer } from '@/common/services/api';
 import { withCheck } from '@/common/helpers/check';
+import { ApiError, NoAnswer } from '@/common/services/api';
 
 const NEEDED = { siteKey: 'site', script: 'https://example.test/api.js' };
 const asksForIt = () => new ApiError(422, CHECK_REQUIRED, 'x', NEEDED);

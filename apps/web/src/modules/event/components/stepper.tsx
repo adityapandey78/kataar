@@ -1,5 +1,6 @@
 import { Button } from '@/common/components/button';
 import { Minus, Plus } from '@/common/components/icons';
+import { BUTTON_SIZE } from '@/common/constants/looks';
 
 export const Stepper = ({
   name,
@@ -20,7 +21,7 @@ export const Stepper = ({
       className="grid grid-cols-[3.25rem_1fr_3.25rem] items-center"
     >
       <Button
-        size="small"
+        size={BUTTON_SIZE.SMALL}
         className="!px-0"
         aria-label="One fewer"
         data-name=""
@@ -33,7 +34,7 @@ export const Stepper = ({
         {value}
       </output>
       <Button
-        size="small"
+        size={BUTTON_SIZE.SMALL}
         className="!px-0"
         aria-label="One more"
         data-name=""

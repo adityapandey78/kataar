@@ -6,9 +6,16 @@ import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { and, asc, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { MAX_PERSON_NAME, MIN_PASSWORD_LENGTH, SIGN_IN_CODE_LENGTH } from '@kataar/shared';
+import {
+  AUDIT_ACTOR_TYPE,
+  AUTH_ERROR,
+  MAX_PERSON_NAME,
+  MIN_PASSWORD_LENGTH,
+  SIGN_IN_CODE_LENGTH,
+} from '@kataar/shared';
 import type { AuditEventInput } from '@/common/audit/audit.types.js';
 import { incrementWithExpiry } from '@/common/cache/valkey.module.js';
+import { ENVIRONMENT } from '@/common/constants/environment.js';
 import type { Db } from '@/common/db/db.js';
 import * as schema from '@/common/db/schema/index.js';
 import type { MailMessage } from '@/common/mail/mail.service.js';
@@ -20,6 +27,7 @@ import {
   LEAVE_PATH,
   MAILING_ROUTES,
   OPEN_ROUTES,
+  CODE_FOR_SIGN_IN,
   SEND_CODE_PATH,
 } from '@/modules/auth/helpers/open-routes.js';
 import { memberRemoved, organizationPlugin } from '@/modules/auth/services/organization-plugin.js';
@@ -81,7 +89,7 @@ export const createAuth = ({ env, db, storage, sendMail, audit, renamed }: AuthD
     // Valkey is a cache; Postgres stays the source of truth so sessions survive a cache flush and can be audited.
     session: { storeSessionInDatabase: true },
     // Sign-in and sign-up attempts are throttled per client; off in tests, which sign up many users from one address.
-    rateLimit: { enabled: env.NODE_ENV !== 'test', storage: 'secondary-storage' },
+    rateLimit: { enabled: env.NODE_ENV !== ENVIRONMENT.TEST, storage: 'secondary-storage' },
     advanced: {
       database: { generateId: 'uuid' },
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
@@ -176,7 +184,7 @@ export const createAuth = ({ env, db, storage, sendMail, audit, renamed }: AuthD
         const broken = brokenIdIn({ ...ctx.query, ...ctx.body });
         if (broken) {
           throw new APIError('BAD_REQUEST', {
-            code: 'ID_NOT_VALID',
+            code: AUTH_ERROR.ID_NOT_VALID,
             message: `${broken} must be a UUID`,
           });
         }
@@ -187,7 +195,7 @@ export const createAuth = ({ env, db, storage, sendMail, audit, renamed }: AuthD
           type?: unknown;
         };
         // One-time codes are only for signing in: they must not be able to replace a password or an address.
-        if (ctx.path === SEND_CODE_PATH && type !== 'sign-in') {
+        if (ctx.path === SEND_CODE_PATH && type !== CODE_FOR_SIGN_IN) {
           throw new APIError('NOT_FOUND');
         }
         if (typeof name === 'string' && name.length > MAX_PERSON_NAME) {
@@ -229,7 +237,10 @@ export const createAuth = ({ env, db, storage, sendMail, audit, renamed }: AuthD
               organizationId: string;
               userId: string;
             };
-            await audit(organizationId, memberRemoved({ type: 'user', id: userId }, id, userId));
+            await audit(
+              organizationId,
+              memberRemoved({ type: AUDIT_ACTOR_TYPE.USER, id: userId }, id, userId),
+            );
             break;
           }
         }

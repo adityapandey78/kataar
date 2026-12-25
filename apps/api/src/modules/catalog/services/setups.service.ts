@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, gt, inArray, isNull, or } from 'drizzle-orm';
-import { type AuditAction, type EventSetup, salesEndOf } from '@kataar/shared';
+import {
+  AUDIT_TARGET_TYPE,
+  type AuditAction,
+  DATE_SCOPE,
+  type DateScope,
+  EVENT_STATUS,
+  type EventSetup,
+  salesEndOf,
+} from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
@@ -30,8 +38,8 @@ import { findVenue } from '@/modules/catalog/services/venues.service.js';
 import { unopenedBatches } from '@/modules/inventory/services/set-batches.js';
 
 export type EventAction = Extract<AuditAction, `event.${string}`>;
-/** 'coming': also for every other date of its series that is still to come. A pass is no date, and what is cancelled does not come. */
-export type WhichDates = 'coming' | undefined;
+/** With `DATE_SCOPE.ALL_COMING` also for every other date of its series that is still to come. A pass is no date, and what is cancelled does not come. */
+export type WhichDates = DateScope | undefined;
 
 /**
  * Whoever changes a series waits here for the one before. In a statement of its own, so that the next one also sees the dates which that one
@@ -116,7 +124,7 @@ export class SetupsService {
     if (seriesId !== null) {
       await lockSeries(tx, seriesId);
     }
-    if (which === 'coming') {
+    if (which === DATE_SCOPE.ALL_COMING) {
       assertIsDate(found);
     }
     const others =
@@ -173,7 +181,7 @@ export class SetupsService {
     { id, status, isPass, ticketTypes }: EventSetup,
     times: EventTimes,
   ): Promise<void> {
-    if (status === 'draft') {
+    if (status === EVENT_STATUS.DRAFT) {
       return;
     }
     const now = this.clock.now();
@@ -205,7 +213,7 @@ export class SetupsService {
     return this.audit.record(tx, principal.orgId, {
       actor: auditActorFor(principal),
       action,
-      target: { type: 'event', id },
+      target: { type: AUDIT_TARGET_TYPE.EVENT, id },
       metadata,
     });
   }

@@ -1,14 +1,17 @@
+import { QUERY_FLAG } from '@kataar/shared';
+import { EMPTY_REASON } from '@/common/constants/looks';
 import { type DayRange, readRange } from '@/common/helpers/calendar';
 import { momentsOf } from '@/common/helpers/wall-clock';
+import { ORDER_FILTER } from '@/modules/orders/constants/order-filter';
 
 /** The words above the list. A refused refund is a kind of `refunding`, but the one that needs a person. */
 export const STATUS_FILTERS = [
   { value: null, name: 'All' },
-  { value: 'sold', name: 'Sold' },
-  { value: 'refunding', name: 'Refund on its way' },
-  { value: 'refunded', name: 'Refunded' },
-  { value: 'refused', name: 'Refund refused' },
-  { value: 'cancelled', name: 'Cancelled' },
+  { value: ORDER_FILTER.SOLD, name: 'Sold' },
+  { value: ORDER_FILTER.REFUNDING, name: 'Refund on its way' },
+  { value: ORDER_FILTER.REFUNDED, name: 'Refunded' },
+  { value: ORDER_FILTER.REFUND_REFUSED, name: 'Refund refused' },
+  { value: ORDER_FILTER.CANCELLED, name: 'Cancelled' },
 ] as const;
 
 /** The API searches from this many letters. */
@@ -55,8 +58,8 @@ export const toQuery = ({ eventId, status, q, days }: Filters, timeZone: string)
   ...(days && momentsOf(days, timeZone)),
   eventId,
   q,
-  status: status === 'refused' ? null : status,
-  refundRefused: status === 'refused' ? ('true' as const) : null,
+  status: status === ORDER_FILTER.REFUND_REFUSED ? null : status,
+  refundRefused: status === ORDER_FILTER.REFUND_REFUSED ? QUERY_FLAG.TRUE : null,
 });
 
 /** How many of the newest orders someone has not been shown. */
@@ -67,7 +70,8 @@ export const countNew = (newest: { id: string }[], shown: { id: string }[]): num
 
 interface Nothing {
   filtered: boolean;
-  line: 'none' | 'gap' | 'full';
+  line:
+    typeof EMPTY_REASON.NOTHING_YET | typeof EMPTY_REASON.NO_MATCH | typeof EMPTY_REASON.ALL_DONE;
   title: string;
   text?: string;
 }
@@ -78,31 +82,36 @@ export const nothingFound = ({ q, eventId, status, days }: Filters): Nothing => 
   if (q) {
     return {
       filtered: true,
-      line: 'gap',
+      line: EMPTY_REASON.NO_MATCH,
       title: `Nothing for '${q}'`,
       text: 'An order number works here too.',
     };
   }
   switch (status) {
-    case 'refused':
+    case ORDER_FILTER.REFUND_REFUSED:
       return {
         filtered: true,
-        line: 'full',
+        line: EMPTY_REASON.ALL_DONE,
         title: 'No refused refunds',
         text: 'Nothing here needs you.',
       };
-    case 'refunding':
-      return { filtered: true, line: 'full', title: 'No refunds on their way' };
-    case 'sold':
-    case 'refunded':
-    case 'cancelled':
-      return { filtered: true, line: 'gap', title: 'No orders like that', text: other };
+    case ORDER_FILTER.REFUNDING:
+      return { filtered: true, line: EMPTY_REASON.ALL_DONE, title: 'No refunds on their way' };
+    case ORDER_FILTER.SOLD:
+    case ORDER_FILTER.REFUNDED:
+    case ORDER_FILTER.CANCELLED:
+      return {
+        filtered: true,
+        line: EMPTY_REASON.NO_MATCH,
+        title: 'No orders like that',
+        text: other,
+      };
     case null:
       return eventId || days
-        ? { filtered: true, line: 'gap', title: 'No orders like that', text: other }
+        ? { filtered: true, line: EMPTY_REASON.NO_MATCH, title: 'No orders like that', text: other }
         : {
             filtered: false,
-            line: 'none',
+            line: EMPTY_REASON.NOTHING_YET,
             title: 'No orders yet',
             text: 'The first one shows up here when a ticket is sold.',
           };

@@ -5,7 +5,6 @@ import type { FakePaymentProviders } from '../../api/test/fakes/payment-provider
 import { Person } from './client.ts';
 import { indiaStores } from './india.ts';
 import { openGates, sayMore, tellBuyers } from './know.ts';
-import { tellVisitors } from './visits.ts';
 import { hangPosters } from './pictures.ts';
 import {
   type DemoShow,
@@ -15,6 +14,7 @@ import {
   SLOW_HANDS_SHOWS,
   THIRD_BELL_SHOWS,
 } from './shows.ts';
+import { tellVisitors } from './visits.ts';
 
 type Database = ReturnType<typeof openLocalDatabase>;
 

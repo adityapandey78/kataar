@@ -3,10 +3,12 @@
 import { useEffect, useRef } from 'react';
 import { Button } from '@/common/components/button';
 import { Ticket } from '@/common/components/icons';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { linesInWords } from '@/common/helpers/seat-words';
-import type { EventScreenProps } from '@/modules/event/types';
 import { TurnTime } from '@/modules/event/components/turn-time';
+import { ROOM_STEP } from '@/modules/event/constants/waiting-room';
+import type { EventScreenProps } from '@/modules/event/types';
 
 type Props = Pick<
   EventScreenProps,
@@ -32,12 +34,14 @@ export const SelectionBar = ({ selection, signedOut, busy, onHold, room, now, on
     }
     wasBusy.current = busy;
   }, [busy]);
-  const turn = room?.step.name === 'inside' && <TurnTime until={room.step.until} now={now} />;
+  const turn = room?.step.name === ROOM_STEP.INSIDE && (
+    <TurnTime until={room.step.until} now={now} />
+  );
   if (count === 0 && onLook) {
     return (
       <div className={`${CARD} lg:flex lg:items-center lg:gap-8`}>
         {turn}
-        <Button tone="rani" onClick={onLook} className={BUTTON}>
+        <Button tone={BUTTON_TONE.PRIMARY} onClick={onLook} className={BUTTON}>
           Choose your place
         </Button>
       </div>
@@ -62,7 +66,7 @@ export const SelectionBar = ({ selection, signedOut, busy, onHold, room, now, on
         </div>
         <Button
           ref={button}
-          tone="rani"
+          tone={BUTTON_TONE.PRIMARY}
           busy={busy}
           disabled={count === 0}
           onClick={onHold}

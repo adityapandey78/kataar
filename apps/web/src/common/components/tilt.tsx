@@ -1,11 +1,11 @@
 'use client';
-
 import type { PointerEvent, ReactNode } from 'react';
+import { MOUSE } from '@/common/constants/keyboard';
 
 const DEGREES = 7;
 
 const lean = (event: PointerEvent<HTMLDivElement>) => {
-  if (event.pointerType !== 'mouse') {
+  if (event.pointerType !== MOUSE) {
     return;
   }
   const box = event.currentTarget.getBoundingClientRect();

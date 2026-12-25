@@ -1,9 +1,10 @@
 import { ButtonLink } from '@/common/components/button';
 import { ShowCard } from '@/common/components/show-card';
+import { DAY_NAME } from '@/common/constants/day-names';
+import { BUTTON_SIZE, BUTTON_TONE, CARD_SHAPE } from '@/common/constants/looks';
 import { formatCount } from '@/common/helpers/format';
 import { relOf } from '@/modules/explore/components/list-link';
 import { exploreHref } from '@/modules/explore/helpers/address';
-import { firstDay } from '@/modules/explore/helpers/filters';
 import {
   cardWords,
   type DayGroup,
@@ -11,6 +12,7 @@ import {
   dayTitle,
   onlyDay,
 } from '@/modules/explore/helpers/days';
+import { firstDay } from '@/modules/explore/helpers/filters';
 import type { Filters } from '@/modules/explore/types';
 
 interface Props {
@@ -40,7 +42,7 @@ export const DayList = ({ filters, groups, now, without }: Props) => {
                 <ShowCard
                   canSave
                   as="h4"
-                  shape={shown.length === 1 ? 'large' : 'lying'}
+                  shape={shown.length === 1 ? CARD_SHAPE.LARGE : CARD_SHAPE.LYING}
                   slug={event.store.slug}
                   event={event}
                   now={now}
@@ -54,8 +56,8 @@ export const DayList = ({ filters, groups, now, without }: Props) => {
             <ButtonLink
               href={exploreHref(whole)}
               rel={relOf(whole)}
-              tone="quiet"
-              size="small"
+              tone={BUTTON_TONE.QUIET}
+              size={BUTTON_SIZE.SMALL}
               className="mt-7"
             >
               {day === null ? 'See what else is on' : allOf(all, title.name)}
@@ -69,7 +71,7 @@ export const DayList = ({ filters, groups, now, without }: Props) => {
 
 /** "See all 8 on Saturday", and nobody says "on today". */
 const allOf = (all: number, day: string) =>
-  `See all ${formatCount(all)} ${day === 'Today' || day === 'Tomorrow' ? day.toLowerCase() : `on ${day}`}`;
+  `See all ${formatCount(all)} ${day === DAY_NAME.TODAY || day === DAY_NAME.TOMORROW ? day.toLowerCase() : `on ${day}`}`;
 
 const DayHead = ({ number, name, more }: DayTitle) => {
   return (

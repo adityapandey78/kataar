@@ -1,3 +1,4 @@
+import { STAGE_SHAPE } from '@kataar/shared';
 import type { SeatMap } from '@/common/types/event';
 
 // The example sale: a made-up house of 98 seats
@@ -15,7 +16,7 @@ export const SECTIONS = [
 const row = (label: string, seats: number, firstIndex: number) => ({ label, seats, firstIndex });
 export const HOUSE: SeatMap = {
   seatCount: 98,
-  stage: { label: 'Stage', shape: 'rectangle', x: 0, y: -3, width: 9, depth: 2 },
+  stage: { label: 'Stage', shape: STAGE_SHAPE.RECTANGLE, x: 0, y: -3, width: 9, depth: 2 },
   sections: [
     {
       id: 'stalls',

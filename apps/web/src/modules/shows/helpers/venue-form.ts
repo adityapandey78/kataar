@@ -4,6 +4,7 @@ import {
   MAX_CITY,
   MAX_SEATS_PER_ROW,
   MAX_VENUE_CAPACITY,
+  SECTION_KIND,
   type SectionKind,
 } from '@kataar/shared';
 import { formatCount, plural } from '@/common/helpers/format';
@@ -36,7 +37,7 @@ export interface VenueForm {
 export const newSection = (key: number, name = ''): SectionForm => ({
   key,
   name,
-  kind: 'general_admission',
+  kind: SECTION_KIND.GENERAL_ADMISSION,
   places: '',
   rows: '',
   seats: '',
@@ -100,9 +101,9 @@ export const rowsInWords = (sizes: number[]): string => {
 
 export const sectionPlaces = (section: SectionForm): number => {
   switch (section.kind) {
-    case 'general_admission':
+    case SECTION_KIND.GENERAL_ADMISSION:
       return wholeNumber(section.places, Number.MAX_SAFE_INTEGER) ?? 0;
-    case 'reserved':
+    case SECTION_KIND.RESERVED:
       return seatsIn(rowSizes(section) ?? []);
   }
 };
@@ -128,12 +129,12 @@ export const venueErrors = (form: VenueForm): Errors => {
     }
     names.add(name.toLowerCase());
     switch (section.kind) {
-      case 'general_admission':
+      case SECTION_KIND.GENERAL_ADMISSION:
         if (!sectionPlaces(section)) {
           errors[`places:${section.key}`] = 'How many people fit? Use a whole number, 1 or more.';
         }
         break;
-      case 'reserved':
+      case SECTION_KIND.RESERVED:
         if (!wholeNumber(section.rows, MAX_ROWS)) {
           errors[`rows:${section.key}`] = `Use 1 to ${MAX_ROWS} rows.`;
         }
@@ -158,8 +159,8 @@ export interface VenueBody {
   address?: string;
   timezone: string;
   sections: (
-    | { name: string; kind: 'general_admission'; capacity: number }
-    | { name: string; kind: 'reserved'; rows: { label: string; seats: number }[] }
+    | { name: string; kind: typeof SECTION_KIND.GENERAL_ADMISSION; capacity: number }
+    | { name: string; kind: typeof SECTION_KIND.RESERVED; rows: { label: string; seats: number }[] }
   )[];
 }
 
@@ -174,9 +175,9 @@ export const toVenueBody = (form: VenueForm): VenueBody => {
     sections: form.sections.map((section) => {
       const name = section.name.trim();
       switch (section.kind) {
-        case 'general_admission':
+        case SECTION_KIND.GENERAL_ADMISSION:
           return { name, kind: section.kind, capacity: sectionPlaces(section) };
-        case 'reserved':
+        case SECTION_KIND.RESERVED:
           return {
             name,
             kind: section.kind,

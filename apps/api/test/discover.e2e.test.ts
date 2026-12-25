@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Redis } from 'ioredis';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Discovery, Json, OnSaleOverview, Suggestions } from '@kataar/shared';
-import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
+import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { publishedEvent, smallTheatre, standingClub } from '@test/fixtures.js';
 import {
   approve,

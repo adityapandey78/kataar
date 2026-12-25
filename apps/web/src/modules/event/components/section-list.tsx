@@ -1,13 +1,16 @@
+import { SECTION_KIND } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Strokes } from '@/common/components/strokes';
 import { BOOKING_FEE } from '@/common/constants/booking-fee';
+import { BUTTON_SIZE } from '@/common/constants/looks';
+import { BATCH_PHASE } from '@/common/constants/progress';
 import { answerPress } from '@/common/helpers/early-press';
 import { formatPrice, plural } from '@/common/helpers/format';
 import { priceColours } from '@/common/helpers/price-colours';
 import type { EventSection } from '@/common/types/event';
+import { Stepper } from '@/modules/event/components/stepper';
 import { mostInWords } from '@/modules/event/helpers/selection';
 import type { EventScreenProps } from '@/modules/event/types';
-import { Stepper } from '@/modules/event/components/stepper';
 
 const FEW = 20;
 
@@ -47,7 +50,7 @@ export const SectionList = ({
   const openBatch = ({ ticketTypeId }: EventSection) =>
     batches
       .find((list) => list.ticketTypeId === ticketTypeId)
-      ?.lines.find(({ is }) => is === 'open')?.name;
+      ?.lines.find(({ is }) => is === BATCH_PHASE.OPEN)?.name;
   return (
     <>
       <ul>
@@ -97,10 +100,10 @@ export const SectionList = ({
               </p>
               {canChoose && !gone && (
                 <div className="max-lg:col-span-2">
-                  {section.kind === 'reserved' ? (
+                  {section.kind === SECTION_KIND.RESERVED ? (
                     <Button
                       ref={answerPress}
-                      size="small"
+                      size={BUTTON_SIZE.SMALL}
                       className="w-full"
                       onClick={() => onOpenSection(section.id)}
                     >
@@ -135,7 +138,7 @@ export const SectionList = ({
   );
 };
 
-const nounOf = ({ kind }: EventSection) => (kind === 'reserved' ? 'seat' : 'place');
+const nounOf = ({ kind }: EventSection) => (kind === SECTION_KIND.RESERVED ? 'seat' : 'place');
 
 const PlacesLeft = ({
   section,

@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CheckNeeded } from '@kataar/shared';
 import { Button } from '@/common/components/button';
-import '@/common/components/controls.css';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import { checkLeft } from '@/common/helpers/check';
 import { solveTurnstile } from '@/common/services/turnstile';
+import '@/common/components/controls.css';
 
 export interface CheckProps {
   needed: CheckNeeded;
@@ -54,7 +55,7 @@ export const Check = ({ needed, onSolved, onUnsolved }: CheckProps) => {
         </p>
         <div ref={container} className="min-h-[65px] max-[22rem]:-mx-3" />
         <div className="ask-answers">
-          <Button tone="quiet" onClick={leave}>
+          <Button tone={BUTTON_TONE.QUIET} onClick={leave}>
             Not now
           </Button>
         </div>

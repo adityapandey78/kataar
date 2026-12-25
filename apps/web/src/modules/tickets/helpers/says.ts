@@ -1,9 +1,10 @@
+import { MOOD, SIGN } from '@/common/constants/moods';
 import { plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { ApiError, messageOf } from '@/common/services/api';
 
 export const NO_MORE_MAILS: Says = {
-  done: { words: 'No more mails about this event', mark: 'mail' },
+  done: { words: 'No more mails about this event', mark: SIGN.MAIL },
   failed: 'Not stopped yet',
   unsure: {
     words: 'We could not tell if it was stopped',
@@ -25,7 +26,7 @@ export const givenBack = (event: string, tickets: number, money: string | null):
     done: {
       words: `Given back: ${what}`,
       spoken: `Given back: ${what}.${money === null ? '' : ` ${money} is on its way. Banks usually take 5 to 7 working days.`}`,
-      mark: 'farewell',
+      mark: MOOD.FAREWELL,
     },
     failed: `Not given back: ${what}`,
     unsure: {

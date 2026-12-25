@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { ShowCard } from '@/common/components/show-card';
 import { TextButton } from '@/common/components/text-button';
+import { WISH_LIST } from '@/common/constants/progress';
 import { cardDays } from '@/common/helpers/event-days';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { useWish, useWishes } from '@/common/hooks/use-wishes';
@@ -96,7 +97,7 @@ const Kept = ({
 };
 
 const StopTelling = ({ event }: { event: Wished }) => {
-  const { busy, check, press } = useWish('waits', event, { storeSlug: null });
+  const { busy, check, press } = useWish(WISH_LIST.WAITS, event, { storeSlug: null });
   return (
     <>
       <TextButton busy={busy} onClick={press} className="mt-1">

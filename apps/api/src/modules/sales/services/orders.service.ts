@@ -15,7 +15,16 @@ import {
   sql,
 } from 'drizzle-orm';
 import { unionAll } from 'drizzle-orm/pg-core';
-import { type OrderList, type OrderRow, type OrderStatus, type OrderView } from '@kataar/shared';
+import {
+  CHECKOUT_STATUS,
+  type OrderList,
+  type OrderRow,
+  type OrderStatus,
+  type OrderView,
+  PERMISSION,
+  QUERY_FLAG,
+  REFUND_STATUS,
+} from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import { reference } from '@/common/db/reference.js';
@@ -53,7 +62,7 @@ export class OrdersService {
     principal: Principal,
     { limit, cursor, eventId, from, to, ...filters }: OrdersQueryDto,
   ): Promise<OrderList> {
-    assertCan(principal, 'order.read');
+    assertCan(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       // One more than asked for, to know whether there is a next page
       const period = {
@@ -78,7 +87,7 @@ export class OrdersService {
   }
 
   get(principal: Principal, orderId: string): Promise<OrderView> {
-    assertCan(principal, 'order.read');
+    assertCan(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const [found] = await orderRows(tx, { where: eq(holds.id, orderId), limit: 1 });
       if (!found) {
@@ -139,7 +148,7 @@ export const orderRows = async (
     .where(
       and(
         isNull(checkouts.bookingId),
-        inArray(checkouts.status, ['refunding', 'refunded']),
+        inArray(checkouts.status, [CHECKOUT_STATUS.REFUNDING, CHECKOUT_STATUS.REFUNDED]),
         eventId === undefined
           ? undefined
           : inArray(
@@ -190,7 +199,10 @@ export const orderRows = async (
     .innerJoin(events, eq(events.id, holds.eventId))
     .innerJoin(venues, eq(venues.id, events.venueId))
     .leftJoin(bookings, eq(bookings.holdId, holds.id))
-    .leftJoin(checkouts, and(eq(checkouts.holdId, holds.id), ne(checkouts.status, 'failed')))
+    .leftJoin(
+      checkouts,
+      and(eq(checkouts.holdId, holds.id), ne(checkouts.status, CHECKOUT_STATUS.FAILED)),
+    )
     .leftJoin(user, eq(user.id, holds.buyerId))
     .where(where)
     .orderBy(desc(orders.holdId))
@@ -209,7 +221,7 @@ export const refusedRefund = (tx: Tx) =>
   tx
     .select({ one: sql`1` })
     .from(refunds)
-    .where(and(eq(refunds.checkoutId, checkouts.id), eq(refunds.status, 'failed')));
+    .where(and(eq(refunds.checkoutId, checkouts.id), eq(refunds.status, REFUND_STATUS.FAILED)));
 
 const matching = (
   tx: Tx,
@@ -218,7 +230,7 @@ const matching = (
   const text = q?.trim();
   return and(
     wanted === undefined ? undefined : eq(status, wanted),
-    refundRefused === 'true' ? exists(refusedRefund(tx)) : undefined,
+    refundRefused === QUERY_FLAG.TRUE ? exists(refusedRefund(tx)) : undefined,
     // `position` and not `like`, so that % and _ are only themselves
     text
       ? or(

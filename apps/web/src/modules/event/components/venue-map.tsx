@@ -1,5 +1,4 @@
 'use client';
-
 import {
   type CSSProperties,
   type PointerEvent,
@@ -9,9 +8,13 @@ import {
   useRef,
   useState,
 } from 'react';
+import { SECTION_KIND } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { Cross, Minus, Plus } from '@/common/components/icons';
 import { Loading, LoadError } from '@/common/components/waiting';
+import { MOUSE } from '@/common/constants/keyboard';
+import { BUTTON_SIZE, LOADER_BOX } from '@/common/constants/looks';
+import { SOUND } from '@/common/constants/sounds';
 import {
   between,
   type Camera,
@@ -44,21 +47,28 @@ import {
   NOTE_REACH,
   PICK_SCALE,
   TAP_SLOP,
-} from '@/modules/event/constants';
+} from '@/modules/event/constants/seat-map';
+import { MAP_PRESS, MAP_STATUS, SEAT_STATE } from '@/modules/event/constants/seats';
 import type { VenueMapScene } from '@/modules/event/helpers/venue-map-scene';
 import type { VenueMapData } from '@/modules/event/types';
 
 type Target =
-  | { does: 'nothing' | 'closer' }
-  | { does: 'list'; sectionId: string }
-  | { does: 'pick' | 'explain'; index: number; mine: boolean; free: boolean; label: string };
+  | { does: typeof MAP_PRESS.NOTHING | typeof MAP_PRESS.ZOOM_IN }
+  | { does: typeof MAP_PRESS.OPEN_SECTION; sectionId: string }
+  | {
+      does: typeof MAP_PRESS.PICK | typeof MAP_PRESS.EXPLAIN;
+      index: number;
+      mine: boolean;
+      free: boolean;
+      label: string;
+    };
 
 const CURSORS: Record<Target['does'], string> = {
-  nothing: 'cursor-default',
-  closer: 'cursor-zoom-in',
-  list: 'cursor-pointer',
-  pick: 'cursor-pointer',
-  explain: 'cursor-not-allowed',
+  [MAP_PRESS.NOTHING]: 'cursor-default',
+  [MAP_PRESS.ZOOM_IN]: 'cursor-zoom-in',
+  [MAP_PRESS.OPEN_SECTION]: 'cursor-pointer',
+  [MAP_PRESS.PICK]: 'cursor-pointer',
+  [MAP_PRESS.EXPLAIN]: 'cursor-not-allowed',
 };
 /** The whole venue shows, give or take a rounding. */
 const WHOLE = 1.02;
@@ -99,7 +109,9 @@ export const VenueMap = ({
 }: Props) => {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<VenueMapScene>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [status, setStatus] = useState<
+    typeof MAP_STATUS.LOADING | typeof MAP_STATUS.READY | typeof MAP_STATUS.FAILED
+  >(MAP_STATUS.LOADING);
   const [zoomed, setZoomed] = useState(false);
   const [note, setNote] = useState<
     | (Point & {
@@ -108,7 +120,7 @@ export const VenueMap = ({
       })
     | null
   >(null);
-  const [pointed, setPointed] = useState<Target['does']>('nothing');
+  const [pointed, setPointed] = useState<Target['does']>(MAP_PRESS.NOTHING);
 
   const { stage = null, sections: placed = NO_SECTIONS, isFree, isSelected } = map ?? {};
   const box = useMemo(() => {
@@ -156,7 +168,7 @@ export const VenueMap = ({
   /** The map moves, so something else is under the mouse. */
   const forgetPoint = useCallback(() => {
     setNote(null);
-    setPointed('nothing');
+    setPointed(MAP_PRESS.NOTHING);
   }, []);
 
   const look = useCallback(
@@ -221,9 +233,9 @@ export const VenueMap = ({
       created.canvas.addEventListener('webglcontextrestored', redraw); // phones take a background tab's graphics memory
       element.prepend(created.canvas);
       watcher.observe(element);
-      setStatus('ready');
+      setStatus(MAP_STATUS.READY);
     };
-    start().catch(() => current && setStatus('failed')); // no WebGL: the list below still sells every seat
+    start().catch(() => current && setStatus(MAP_STATUS.FAILED)); // no WebGL: the list below still sells every seat
     return () => {
       current = false;
       watcher.disconnect();
@@ -232,19 +244,19 @@ export const VenueMap = ({
       scene.current?.canvas.remove();
       scene.current?.destroy();
       scene.current = null;
-      setStatus('loading');
+      setStatus(MAP_STATUS.LOADING);
     };
   }, [placed, stage, sections, whole, look, redraw]);
 
   useEffect(() => {
-    if (status !== 'ready' || !isFree || !isSelected) {
+    if (status !== MAP_STATUS.READY || !isFree || !isSelected) {
       return;
     }
     scene.current?.setSeats((index) => {
       if (isSelected(index)) {
-        return 'yours';
+        return SEAT_STATE.YOURS;
       }
-      return isFree(index) ? 'free' : 'taken';
+      return isFree(index) ? SEAT_STATE.FREE : SEAT_STATE.TAKEN;
     });
     redraw();
   }, [status, isFree, isSelected, redraw]);
@@ -281,12 +293,15 @@ export const VenueMap = ({
     const { scale } = camera.current;
     const found = hit(placed, toMap(camera.current, view.current, at));
     if (found && !found.seat) {
-      return { does: 'list', sectionId: found.section.id };
+      return { does: MAP_PRESS.OPEN_SECTION, sectionId: found.section.id };
     }
     // Between the seats a tap only goes closer from afar: once closer, it is where one takes hold of the map
     if (!found?.seat || scale < PICK_SCALE) {
       return {
-        does: (found || scale <= whole().scale * WHOLE) && scale < MAX_SCALE ? 'closer' : 'nothing',
+        does:
+          (found || scale <= whole().scale * WHOLE) && scale < MAX_SCALE
+            ? MAP_PRESS.ZOOM_IN
+            : MAP_PRESS.NOTHING,
       };
     }
     const { section, seat } = found;
@@ -312,27 +327,27 @@ export const VenueMap = ({
   const tap = (at: Point) => {
     const target = targetAt(at);
     switch (target.does) {
-      case 'nothing':
+      case MAP_PRESS.NOTHING:
         return;
-      case 'list':
+      case MAP_PRESS.OPEN_SECTION:
         return onStandingSection(target.sectionId);
-      case 'closer':
+      case MAP_PRESS.ZOOM_IN:
         // On the pitch, or beside the stands, there is nothing to see from close up
         return glideTo({
           ...nearestSeats(placed, toMap(camera.current, view.current, at)),
           scale: Math.max(CLOSE_UP, camera.current.scale * BUTTON_ZOOM),
         });
-      case 'pick':
+      case MAP_PRESS.PICK:
         if (whyNot && target.free) {
           return say(at, whyNot);
         }
         if (!target.mine && limit !== null) {
-          play('limit');
+          play(SOUND.LIMIT);
           return say(at, `That is the limit of ${plural(limit, 'ticket')}`);
         }
         onToggleSeat(target.index);
         return say(at, target.label);
-      case 'explain':
+      case MAP_PRESS.EXPLAIN:
         return say(at, target.label);
     }
   };
@@ -401,7 +416,7 @@ export const VenueMap = ({
   const zoomBy = (factor: number) =>
     glideTo({ ...camera.current, scale: camera.current.scale * factor });
 
-  if (status === 'failed') {
+  if (status === MAP_STATUS.FAILED) {
     return null;
   }
   return (
@@ -413,21 +428,21 @@ export const VenueMap = ({
           role="img"
           aria-label="Map of the venue. Every section and seat is also in the list below."
           // From afar an up or down swipe scrolls the page; close up it moves the map
-          className={`absolute inset-0 select-none [&_canvas]:pointer-events-none [&_canvas]:absolute ${zoomed ? 'touch-none' : 'touch-pan-y'} ${pointed === 'nothing' && zoomed ? 'cursor-grab active:cursor-grabbing' : CURSORS[pointed]}`}
+          className={`absolute inset-0 select-none [&_canvas]:pointer-events-none [&_canvas]:absolute ${zoomed ? 'touch-none' : 'touch-pan-y'} ${pointed === MAP_PRESS.NOTHING && zoomed ? 'cursor-grab active:cursor-grabbing' : CURSORS[pointed]}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={(event) => pointers.current.delete(event.pointerId)}
-          onPointerLeave={(event) => event.pointerType === 'mouse' && setNote(null)}
+          onPointerLeave={(event) => event.pointerType === MOUSE && setNote(null)}
         />
-        {status === 'loading' && (
+        {status === MAP_STATUS.LOADING && (
           <div className="absolute inset-0 grid place-items-center px-5 text-mute">
             {error ? (
               <LoadError onRetry={onRetry}>
                 The map did not load. You can still choose from the list.
               </LoadError>
             ) : (
-              <Loading what="the map" box="dark" />
+              <Loading what="the map" box={LOADER_BOX.DARK} />
             )}
           </div>
         )}
@@ -447,15 +462,15 @@ export const VenueMap = ({
           </p>
         )}
         <div
-          className={`absolute right-3 bottom-4 flex gap-2 ${status === 'ready' ? '' : 'invisible'}`}
+          className={`absolute right-3 bottom-4 flex gap-2 ${status === MAP_STATUS.READY ? '' : 'invisible'}`}
         >
           {zoomed && (
-            <Button size="small" onClick={() => glideTo(whole())}>
+            <Button size={BUTTON_SIZE.SMALL} onClick={() => glideTo(whole())}>
               Whole venue
             </Button>
           )}
           <Button
-            size="small"
+            size={BUTTON_SIZE.SMALL}
             className="w-11 !px-0"
             aria-label="Zoom out"
             data-name=""
@@ -465,7 +480,7 @@ export const VenueMap = ({
             <Minus />
           </Button>
           <Button
-            size="small"
+            size={BUTTON_SIZE.SMALL}
             className="w-11 !px-0"
             aria-label="Zoom in"
             data-name=""
@@ -485,7 +500,7 @@ const Legend = ({ sections, known }: { sections: EventSection[]; known: boolean 
   const prices = [
     ...new Map(
       sections
-        .filter(({ kind }) => kind === 'reserved')
+        .filter(({ kind }) => kind === SECTION_KIND.RESERVED)
         .map((section) => [section.priceMinor, section]),
     ).values(),
   ];

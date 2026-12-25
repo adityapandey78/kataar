@@ -1,4 +1,11 @@
-import { type Json, MAP_EDGE, type Placement, type Stage, type VenueDetails } from '@kataar/shared';
+import {
+  type Json,
+  MAP_EDGE,
+  type Placement,
+  type Stage,
+  STAGE_SHAPE,
+  type VenueDetails,
+} from '@kataar/shared';
 import {
   type Box,
   boxAround,
@@ -123,7 +130,7 @@ export const arranged = (sections: DrawnSection[]): MapDrawing => {
 
 const newStage = (widest: number, top = 0): Stage => ({
   label: 'Stage',
-  shape: 'rectangle',
+  shape: STAGE_SHAPE.RECTANGLE,
   x: 0,
   y: round(onMap(top - AISLE - STAGE_DEPTH / 2)),
   width: Math.max(4, Math.round(widest * 0.7)),
@@ -265,7 +272,7 @@ interface Shape {
 const shapeOf = (stage: Stage): Shape => {
   const { left, right, top, bottom } = stageBox(stage);
   const outline =
-    stage.shape === 'rectangle'
+    stage.shape === STAGE_SHAPE.RECTANGLE
       ? [
           { x: left, y: top },
           { x: right, y: top },

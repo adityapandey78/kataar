@@ -1,18 +1,24 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { type Json, positionOf, type RoomAdmission, type RoomView } from '@kataar/shared';
-import { useServerClock } from '@/common/hooks/use-server-time';
+import {
+  type Json,
+  positionOf,
+  ROOM_STATE,
+  type RoomAdmission,
+  type RoomView,
+} from '@kataar/shared';
 import { announceDone, announceFailed } from '@/common/helpers/operation';
+import { useServerClock } from '@/common/hooks/use-server-time';
 import { ApiError } from '@/common/services/api';
 import type { EventDetails } from '@/common/types/event';
 import type { Viewer } from '@/common/types/viewer';
+import { ENTRY_REFUSAL, ROOM_STEP } from '@/modules/event/constants/waiting-room';
 import {
   forgetPlace,
   keepPlace,
   type KeptPlace,
   keptPlace,
 } from '@/modules/event/helpers/place-store';
-import { CROWD_MS } from '@/modules/event/hooks/use-event';
 import {
   askAgainIn,
   isGone,
@@ -28,6 +34,7 @@ import {
   whenRefused,
 } from '@/modules/event/helpers/room';
 import { joinSays, whyNotJoined } from '@/modules/event/helpers/says';
+import { CROWD_MS } from '@/modules/event/hooks/use-event';
 import { getRoomPass } from '@/modules/event/services/event-api';
 import { enterRoom, getRoom, takePlace } from '@/modules/event/services/gate-api';
 import type { Problem, RoomStep } from '@/modules/event/types';
@@ -119,7 +126,7 @@ export const useRoom = (
   }, []);
 
   // The device remembers what this page knows, until the place is used up
-  const kept = name === 'over' ? null : place;
+  const kept = name === ROOM_STEP.OVER ? null : place;
   useEffect(() => {
     if (!email || kept === undefined) {
       return;
@@ -132,7 +139,7 @@ export const useRoom = (
   }, [kept, email, eventId]);
 
   // Whoever is inside has nothing to ask the room
-  const asking = running && name !== 'inside';
+  const asking = running && name !== ROOM_STEP.INSIDE;
   const number = place?.number;
   // With batches the room may wait for the next one while sales have long opened
   const isOpen = event.salesOpenAt === null && event.batches.length === 0;
@@ -155,7 +162,7 @@ export const useRoom = (
         misses = 0;
         const at = Date.parse(latest.now);
         samples.current =
-          latest.state === 'open'
+          latest.state === ROOM_STATE.OPEN
             ? [
                 ...samples.current.filter((sample) => sample.at > at - PACE_MS),
                 { at, called: latest.called },
@@ -166,7 +173,7 @@ export const useRoom = (
         const { commitment } = latest;
         setPlace((current) => current && placeIn(current, commitment));
         setReconnecting(false);
-        if (latest.state === 'closed') {
+        if (latest.state === ROOM_STATE.CLOSED) {
           onClosed();
         }
       } catch (failure) {
@@ -219,11 +226,11 @@ export const useRoom = (
           return;
         }
         switch (whenRefused(codeOf(failure))) {
-          case 'turn_over':
+          case ENTRY_REFUSAL.TURN_OVER:
             return endTurn();
-          case 'place_lost':
+          case ENTRY_REFUSAL.PLACE_LOST:
             return setPlace(null);
-          case 'try_again':
+          case ENTRY_REFUSAL.TRY_AGAIN:
             timer = setTimeout(
               () => void enter(),
               statusOf(failure) === 429 ? SLOWED_MS : 4_000 + Math.random() * 2_000,
@@ -263,7 +270,7 @@ export const useRoom = (
       setTurnOver(false);
       setTurn(null);
       setPlace(taken);
-      announceDone(JOINING, joinSays, view?.state === 'open' || isOpen);
+      announceDone(JOINING, joinSays, view?.state === ROOM_STATE.OPEN || isOpen);
     } catch (failure) {
       switch (statusOf(failure)) {
         case 401:
@@ -287,7 +294,7 @@ export const useRoom = (
     room: { step, joining, reconnecting, onJoin: () => void join() },
     /** Not known yet, so what they have picked stays picked. */
     mayBeInside: mayBeInside(step, view?.called ?? 0),
-    admission: name === 'inside' ? (turn?.admission ?? null) : null,
+    admission: name === ROOM_STEP.INSIDE ? (turn?.admission ?? null) : null,
     endTurn,
     /** Back to waiting, with the place they have: sales are not open after all. */
     leaveTurn: () => setTurn(null),

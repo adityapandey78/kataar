@@ -1,7 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isFreeAt, type PriceChange } from '@kataar/shared';
+import { EVENT_STATUS, HOLD_ERROR, isFreeAt, type PriceChange } from '@kataar/shared';
+import { SOUND } from '@/common/constants/sounds';
 import { keepForAfter, takeAfter } from '@/common/helpers/after-sign-in';
 import { formatDay } from '@/common/helpers/format';
 import { announceDone, announceFailed } from '@/common/helpers/operation';
@@ -9,11 +10,29 @@ import { placeSections } from '@/common/helpers/seat-geometry';
 import { isOver } from '@/common/helpers/show-state';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import { play } from '@/common/helpers/sound';
+import { useAnswer } from '@/common/hooks/use-answer';
+import { useCheck } from '@/common/hooks/use-check';
+import { useLastExplore } from '@/common/hooks/use-last-explore';
+import { useLiveAvailability } from '@/common/hooks/use-live-availability';
+import { useMyTickets } from '@/common/hooks/use-my-tickets';
 import { ApiError, messageOf } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
 import type { EventDetails, SeriesDates } from '@/common/types/event';
 import type { DatesOfEvent } from '@/modules/event/components/date-tickets';
 import { EventScreen } from '@/modules/event/components/event-screen';
+import { PICKED_BEFORE } from '@/modules/event/constants/seats';
+import { ROOM_STEP } from '@/modules/event/constants/waiting-room';
+import {
+  batchesShown,
+  batchLists,
+  dearerInWords,
+  overSince,
+  type Quote,
+  totalNow,
+} from '@/modules/event/helpers/batches';
+import { mineAt } from '@/modules/event/helpers/mine';
+import { placesLeft } from '@/modules/event/helpers/places-left';
+import { dateSays, holdSays, whyNotHeld } from '@/modules/event/helpers/says';
 import {
   carriedTo,
   elsewhereInWords,
@@ -29,22 +48,6 @@ import {
   toggleSeat,
   withoutTakenSeats,
 } from '@/modules/event/helpers/selection';
-import {
-  batchesShown,
-  batchLists,
-  dearerInWords,
-  overSince,
-  type Quote,
-  totalNow,
-} from '@/modules/event/helpers/batches';
-import { useLastExplore } from '@/common/hooks/use-last-explore';
-import { useLiveAvailability } from '@/common/hooks/use-live-availability';
-import { useAnswer } from '@/common/hooks/use-answer';
-import { useMyTickets } from '@/common/hooks/use-my-tickets';
-import { mineAt } from '@/modules/event/helpers/mine';
-import { placesLeft } from '@/modules/event/helpers/places-left';
-import { dateSays, holdSays, whyNotHeld } from '@/modules/event/helpers/says';
-import { useCheck } from '@/common/hooks/use-check';
 import { useBatches } from '@/modules/event/hooks/use-batches';
 import { CROWD_MS, useEvent } from '@/modules/event/hooks/use-event';
 import { useOpening } from '@/modules/event/hooks/use-opening';
@@ -61,14 +64,17 @@ import type { Problem } from '@/modules/event/types';
 
 /** The event has changed since this page asked for it. */
 const CHANGED: ReadonlySet<string> = new Set([
-  'hold.event_not_on_sale',
-  'hold.event_started',
-  'hold.sales_ended',
-  'hold.sales_not_open',
-  'hold.between_batches',
+  HOLD_ERROR.EVENT_NOT_ON_SALE,
+  HOLD_ERROR.EVENT_STARTED,
+  HOLD_ERROR.SALES_ENDED,
+  HOLD_ERROR.SALES_NOT_OPEN,
+  HOLD_ERROR.BETWEEN_BATCHES,
 ]);
 /** Their turn in the waiting room does not count any more, or there was no waiting room when this page was opened. */
-const TURN_OVER: ReadonlySet<string> = new Set(['hold.not_admitted', 'hold.admission_used']);
+const TURN_OVER: ReadonlySet<string> = new Set([
+  HOLD_ERROR.NOT_ADMITTED,
+  HOLD_ERROR.ADMISSION_USED,
+]);
 /** What the toast is about: a hold that worked takes the place of one that did not. */
 const HOLDING = {};
 const CHOOSING = {};
@@ -173,9 +179,9 @@ const OneDate = ({
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [selection, setSelection] = useState(carried.selection);
   /** Where it was picked, until it is compared with what is left here and now: for another date, or before signing in. */
-  const [broughtFrom, setBroughtFrom] = useState<'date' | 'sign-in' | null>(
-    ticketCount(carried.selection) > 0 ? 'date' : null,
-  );
+  const [broughtFrom, setBroughtFrom] = useState<
+    typeof PICKED_BEFORE.ON_OTHER_DATE | typeof PICKED_BEFORE.BEFORE_SIGN_IN | null
+  >(ticketCount(carried.selection) > 0 ? PICKED_BEFORE.ON_OTHER_DATE : null);
   /** What the API has said that these places cost, when that is more than what stands on the page. */
   const [quote, setQuote] = useState<Quote | null>(null);
   /** What the buyer has read that they cost, and from which batches. */
@@ -200,7 +206,7 @@ const OneDate = ({
       totalMinor: picked.totalMinor,
       seen: new Set(picked.seen),
     });
-    setBroughtFrom('sign-in');
+    setBroughtFrom(PICKED_BEFORE.BEFORE_SIGN_IN);
   }, [loaded.id, carried.wasPicked]);
   // ponytail: whoever opens the event in a new tab, or comes back tomorrow by its link, counts as not from Explore. A note that lasts longer would have to be asked for
   const fromExplore = useLastExplore() !== null;
@@ -219,7 +225,7 @@ const OneDate = ({
     () => router.push(signInPath(storeSlug, here)),
     [router, storeSlug, here],
   );
-  const selling = known.status !== 'closed';
+  const selling = known.status !== EVENT_STATUS.CLOSED;
   const { passing, check } = useCheck();
   const waitingRoom = useRoom(storeSlug, known, {
     running: selling && known.waitingRoom,
@@ -233,7 +239,7 @@ const OneDate = ({
   });
   const room = known.waitingRoom ? waitingRoom.room : null;
   const step = room?.step.name;
-  const follows = room === null || (waitingRoom.opensAt === null && step === 'inside');
+  const follows = room === null || (waitingRoom.opensAt === null && step === ROOM_STEP.INSIDE);
   const { availability: latest, live } = useLiveAvailability(storeSlug, known.id, follows);
   const { event, at } = useBatches(known, { availability: latest, live });
   const opening = useOpening(event, { running: selling && !event.waitingRoom, lookAgain });
@@ -250,7 +256,7 @@ const OneDate = ({
     }
   }, [isBehind, lookAgain]);
   // A crowd that waits must not be a crowd at the API, so only those who had their turn ask it anything
-  const waitsOutside = room !== null && step !== 'inside' && step !== 'over';
+  const waitsOutside = room !== null && step !== ROOM_STEP.INSIDE && step !== ROOM_STEP.OVER;
   // An extra: when it does not load, nobody is told
   const {
     data: own,
@@ -275,19 +281,19 @@ const OneDate = ({
   const { now } = event.waitingRoom ? waitingRoom : opening;
   // Whoever is inside while the last tickets of a batch are taken waits for them to come back
   const opensAt = event.waitingRoom
-    ? (waitingRoom.opensAt ?? (step === 'inside' ? event.nextTicketsAt : null))
+    ? (waitingRoom.opensAt ?? (step === ROOM_STEP.INSIDE ? event.nextTicketsAt : null))
     : opening.opensAt;
-  const mayChoose = opensAt === null && (room === null || step === 'inside');
+  const mayChoose = opensAt === null && (room === null || step === ROOM_STEP.INSIDE);
   const availability = follows ? latest : null;
 
-  const isCalled = step === 'called';
+  const isCalled = step === ROOM_STEP.CALLED;
   useEffect(() => {
     if (!isCalled) {
       return;
     }
     const { title } = document;
     document.title = `Your turn: ${event.name}`; // for someone who waits in another tab
-    play('bell');
+    play(SOUND.BELL);
     return () => {
       document.title = title;
     };
@@ -343,7 +349,7 @@ const OneDate = ({
     if (fitted) {
       setSelection(fitted);
       setError(
-        broughtFrom === 'date'
+        broughtFrom === PICKED_BEFORE.ON_OTHER_DATE
           ? fewerInWords(
               ticketCount(selection),
               ticketCount(fitted),
@@ -444,14 +450,14 @@ const OneDate = ({
       if (TURN_OVER.has(code) && room !== null) {
         waitingRoom.endTurn();
       }
-      if (code === 'hold.sales_not_open') {
+      if (code === HOLD_ERROR.SALES_NOT_OPEN) {
         waitingRoom.leaveTurn();
       }
       // The event as it is now says so itself
       if (CHANGED.has(code) || TURN_OVER.has(code)) {
         return lookAgain();
       }
-      if (code === 'hold.price_changed') {
+      if (code === HOLD_ERROR.PRICE_CHANGED) {
         const change = (failure as ApiError).details as unknown as PriceChange;
         setQuote({ selection, totalMinor: change.totalMinor });
         setPriced({ ...priced, totalMinor: change.totalMinor });
@@ -512,8 +518,8 @@ const OneDate = ({
         now={now}
         // Whether they have bought is known a moment after their turn, and "Your turn is over" should not blink first
         room={
-          room && step === 'over' && viewer && !own && !ownError
-            ? { ...room, step: { name: 'asking' } }
+          room && step === ROOM_STEP.OVER && viewer && !own && !ownError
+            ? { ...room, step: { name: ROOM_STEP.ASKING } }
             : room
         }
         over={over ? { had: mine?.tickets.length ?? 0 } : null}
@@ -536,7 +542,7 @@ const OneDate = ({
         holdRefused={refusal !== null || (!busy && ticketCount(selection) > 0)}
         onOpenSection={setOpenSectionId}
         onToggleSeat={(index) => {
-          play(isSelected(index) ? 'drop' : 'seat');
+          play(isSelected(index) ? SOUND.DROP : SOUND.SEAT);
           change(toggleSeat(selection, index, event.maxTicketsPerHold));
         }}
         onQuantity={(sectionId, quantity) =>

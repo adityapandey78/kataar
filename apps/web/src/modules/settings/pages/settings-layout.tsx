@@ -1,7 +1,7 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
-import type { Permission } from '@kataar/shared';
+import { type Permission, PERMISSION } from '@kataar/shared';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { Tabs } from '@/common/components/tabs';
@@ -12,8 +12,8 @@ const PAGES: { href: string; name: string; needs?: Permission }[] = [
   { href: '/dashboard/settings/security', name: 'Security' },
   { href: '/dashboard/settings/preferences', name: 'Preferences' },
   { href: '/dashboard/settings/organization', name: 'Organization' },
-  { href: '/dashboard/settings/developers', name: 'Developers', needs: 'api_key.manage' },
-  { href: '/dashboard/settings/activity', name: 'Activity', needs: 'audit.read' },
+  { href: '/dashboard/settings/developers', name: 'Developers', needs: PERMISSION.API_KEY_MANAGE },
+  { href: '/dashboard/settings/activity', name: 'Activity', needs: PERMISSION.AUDIT_READ },
 ];
 
 export const SettingsLayout = ({ children }: { children: ReactNode }) => {

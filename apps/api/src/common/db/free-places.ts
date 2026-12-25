@@ -1,4 +1,5 @@
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { EVENT_STATUS } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { isOver, openingAhead, stillSelling } from '@/common/db/event-times.js';
 import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
@@ -50,7 +51,7 @@ export const vacanciesOf = async (
     })
     .from(events)
     .innerJoin(venues, eq(venues.id, events.venueId))
-    .where(and(inArray(events.id, eventIds), ne(events.status, 'draft')));
+    .where(and(inArray(events.id, eventIds), ne(events.status, EVENT_STATUS.DRAFT)));
   const taken = await takenPlaces(tx, eventIds, now);
   return new Map(
     found.map(({ id, opens, capacity, ...event }) => [

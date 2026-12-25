@@ -4,6 +4,7 @@ import type { HourCycle } from '@kataar/shared';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { formatDayTime } from '@/common/helpers/format';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
@@ -123,7 +124,7 @@ export const DatePanel = ({
           leaveField={() => {}}
           hourCycle={hourCycle}
         />
-        {asking.error && <Notice tone="failed">{asking.error}</Notice>}
+        {asking.error && <Notice tone={NOTICE_TONE.FAILED}>{asking.error}</Notice>}
         <SaveOrCancel busy={asking.busy} disabled={tried && !isEmpty(errors)} onCancel={stop} />
       </form>
       <ConfirmDialog

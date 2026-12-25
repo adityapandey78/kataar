@@ -1,6 +1,7 @@
 'use client';
 import { Button } from '@/common/components/button';
 import { Mail } from '@/common/components/icons';
+import { WISH_LIST } from '@/common/constants/progress';
 import { useWish } from '@/common/hooks/use-wishes';
 import { Prompt } from '@/modules/event/components/prompt';
 
@@ -15,7 +16,7 @@ interface Props {
 
 /** Under a sold out event: one press, and we write when places come back. */
 export const TellMe = ({ event, storeSlug, email, quiet }: Props) => {
-  const { on, busy, check, press } = useWish('waits', event, { storeSlug, quiet });
+  const { on, busy, check, press } = useWish(WISH_LIST.WAITS, event, { storeSlug, quiet });
   return (
     <Prompt
       text={

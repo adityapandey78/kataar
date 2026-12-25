@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { EVENT_STATUS, outingLevelOf } from '@kataar/shared';
 import { AddToCalendar } from '@/common/components/add-to-calendar';
-import { outingLevelOf } from '@kataar/shared';
 import { ButtonLink } from '@/common/components/button';
 import { Connection } from '@/common/components/connection';
 import { Headline } from '@/common/components/headline';
@@ -11,34 +11,36 @@ import { Notice } from '@/common/components/notice';
 import { SaveEvent } from '@/common/components/save-event';
 import { TextLink } from '@/common/components/text-link';
 import { WhenLines } from '@/common/components/when-lines';
-import { categoryOf, labelOf } from '@/common/helpers/event-label';
+import { BUTTON_SIZE, BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
 import { wasWhen } from '@/common/helpers/event-days';
+import { categoryOf, labelOf } from '@/common/helpers/event-label';
 import { eventDate, formatDay, plural } from '@/common/helpers/format';
-import { venueTerm } from '@/common/helpers/visit-words';
 import { linesInWords } from '@/common/helpers/seat-words';
-import { LONG_LIST } from '@/modules/event/constants';
-import type { EventScreenProps } from '@/modules/event/types';
-import { BatchPrices } from '@/modules/event/components/batch-prices';
+import { venueTerm } from '@/common/helpers/visit-words';
 import { About } from '@/modules/event/components/about';
+import { BatchPrices } from '@/modules/event/components/batch-prices';
 import { DateTickets } from '@/modules/event/components/date-tickets';
 import { EventFacts, EventFrame } from '@/modules/event/components/event-frame';
 import { EventVideos } from '@/modules/event/components/event-videos';
 import { GoodToKnow } from '@/modules/event/components/good-to-know';
 import { OnStage, SupportedBy } from '@/modules/event/components/on-stage';
 import { Opening } from '@/modules/event/components/opening';
-import { ReportEvent } from '@/modules/event/components/report-event';
 import { Prompt } from '@/modules/event/components/prompt';
+import { ReportEvent } from '@/modules/event/components/report-event';
 import { SeatSheet } from '@/modules/event/components/seat-sheet';
 import { SectionList } from '@/modules/event/components/section-list';
 import { SelectionBar } from '@/modules/event/components/selection-bar';
 import { Seller } from '@/modules/event/components/seller';
 import { ShareEvent } from '@/modules/event/components/share-event';
 import { TellMe } from '@/modules/event/components/tell-me';
-import { VisitGlance } from '@/modules/event/components/visit-facts';
 import { VenueMap } from '@/modules/event/components/venue-map';
+import { VisitGlance } from '@/modules/event/components/visit-facts';
 import { WaitingRoom } from '@/modules/event/components/waiting-room';
+import { LONG_LIST } from '@/modules/event/constants/seat-map';
+import { ROOM_STEP } from '@/modules/event/constants/waiting-room';
 import { opensInWords } from '@/modules/event/helpers/batches';
 import { atAGlance } from '@/modules/event/helpers/know';
+import type { EventScreenProps } from '@/modules/event/types';
 
 const scrolling = () =>
   matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -74,7 +76,7 @@ const whyNotYet = ({
   if (error?.hasMost) {
     return 'You have the most for one person';
   }
-  if (room !== null && room.step.name !== 'inside') {
+  if (room !== null && room.step.name !== ROOM_STEP.INSIDE) {
     return 'Choose when it is your turn';
   }
   return activeHold !== null ? 'Pay for the tickets you are holding first' : null;
@@ -104,7 +106,7 @@ export const EventScreen = (props: EventScreenProps) => {
     onRetryMap,
     onReport,
   } = props;
-  const closed = event.status === 'closed';
+  const closed = event.status === EVENT_STATUS.CLOSED;
   const off = event.cancelled;
   // Nobody has been to one that was called off, or has to wait for us to settle something about it
   const over = off ? null : props.over;
@@ -112,7 +114,7 @@ export const EventScreen = (props: EventScreenProps) => {
   const soldOut =
     event.sections.length > 0 &&
     event.sections.every((section) => availability[section.id]?.left === 0);
-  const inside = room?.step.name === 'inside';
+  const inside = room?.step.name === ROOM_STEP.INSIDE;
   const open = !closed && opensAt === null && (room === null || inside);
   const known = room === null || inside;
   const hasMost = error?.hasMost ?? false;
@@ -127,8 +129,8 @@ export const EventScreen = (props: EventScreenProps) => {
   // Which places are free is not known outside, but the room says when none are
   const nothingLeft =
     soldOut ||
-    room?.step.name === 'sold_out' ||
-    (room?.step.name === 'outside' && room.step.soldOut);
+    room?.step.name === ROOM_STEP.SOLD_OUT ||
+    (room?.step.name === ROOM_STEP.OUTSIDE && room.step.soldOut);
   useEffect(() => {
     // The router looks for this place while the page still loads, does not find it, and stays at the top. Whoever is further down has moved
     // there before this code came, and may be pressing something
@@ -158,7 +160,7 @@ export const EventScreen = (props: EventScreenProps) => {
         </>
       }
     >
-      <ButtonLink href={activeHold.href} tone="rani" className="max-lg:w-full">
+      <ButtonLink href={activeHold.href} tone={BUTTON_TONE.PRIMARY} className="max-lg:w-full">
         <Rupee />
         Finish paying
       </ButtonLink>
@@ -199,7 +201,7 @@ export const EventScreen = (props: EventScreenProps) => {
 
         {!holdRefused && !stopped && holding}
         {/* Once their turn is over, the waiting room says it in large letters */}
-        {going && !stopped && !off && room?.step.name !== 'over' && (
+        {going && !stopped && !off && room?.step.name !== ROOM_STEP.OVER && (
           <Prompt
             text={
               <>
@@ -301,10 +303,10 @@ export const EventScreen = (props: EventScreenProps) => {
           {hasMost && open && (
             <div className="mt-6">
               <Notice
-                tone="failed"
+                tone={NOTICE_TONE.FAILED}
                 {...error}
                 action={
-                  <ButtonLink href="/tickets" size="small">
+                  <ButtonLink href="/tickets" size={BUTTON_SIZE.SMALL}>
                     <Ticket />
                     My tickets
                   </ButtonLink>
@@ -347,7 +349,7 @@ export const EventScreen = (props: EventScreenProps) => {
           (open || closed) &&
           openSection === null && (
             <div className="mt-6">
-              <Notice tone="failed" {...error} />
+              <Notice tone={NOTICE_TONE.FAILED} {...error} />
             </div>
           )}
         {room !== null && about}

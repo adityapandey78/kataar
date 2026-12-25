@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, lt, sql } from 'drizzle-orm';
+import { CLAIM_KIND, IDEMPOTENCY_STATE } from '@/common/constants/idempotency.js';
 import { idempotencyKeys } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 
@@ -9,10 +10,10 @@ const RETENTION = sql`interval '24 hours'`;
 const ABANDONED_AFTER = sql`interval '60 seconds'`;
 
 export type Claim =
-  | { kind: 'claimed' }
-  | { kind: 'replay'; status: number; body: unknown }
-  | { kind: 'in_progress' }
-  | { kind: 'mismatch' };
+  | { kind: typeof CLAIM_KIND.CLAIMED }
+  | { kind: typeof CLAIM_KIND.REPLAY; status: number; body: unknown }
+  | { kind: typeof CLAIM_KIND.IN_PROGRESS }
+  | { kind: typeof CLAIM_KIND.MISMATCH };
 
 @Injectable()
 export class IdempotencyService {
@@ -29,22 +30,26 @@ export class IdempotencyService {
 
       const inserted = await tx
         .insert(idempotencyKeys)
-        .values({ orgId, key, requestHash, state: 'in_progress' })
+        .values({ orgId, key, requestHash, state: IDEMPOTENCY_STATE.IN_PROGRESS })
         .onConflictDoNothing()
         .returning({ key: idempotencyKeys.key });
       if (inserted.length > 0) {
-        return { kind: 'claimed' };
+        return { kind: CLAIM_KIND.CLAIMED };
       }
 
       const [row] = await tx.select().from(idempotencyKeys).where(match).for('update');
       if (!row) {
-        return { kind: 'in_progress' };
+        return { kind: CLAIM_KIND.IN_PROGRESS };
       }
       if (row.requestHash !== requestHash) {
-        return { kind: 'mismatch' };
+        return { kind: CLAIM_KIND.MISMATCH };
       }
-      if (row.state === 'completed') {
-        return { kind: 'replay', status: row.responseStatus ?? 200, body: row.responseBody };
+      if (row.state === IDEMPOTENCY_STATE.COMPLETED) {
+        return {
+          kind: CLAIM_KIND.REPLAY,
+          status: row.responseStatus ?? 200,
+          body: row.responseBody,
+        };
       }
 
       const takenOver = await tx
@@ -52,7 +57,7 @@ export class IdempotencyService {
         .set({ createdAt: sql`now()` })
         .where(and(match, lt(idempotencyKeys.createdAt, sql`now() - ${ABANDONED_AFTER}`)))
         .returning({ key: idempotencyKeys.key });
-      return takenOver.length > 0 ? { kind: 'claimed' } : { kind: 'in_progress' };
+      return takenOver.length > 0 ? { kind: CLAIM_KIND.CLAIMED } : { kind: CLAIM_KIND.IN_PROGRESS };
     });
   }
 
@@ -60,7 +65,11 @@ export class IdempotencyService {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       await tx
         .update(idempotencyKeys)
-        .set({ state: 'completed', responseStatus: status, responseBody: body ?? null })
+        .set({
+          state: IDEMPOTENCY_STATE.COMPLETED,
+          responseStatus: status,
+          responseBody: body ?? null,
+        })
         .where(and(eq(idempotencyKeys.orgId, orgId), eq(idempotencyKeys.key, key)));
     });
   }

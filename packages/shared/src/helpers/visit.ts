@@ -1,5 +1,5 @@
-import type { EventCategory } from '../constants/event.ts';
 import { type EventType, SECOND_CATEGORY } from '../constants/event-types.ts';
+import { EVENT_CATEGORY, type EventCategory } from '../constants/event.ts';
 import {
   CLASS_LEVELS,
   type Level,
@@ -7,7 +7,10 @@ import {
   OUTING_LEVELS,
   type OutingLevel,
   type Setting,
+  SETTING,
   USUALLY_INDOORS,
+  VISIT_KIND,
+  type VisitKind,
 } from '../constants/visit.ts';
 import type { Visit } from '../contracts/visit.ts';
 import { categoryOfType } from './event-types.ts';
@@ -18,20 +21,17 @@ export interface EventKind {
   category: EventCategory;
 }
 
-/** What a visitor does at an event. It decides what the organizer is asked, and in which words buyers read it. */
-export type VisitKind = 'watch' | 'take_part' | 'drop_in';
-
 const standsIn = ({ type, category }: EventKind, place: EventCategory) =>
   category === place || (type !== null && SECOND_CATEGORY[type] === place);
 
 /** People find it under Outdoor activities. */
-export const isOuting = (event: EventKind): boolean => standsIn(event, 'outdoors');
+export const isOuting = (event: EventKind): boolean => standsIn(event, EVENT_CATEGORY.OUTDOORS);
 
 export const visitKindOf = (event: EventKind): VisitKind => {
-  if (isOuting(event) || event.category === 'workshop') {
-    return 'take_part';
+  if (isOuting(event) || event.category === EVENT_CATEGORY.WORKSHOP) {
+    return VISIT_KIND.TAKE_PART;
   }
-  return standsIn(event, 'exhibition') ? 'drop_in' : 'watch';
+  return standsIn(event, EVENT_CATEGORY.EXHIBITION) ? VISIT_KIND.DROP_IN : VISIT_KIND.WATCH;
 };
 
 /** The words there are for how hard it is. None: nobody asks. */
@@ -39,7 +39,7 @@ export const levelsOf = (event: EventKind): readonly Level[] => {
   if (isOuting(event)) {
     return OUTING_LEVELS;
   }
-  return event.category === 'workshop' ? CLASS_LEVELS : [];
+  return event.category === EVENT_CATEGORY.WORKSHOP ? CLASS_LEVELS : [];
 };
 
 /** A word that was chosen for another type says nothing about this one. */
@@ -61,7 +61,7 @@ export const isListOfOutings = ({
 }: {
   category?: EventCategory | null;
   type?: EventType | null;
-}): boolean => (category ?? (type && categoryOfType(type))) === 'outdoors';
+}): boolean => (category ?? (type && categoryOfType(type))) === EVENT_CATEGORY.OUTDOORS;
 
 /** Null: nobody can tell. */
 export const settingOf = ({
@@ -72,9 +72,9 @@ export const settingOf = ({
     return setting;
   }
   if (isOuting(event)) {
-    return 'outdoors';
+    return SETTING.OUTDOORS;
   }
-  return USUALLY_INDOORS.includes(event.category) ? 'indoors' : null;
+  return USUALLY_INDOORS.includes(event.category) ? SETTING.INDOORS : null;
 };
 
 export const isForChildren = ({

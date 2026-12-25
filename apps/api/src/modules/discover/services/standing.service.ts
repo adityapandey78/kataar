@@ -4,7 +4,9 @@ import {
   cityNamed,
   type ExplorePlace,
   indiaDay,
+  LISTING_PART,
   type ListingPart,
+  PLACES_LEFT,
   TELLING_DESCRIPTION,
   weekendOf,
 } from '@kataar/shared';
@@ -79,7 +81,7 @@ export class StandingService {
           isAhead &&
           event.publishedAt !== null &&
           event.publishedAt.getTime() > now.getTime() - NEW_MS,
-        hasPlaces: left.get(event.id) !== 'none',
+        hasPlaces: left.get(event.id) !== PLACES_LEFT.NONE,
         missing: missingIn(event),
         eventsThere,
         shelves: { weekend: weekend?.days.flatMap((day) => day.events) ?? [], picked, fresh },
@@ -98,9 +100,9 @@ const missingIn = ({
   address: string | null;
 }): ListingPart[] => {
   const isThere: Record<ListingPart, boolean> = {
-    poster: posterId !== null,
-    about: aboutLength >= TELLING_DESCRIPTION,
-    address: address !== null,
+    [LISTING_PART.POSTER]: posterId !== null,
+    [LISTING_PART.ABOUT]: aboutLength >= TELLING_DESCRIPTION,
+    [LISTING_PART.ADDRESS]: address !== null,
   };
   return (Object.keys(isThere) as ListingPart[]).filter((part) => !isThere[part]);
 };

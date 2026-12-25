@@ -1,14 +1,16 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { PERMISSION } from '@kataar/shared';
 import { Trash } from '@/common/components/icons';
 import { Missing } from '@/common/components/missing';
 import { NoAccessHere } from '@/common/components/no-access';
+import { Notice } from '@/common/components/notice';
 import { Panel, RowsBlank } from '@/common/components/panel';
 import { Strokes } from '@/common/components/strokes';
 import { ActionLink, ConfirmButton, TextButton } from '@/common/components/text-button';
-import { Notice } from '@/common/components/notice';
 import { Waiting } from '@/common/components/waiting';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -26,7 +28,7 @@ import {
 const DEVELOPERS = '/dashboard/settings/developers';
 
 export const WebhookPage = ({ id }: { id: string }) => {
-  return useAccount().can('webhook.manage') ? (
+  return useAccount().can(PERMISSION.WEBHOOK_MANAGE) ? (
     <OneWebhook id={id} />
   ) : (
     <NoAccessHere to="developer settings" />
@@ -114,7 +116,7 @@ const Heading = ({
       {!enabled && (
         <p className="text-mute">Bookings made now are not sent, and are not sent later either.</p>
       )}
-      {error && <Notice tone="failed">{error}</Notice>}
+      {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
     </section>
   );
 };

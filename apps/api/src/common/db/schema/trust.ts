@@ -10,7 +10,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { REPORT_REASONS } from '@kataar/shared';
-import { ORGANIZER_CHECK_STATES, REPORT_ANSWERS } from '@/common/constants/trust.js';
+import {
+  ORGANIZER_CHECK_STATE,
+  ORGANIZER_CHECK_STATES,
+  REPORT_ANSWERS,
+} from '@/common/constants/trust.js';
 import { events } from '@/common/db/schema/catalog.js';
 import {
   operatorReads,
@@ -24,7 +28,9 @@ export const organizerChecks = pgTable(
   'organizer_checks',
   {
     orgId: tenantOrgId().primaryKey(),
-    state: text('state', { enum: ORGANIZER_CHECK_STATES }).notNull().default('waiting'),
+    state: text('state', { enum: ORGANIZER_CHECK_STATES })
+      .notNull()
+      .default(ORGANIZER_CHECK_STATE.WAITING),
     /** For the organizer, as they read it. */
     reason: text('reason'),
     askedAt: timestamp('asked_at', { withTimezone: true }).notNull(),

@@ -1,4 +1,8 @@
 import { loadScript } from '@/common/helpers/load-script';
+import {
+  PAYMENT_WINDOW_RESULT,
+  type PaymentWindowResult,
+} from '@/modules/checkout/constants/checkout';
 
 /** Only `pnpm demo` sets the variable, to open its own test window instead. */
 const SCRIPT_URL =
@@ -30,7 +34,7 @@ export const payWithRazorpay = async (payment: {
   storeName: string;
   description: string;
   email: string;
-}): Promise<'paid' | 'closed' | 'unopened'> => {
+}): Promise<PaymentWindowResult> => {
   try {
     if (!window.Razorpay) {
       await loadScript(SCRIPT_URL);
@@ -42,12 +46,12 @@ export const payWithRazorpay = async (payment: {
         name: payment.storeName,
         description: payment.description,
         prefill: { email: payment.email },
-        handler: () => resolve('paid'),
-        modal: { ondismiss: () => resolve('closed') },
+        handler: () => resolve(PAYMENT_WINDOW_RESULT.PAID),
+        modal: { ondismiss: () => resolve(PAYMENT_WINDOW_RESULT.CLOSED) },
       }).open();
     });
   } catch {
     // A blocked or broken script, most likely. Kataar itself has answered, so it is not to blame
-    return 'unopened';
+    return PAYMENT_WINDOW_RESULT.UNOPENED;
   }
 };

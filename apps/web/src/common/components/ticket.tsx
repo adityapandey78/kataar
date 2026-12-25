@@ -1,9 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { paletteFor } from '@/common/helpers/poster-seed';
-import type { TicketLine } from '@/common/types/event';
 import { BlankPoster, Poster } from '@/common/components/poster';
 import { Strokes } from '@/common/components/strokes';
 import { WhenLines } from '@/common/components/when-lines';
+import { TICKET_STOCK, type TicketStock } from '@/common/constants/looks';
+import { paletteFor } from '@/common/helpers/poster-seed';
+import type { TicketLine } from '@/common/types/event';
 
 export interface TicketEvent {
   id: string;
@@ -16,7 +17,7 @@ export interface TicketEvent {
 }
 
 /** `printed`: on coloured stock. `blank`: held, not paid for yet. `void`: cancelled. */
-export type Stock = 'printed' | 'blank' | 'void';
+export type Stock = TicketStock;
 
 /** The page's own colours, which the organizer app has a light set of. */
 const BLANK = { '--stock': 'var(--color-lifted)', '--print': 'var(--color-ink)' } as CSSProperties;
@@ -24,11 +25,11 @@ const BLANK = { '--stock': 'var(--color-lifted)', '--print': 'var(--color-ink)' 
 export const stockStyle = (eventId: string, stock: Stock): CSSProperties => {
   const ink = paletteFor(eventId);
   switch (stock) {
-    case 'printed':
+    case TICKET_STOCK.PRINTED:
       return { '--stock': ink.paper, '--print': ink.dark } as CSSProperties;
-    case 'blank':
+    case TICKET_STOCK.UNPAID:
       return BLANK;
-    case 'void':
+    case TICKET_STOCK.CANCELLED:
       return { '--stock': '#8f8b91', '--print': '#0a090b' } as CSSProperties;
   }
 };
@@ -47,7 +48,7 @@ export const TicketObject = ({
   children: ReactNode;
   className?: string;
 }) => {
-  const printed = stock === 'printed';
+  const printed = stock === TICKET_STOCK.PRINTED;
   return (
     <Paper
       style={stockStyle(event.id, stock)}

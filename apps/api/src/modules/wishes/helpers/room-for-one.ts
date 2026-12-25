@@ -1,4 +1,5 @@
 import { and, eq, inArray, ne, not } from 'drizzle-orm';
+import { WISH_ERROR } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { oneAtATime } from '@/common/db/one-at-a-time.js';
 import { type savedEvents, ticketWaits } from '@/common/db/schema/index.js';
@@ -36,6 +37,6 @@ export const roomForOne = async (
     ),
   );
   if (others >= most) {
-    throw new ConflictError('wish.too_many', full);
+    throw new ConflictError(WISH_ERROR.TOO_MANY, full);
   }
 };

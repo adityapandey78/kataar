@@ -1,6 +1,13 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, eq } from 'drizzle-orm';
-import type { CheckoutView, PaymentProviderName } from '@kataar/shared';
+import {
+  CHECKOUT_ERROR,
+  CHECKOUT_STATUS,
+  type CheckoutView,
+  type PaymentProviderName,
+  PAYMENTS_ERROR,
+  PERMISSION,
+} from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { oneRow } from '@/common/db/db.js';
 import { checkouts, holds, paymentRoutes, refunds } from '@/common/db/schema/index.js';
@@ -34,11 +41,11 @@ export class CheckoutService {
 
   /** Opens a payment for a hold, or returns the checkout already open for it (`created: false`). */
   async start(principal: Principal, holdId: string, providerName: PaymentProviderName) {
-    const buyerId = buyerScope(principal, 'sale.operate');
+    const buyerId = buyerScope(principal, PERMISSION.SALE_OPERATE);
     const provider = this.providers.find(providerName);
     if (!provider) {
       throw new DomainError(
-        'payments.provider_unavailable',
+        PAYMENTS_ERROR.PROVIDER_UNAVAILABLE,
         `Payments through ${providerName} are not available`,
       );
     }
@@ -59,7 +66,7 @@ export class CheckoutService {
         );
         if (existing.provider !== providerName) {
           throw new ConflictError(
-            'checkout.exists',
+            CHECKOUT_ERROR.EXISTS,
             'A payment for these tickets is open already. Finish that one, or wait until your time runs out.',
           );
         }
@@ -67,7 +74,7 @@ export class CheckoutService {
       }
       if (hold.totalMinor === 0) {
         throw new DomainError(
-          'checkout.nothing_to_pay',
+          CHECKOUT_ERROR.NOTHING_TO_PAY,
           'These tickets are free; claim them instead',
         );
       }
@@ -89,7 +96,7 @@ export class CheckoutService {
     });
 
     // Asked again for a checkout already past opening: answer with it as it is now.
-    if (opening.status !== 'opening') {
+    if (opening.status !== CHECKOUT_STATUS.OPENING) {
       return { checkout: await this.get(orgId, opening.id), created: false };
     }
     const clientParams = await this.openPayment(orgId, opening, provider);
@@ -100,7 +107,7 @@ export class CheckoutService {
       id: opening.id,
       holdId,
       provider: providerName,
-      status: visibleStatus('awaiting_payment', opening.expiresAt, this.clock.now()),
+      status: visibleStatus(CHECKOUT_STATUS.AWAITING_PAYMENT, opening.expiresAt, this.clock.now()),
       amountMinor: opening.amountMinor,
       currency: opening.currency,
       clientParams,
@@ -186,15 +193,19 @@ export class CheckoutService {
       }
       if (error.retryable) {
         throw new UpstreamError(
-          'payments.provider_unavailable',
+          PAYMENTS_ERROR.PROVIDER_UNAVAILABLE,
           'The payment company is not answering right now. Nothing was charged. Your tickets stay held until your time runs out, so try again in a moment.',
         );
       }
       await this.tenantDb.withTenant(orgId, async (tx) => {
         const [failed] = await tx
           .update(checkouts)
-          .set({ status: 'failed', failureReason: error.message, updatedAt: this.clock.now() })
-          .where(and(eq(checkouts.id, checkoutId), eq(checkouts.status, 'opening')))
+          .set({
+            status: CHECKOUT_STATUS.FAILED,
+            failureReason: error.message,
+            updatedAt: this.clock.now(),
+          })
+          .where(and(eq(checkouts.id, checkoutId), eq(checkouts.status, CHECKOUT_STATUS.OPENING)))
           .returning({ id: checkouts.id });
         // Frees the hold for another try or a direct sale. Not when another request opened a payment meanwhile, which somebody may be paying
         if (failed) {
@@ -202,7 +213,7 @@ export class CheckoutService {
         }
       });
       throw new UpstreamError(
-        'payments.provider_refused',
+        PAYMENTS_ERROR.PROVIDER_REFUSED,
         'The payment company could not open this payment. Nothing was charged. Try once more.',
       );
     }
@@ -213,12 +224,12 @@ export class CheckoutService {
       const [opened] = await tx
         .update(checkouts)
         .set({
-          status: 'awaiting_payment',
+          status: CHECKOUT_STATUS.AWAITING_PAYMENT,
           providerOrderRef: payment.providerOrderRef,
           clientParams: payment.clientParams,
           updatedAt: this.clock.now(),
         })
-        .where(and(eq(checkouts.id, checkoutId), eq(checkouts.status, 'opening')))
+        .where(and(eq(checkouts.id, checkoutId), eq(checkouts.status, CHECKOUT_STATUS.OPENING)))
         .returning({ clientParams: checkouts.clientParams });
       if (!opened) {
         const recorded = oneRow(

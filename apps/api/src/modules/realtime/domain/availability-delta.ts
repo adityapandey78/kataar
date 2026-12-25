@@ -1,10 +1,12 @@
 import { type AvailabilityDelta, type AvailabilityState, setFreeAt } from '@kataar/shared';
 
+const FREE_SEAT = '1';
+
 /** Turns '1011…' (one character per seat) into bits, seat 0 first: the layout Valkey's SETBIT uses. */
 export const packSeats = (free: string): Buffer => {
   const seats = Buffer.alloc(Math.ceil(free.length / 8));
   for (let index = 0; index < free.length; index++) {
-    if (free[index] === '1') {
+    if (free[index] === FREE_SEAT) {
       setFreeAt(seats, index, true);
     }
   }

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   asBuyerPays,
   type DiscoveredEvent,
+  EVENT_STATUS,
   type OtherDates,
   outingLevelOf,
   type PlacesLeft,
@@ -31,7 +32,7 @@ export const cardColumns = (now: Date) => ({
   poster: posterOf(events),
   startsAt: events.startsAt,
   endsAt: events.endsAt,
-  status: sql<'on_sale'>`${events.status}`,
+  status: sql<typeof EVENT_STATUS.ON_SALE>`${events.status}`,
   category: events.category,
   type: events.type,
   level: events.level,

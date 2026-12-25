@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { PERMISSION } from '@kataar/shared';
 import { Cross, Return } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Panel, Row, Rows } from '@/common/components/panel';
 import { ActionLink, ConfirmButton, focusLost, TextButton } from '@/common/components/text-button';
 import { LoadError, Waiting } from '@/common/components/waiting';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { formatCount, formatMoney, plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
@@ -31,7 +33,10 @@ const UNDERWAY_MS = 3_000;
 /** The way to call an event off, at the end of its page, for those who may both end it and send money back. */
 export const CancelEvent = ({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> }) => {
   const { can } = useAccount();
-  return can('catalog.write') && can('order.refund') && <Asked show={show} onChanged={onChanged} />;
+  return (
+    can(PERMISSION.CATALOG_WRITE) &&
+    can(PERMISSION.ORDER_REFUND) && <Asked show={show} onChanged={onChanged} />
+  );
 };
 
 const Asked = ({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> }) => {
@@ -87,7 +92,7 @@ const Asked = ({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> 
 /** What has become of the money of an event that is cancelled. Only for those who may see orders. */
 export const RefundsUnderway = ({ eventId }: { eventId: string }) => {
   const { can } = useAccount();
-  return can('order.read') && <Progress eventId={eventId} />;
+  return can(PERMISSION.ORDER_READ) && <Progress eventId={eventId} />;
 };
 
 const Progress = ({ eventId }: { eventId: string }) => {
@@ -133,7 +138,7 @@ const Progress = ({ eventId }: { eventId: string }) => {
           </p>
           {refunds.refused > 0 && (
             <div className="flex flex-wrap gap-x-8">
-              {can('order.refund') && (
+              {can(PERMISSION.ORDER_REFUND) && (
                 <TextButton
                   busy={busy}
                   onClick={() =>
@@ -151,7 +156,7 @@ const Progress = ({ eventId }: { eventId: string }) => {
               </ActionLink>
             </div>
           )}
-          {failure && <Notice tone="failed">{failure}</Notice>}
+          {failure && <Notice tone={NOTICE_TONE.FAILED}>{failure}</Notice>}
         </div>
       </Panel>
       {outside.count > 0 && <Outside eventId={eventId} outside={outside} />}

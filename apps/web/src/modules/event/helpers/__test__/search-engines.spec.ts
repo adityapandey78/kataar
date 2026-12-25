@@ -1,5 +1,5 @@
-import type { EventDetails, Json } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
+import type { EventDetails, Json } from '@kataar/shared';
 import { eventData, eventInOneLine } from '@/modules/event/helpers/search-engines';
 
 const section = {

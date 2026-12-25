@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/common/components/dialog';
 import { Return, Trash } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { TextButton } from '@/common/components/text-button';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { useAction } from '@/common/hooks/use-action';
 import { MapCanvas } from '@/modules/shows/components/map-canvas';
 import { MapFields } from '@/modules/shows/components/map-fields';
@@ -113,13 +114,13 @@ export const MapEditor = ({ venue }: { venue: VenueWithMap }) => {
         {/* Always there, so that a note that comes is read out */}
         <div aria-live="polite" className="contents">
           {overlaps.length > 0 && (
-            <Notice tone="careful" title="Sections on top of each other">
+            <Notice tone={NOTICE_TONE.CAREFUL} title="Sections on top of each other">
               <Overlaps pairs={overlaps} />
               Buyers may press the wrong one. Drag one of them away, or press Arrange in rows.
             </Notice>
           )}
         </div>
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-5">
           <Button
             ref={saveButton}

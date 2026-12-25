@@ -1,10 +1,16 @@
-import { WEBHOOK_EVENTS, type WebhookEvent, type WebhookMessageType } from '@kataar/shared';
+import {
+  DELIVERY_STATE,
+  WEBHOOK_EVENTS,
+  WEBHOOK_MESSAGE_TYPE,
+  type WebhookEvent,
+  type WebhookMessageType,
+} from '@kataar/shared';
 import type { Delivery, Webhook, WebhookValues } from '@/modules/settings/services/webhooks-api';
 
 export const EVENT_NAMES: Readonly<Record<WebhookMessageType, string>> = {
-  'booking.confirmed': 'Booking confirmed',
-  'booking.cancelled': 'Booking cancelled',
-  test: 'Test',
+  [WEBHOOK_MESSAGE_TYPE.BOOKING_CONFIRMED]: 'Booking confirmed',
+  [WEBHOOK_MESSAGE_TYPE.BOOKING_CANCELLED]: 'Booking cancelled',
+  [WEBHOOK_MESSAGE_TYPE.TEST]: 'Test',
 };
 
 /** Something to read. In amber when someone should look into it. */
@@ -28,7 +34,7 @@ export const howItIsDoing = (
     return { text: 'Nothing sent yet.', alert: false };
   }
   const time = when(lastDelivery.triedAt);
-  return lastDelivery.state === 'delivered'
+  return lastDelivery.state === DELIVERY_STATE.DELIVERED
     ? { text: `Last one delivered ${time}.`, alert: false }
     : { text: `Last one failed ${time}.`, alert: true };
 };
@@ -38,17 +44,17 @@ export const deliveryWords = ({ state, tries, responseStatus }: Delivery): Said 
     responseStatus === null ? 'there was no answer' : `the last answer was ${responseStatus}`;
   const counted = tries === 1 ? '1 try' : `${tries} tries`;
   switch (state) {
-    case 'waiting':
+    case DELIVERY_STATE.WAITING:
       return {
         text: tries === 0 ? 'Waiting to be sent' : `Trying again. ${counted} so far, ${answer}.`,
         alert: false,
       };
-    case 'delivered':
+    case DELIVERY_STATE.DELIVERED:
       return {
         text: `Delivered, answer ${responseStatus}${tries > 1 ? ` after ${counted}` : ''}`,
         alert: false,
       };
-    case 'failed':
+    case DELIVERY_STATE.FAILED:
       return {
         text:
           tries === 0

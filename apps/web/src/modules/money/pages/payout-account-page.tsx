@@ -1,7 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, type SubmitEvent, useState } from 'react';
-import { PAYOUT_COOLING_HOURS } from '@kataar/shared';
+import { PAYOUT_ACCOUNT_STATUS, PAYOUT_COOLING_HOURS, PERMISSION } from '@kataar/shared';
 import { Button, ButtonLink } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { NoAccess } from '@/common/components/no-access';
@@ -11,10 +11,12 @@ import { PageTitle } from '@/common/components/page-title';
 import { FieldsBlank, Panel } from '@/common/components/panel';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { BankFields, WhoFields } from '@/modules/money/components/payee-fields';
+import { ACCOUNT_SAVED } from '@/modules/money/constants/saved';
 import {
   bankOf,
   bankProblems,
@@ -40,7 +42,7 @@ import {
 } from '@/modules/money/services/payouts-api';
 
 export const PayoutAccountPage = () => {
-  return useAccount().can('payout_account.manage') ? (
+  return useAccount().can(PERMISSION.PAYOUT_ACCOUNT_MANAGE) ? (
     <Setup />
   ) : (
     <NoAccess cannot="set up payouts" who="Only an owner can." />
@@ -93,7 +95,7 @@ const NewPayee = () => {
     event.preventDefault();
     if (ready(event.currentTarget)) {
       void run(() => setUpPayouts(payeeOf(form)), setUpSays, {
-        leave: () => router.replace(`${PAYOUTS}?saved=new`),
+        leave: () => router.replace(`${PAYOUTS}?saved=${ACCOUNT_SAVED.NEW}`),
       });
     }
   };
@@ -131,7 +133,7 @@ const ChangeBank = ({ account: { accountLast4, status } }: { account: Account })
   const save = async () => {
     const says = changeSays(bankOf(form).accountNumber.slice(-4), accountLast4);
     const changed = await run(() => changeBank(bankOf(form)), says, {
-      leave: () => router.replace(`${PAYOUTS}?saved=changed`),
+      leave: () => router.replace(`${PAYOUTS}?saved=${ACCOUNT_SAVED.CHANGED}`),
     });
     if (!changed) {
       setAsking(false);
@@ -151,8 +153,8 @@ const ChangeBank = ({ account: { accountLast4, status } }: { account: Account })
       problem={failure === null ? null : whyNotChanged(failure, accountLast4)}
     >
       <p className="text-lg">The account ending {accountLast4} stays in use until you save.</p>
-      {status === 'needs_attention' && (
-        <Notice tone="careful" title="Are your bank details right already?">
+      {status === PAYOUT_ACCOUNT_STATUS.NEEDS_ATTENTION && (
+        <Notice tone={NOTICE_TONE.CAREFUL} title="Are your bank details right already?">
           Then the trouble is with your PAN or legal name. They cannot be changed here yet. Your
           money waits, and stays yours.
         </Notice>
@@ -193,7 +195,7 @@ const Form = ({
       <div className="grid gap-4">
         {problem && (
           <Notice
-            tone="failed"
+            tone={NOTICE_TONE.FAILED}
             title={problem.title}
             action={problem.look && <ButtonLink href={PAYOUTS}>Open Payouts</ButtonLink>}
           >

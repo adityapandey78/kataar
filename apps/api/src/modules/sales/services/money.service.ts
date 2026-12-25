@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { sum } from 'drizzle-orm';
-import type { MoneyView } from '@kataar/shared';
+import { type MoneyView, PERMISSION } from '@kataar/shared';
 import type { Tx } from '@/common/db/db.js';
 import { bookings } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -17,7 +17,7 @@ export class MoneyService {
   constructor(private readonly tenantDb: TenantDb) {}
 
   view(principal: Principal): Promise<MoneyView> {
-    assertCan(principal, 'order.read');
+    assertCan(principal, PERMISSION.ORDER_READ);
     return this.tenantDb.withTenant(principal.orgId, async (tx) => {
       const receipts = await receiptsByShow(tx);
       const totals = new Map<string, Total>();

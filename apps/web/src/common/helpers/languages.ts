@@ -1,26 +1,26 @@
-import type { Language } from '@kataar/shared';
+import { type Language, LANGUAGE } from '@kataar/shared';
 
 /** Written out, because Chrome has no name for some of them where Node has one (`Intl.DisplayNames` says "ks" for Kashmiri). */
 const NAMES: Readonly<Record<Language, string>> = {
-  en: 'English',
-  hi: 'Hindi',
-  as: 'Assamese',
-  bho: 'Bhojpuri',
-  bn: 'Bangla',
-  gu: 'Gujarati',
-  kn: 'Kannada',
-  kok: 'Konkani',
-  ks: 'Kashmiri',
-  ml: 'Malayalam',
-  mr: 'Marathi',
-  ne: 'Nepali',
-  or: 'Odia',
-  pa: 'Punjabi',
-  sa: 'Sanskrit',
-  sd: 'Sindhi',
-  ta: 'Tamil',
-  te: 'Telugu',
-  ur: 'Urdu',
+  [LANGUAGE.ENGLISH]: 'English',
+  [LANGUAGE.HINDI]: 'Hindi',
+  [LANGUAGE.ASSAMESE]: 'Assamese',
+  [LANGUAGE.BHOJPURI]: 'Bhojpuri',
+  [LANGUAGE.BENGALI]: 'Bangla',
+  [LANGUAGE.GUJARATI]: 'Gujarati',
+  [LANGUAGE.KANNADA]: 'Kannada',
+  [LANGUAGE.KONKANI]: 'Konkani',
+  [LANGUAGE.KASHMIRI]: 'Kashmiri',
+  [LANGUAGE.MALAYALAM]: 'Malayalam',
+  [LANGUAGE.MARATHI]: 'Marathi',
+  [LANGUAGE.NEPALI]: 'Nepali',
+  [LANGUAGE.ODIA]: 'Odia',
+  [LANGUAGE.PUNJABI]: 'Punjabi',
+  [LANGUAGE.SANSKRIT]: 'Sanskrit',
+  [LANGUAGE.SINDHI]: 'Sindhi',
+  [LANGUAGE.TAMIL]: 'Tamil',
+  [LANGUAGE.TELUGU]: 'Telugu',
+  [LANGUAGE.URDU]: 'Urdu',
 };
 export const languageName = (language: Language): string => NAMES[language];
 

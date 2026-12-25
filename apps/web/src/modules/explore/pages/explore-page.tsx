@@ -32,6 +32,7 @@ import { Elsewhere, TopShelves } from '@/modules/explore/components/shelves';
 import { TitleChoice } from '@/modules/explore/components/title-choice';
 import { TypeWords } from '@/modules/explore/components/type-words';
 import { Yours } from '@/modules/explore/components/yours';
+import { LIST_LAYOUT } from '@/modules/explore/constants/page';
 import { exploreHref, readAddress } from '@/modules/explore/helpers/address';
 import {
   categoryOfPage,
@@ -112,7 +113,7 @@ export const ExplorePage = ({ filters: answered, query, results, shelves, error 
   // An empty list says itself what can be taken away
   const chips = total === 0 ? [] : extras(filters);
   const view = viewOf(answered, results?.counts ?? null);
-  const byMonth = viewOf(filters, counts) === 'months';
+  const byMonth = viewOf(filters, counts) === LIST_LAYOUT.MONTHS;
   const now = results ? Date.parse(results.now) : opened;
   const about = aboutList(filters, now, byMonth);
   const category = categoryOfPage(filters);

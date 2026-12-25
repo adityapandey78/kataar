@@ -2,8 +2,8 @@ import { inArray, sql } from 'drizzle-orm';
 import type { HolderMailKind, MailKind, PersonMailKind } from '@/common/constants/mails.js';
 import type { Tx } from '@/common/db/db.js';
 import { moment } from '@/common/db/event-times.js';
-import { someone } from '@/common/db/someone.js';
 import { bookings, holds, mailQueue } from '@/common/db/schema/index.js';
+import { someone } from '@/common/db/someone.js';
 
 type NewMail = { orgId: string; eventId?: string; reportId?: string } & (
   | { kind: Exclude<MailKind, PersonMailKind> }

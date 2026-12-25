@@ -5,7 +5,11 @@
  */
 
 import { GST_ON_FEES_BPS } from '@kataar/shared';
-import { MAX_PLATFORM_FEE_BPS, type LedgerAccount } from '@/common/constants/ledger.js';
+import {
+  LEDGER_ACCOUNT,
+  type LedgerAccount,
+  MAX_PLATFORM_FEE_BPS,
+} from '@/common/constants/ledger.js';
 
 export interface Posting {
   account: LedgerAccount;
@@ -43,10 +47,10 @@ export const splitSale = (totalMinor: number, feeBps: number): SaleSplit => {
 export const salePostings = (totalMinor: number, feeBps: number): Posting[] => {
   const { feeMinor, gstMinor, payableMinor } = splitSale(totalMinor, feeBps);
   const postings: Posting[] = [
-    { account: 'gateway_clearing', amountMinor: totalMinor },
-    { account: 'organizer_payable', amountMinor: -payableMinor },
-    { account: 'platform_fee_revenue', amountMinor: -feeMinor },
-    { account: 'gst_payable', amountMinor: -gstMinor },
+    { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: totalMinor },
+    { account: LEDGER_ACCOUNT.ORGANIZER_PAYABLE, amountMinor: -payableMinor },
+    { account: LEDGER_ACCOUNT.PLATFORM_FEE_REVENUE, amountMinor: -feeMinor },
+    { account: LEDGER_ACCOUNT.GST_PAYABLE, amountMinor: -gstMinor },
   ];
   return postings.filter((posting) => posting.amountMinor !== 0);
 };
@@ -55,9 +59,9 @@ export const salePostings = (totalMinor: number, feeBps: number): Posting[] => {
 export const bookingFeePostings = (bookingFeeMinor: number): Posting[] => {
   const gst = Number(percentOf(BigInt(bookingFeeMinor), GST_BPS, BPS + GST_BPS));
   const postings: Posting[] = [
-    { account: 'gateway_clearing', amountMinor: bookingFeeMinor },
-    { account: 'booking_fee_revenue', amountMinor: gst - bookingFeeMinor },
-    { account: 'booking_fee_gst_payable', amountMinor: -gst },
+    { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: bookingFeeMinor },
+    { account: LEDGER_ACCOUNT.BOOKING_FEE_REVENUE, amountMinor: gst - bookingFeeMinor },
+    { account: LEDGER_ACCOUNT.BOOKING_FEE_GST_PAYABLE, amountMinor: -gst },
   ];
   return postings.filter((posting) => posting.amountMinor !== 0);
 };
@@ -68,7 +72,7 @@ export const bookingFeePostings = (bookingFeeMinor: number): Posting[] => {
  */
 const owedBack = (postings: Posting[]): Posting[] =>
   postings.map(({ account, amountMinor }) => ({
-    account: account === 'gateway_clearing' ? 'refunds_payable' : account,
+    account: account === LEDGER_ACCOUNT.GATEWAY_CLEARING ? LEDGER_ACCOUNT.REFUNDS_PAYABLE : account,
     amountMinor: -amountMinor,
   }));
 
@@ -80,16 +84,16 @@ export const bookingFeeReversalPostings = (bookingFeeMinor: number): Posting[] =
 /** A captured payment that cannot become a sale: the gateway holds it, and it is owed back to the buyer. */
 export const paymentToRefundPostings = (totalMinor: number): Posting[] => {
   return [
-    { account: 'gateway_clearing', amountMinor: totalMinor },
-    { account: 'refunds_payable', amountMinor: -totalMinor },
+    { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: totalMinor },
+    { account: LEDGER_ACCOUNT.REFUNDS_PAYABLE, amountMinor: -totalMinor },
   ];
 };
 
 /** The gateway paid a refund out: nothing is owed to the buyer any more, and the gateway holds that much less. */
 export const refundPaidPostings = (totalMinor: number): Posting[] => {
   return [
-    { account: 'refunds_payable', amountMinor: totalMinor },
-    { account: 'gateway_clearing', amountMinor: -totalMinor },
+    { account: LEDGER_ACCOUNT.REFUNDS_PAYABLE, amountMinor: totalMinor },
+    { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: -totalMinor },
   ];
 };
 
@@ -101,8 +105,8 @@ export const refundReturnedPostings = (totalMinor: number): Posting[] => {
 /** An organizer's share leaves for their bank account: we owe them less, and the gateway holds that much less. */
 export const payoutPostings = (amountMinor: number): Posting[] => {
   return [
-    { account: 'organizer_payable', amountMinor },
-    { account: 'gateway_clearing', amountMinor: -amountMinor },
+    { account: LEDGER_ACCOUNT.ORGANIZER_PAYABLE, amountMinor },
+    { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: -amountMinor },
   ];
 };
 

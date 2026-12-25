@@ -1,5 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
+import { AUDIT_ACTION, REFUND_REASON } from '@kataar/shared';
 import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { paidFor } from '@/common/db/booking-payment.js';
@@ -49,7 +50,11 @@ export class ReturnsService {
         tx,
         orgId,
         { bookingId, checkoutId },
-        { actor: auditActorFor(buyer), action: 'booking.returned', reason: 'buyer_request' },
+        {
+          actor: auditActorFor(buyer),
+          action: AUDIT_ACTION.BOOKING_RETURNED,
+          reason: REFUND_REASON.BUYER_REQUEST,
+        },
       );
     });
     if (refund) {

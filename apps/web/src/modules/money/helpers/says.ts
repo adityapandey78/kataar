@@ -1,5 +1,13 @@
-import { PAYOUT_COOLING_HOURS, PAYOUT_CURRENCY, PAYOUT_DELAY_DAYS } from '@kataar/shared';
+import {
+  PAYOUT_ACCOUNT_ERROR,
+  PAYOUT_ACCOUNT_STATUS,
+  PAYOUT_COOLING_HOURS,
+  PAYOUT_CURRENCY,
+  PAYOUT_DELAY_DAYS,
+  PAYOUTS_ERROR,
+} from '@kataar/shared';
 import type { Told } from '@/common/components/notice';
+import { SIGN } from '@/common/constants/moods';
 import { formatMoney } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import { type ApiError, isUnanswered, messageOf } from '@/common/services/api';
@@ -22,18 +30,18 @@ export const setUpSays: Says = {
   done: {
     words: 'Bank details sent to Razorpay',
     spoken: 'Bank details sent to Razorpay. You do not have to do anything now.',
-    mark: 'money',
+    mark: SIGN.MONEY,
   },
-  failed: { words: 'Bank details not sent', mark: 'alert' },
+  failed: { words: 'Bank details not sent', mark: SIGN.ALERT },
   unsure,
 };
 
 export const changeSays = (to: string, from: string): Says => {
   const whatStays = (code: string | null): string => {
     switch (code) {
-      case 'payout_account.refused':
+      case PAYOUT_ACCOUNT_ERROR.REFUSED:
         return `Still the account ending ${from}. Payouts wait ${PAYOUT_COOLING_HOURS} hours.`;
-      case 'payouts.provider_unavailable':
+      case PAYOUTS_ERROR.PROVIDER_UNAVAILABLE:
         // It may have taken the new account before it went silent
         return `Razorpay is not answering. Payouts wait ${PAYOUT_COOLING_HOURS} hours.`;
       default:
@@ -45,9 +53,9 @@ export const changeSays = (to: string, from: string): Says => {
     done: {
       words: `Payouts will go to the account ending ${to}`,
       spoken: `Payouts will go to the account ending ${to}. None leaves for ${PAYOUT_COOLING_HOURS} hours, and every owner gets an email.`,
-      mark: 'money',
+      mark: SIGN.MONEY,
     },
-    failed: ({ code }) => ({ words: whatStays(code), mark: 'alert' }),
+    failed: ({ code }) => ({ words: whatStays(code), mark: SIGN.ALERT }),
     unsure,
   };
 };
@@ -67,7 +75,7 @@ export const whyNotSent = (failure: unknown): NotTaken => {
   return {
     title: 'Bank details not sent',
     text:
-      refusal.code === 'payout_account.refused'
+      refusal.code === PAYOUT_ACCOUNT_ERROR.REFUSED
         ? `${theySaid(refusal)} Correct the details and send them again.`
         : messageOf(refusal),
   };
@@ -82,12 +90,12 @@ export const whyNotChanged = (failure: unknown, last4: string): NotTaken => {
   const title = 'Bank account not changed';
   const waits = `no payout leaves for ${PAYOUT_COOLING_HOURS} hours.`;
   switch (refusal.code) {
-    case 'payout_account.refused':
+    case PAYOUT_ACCOUNT_ERROR.REFUSED:
       return {
         title,
         text: `${theySaid(refusal)} The account ending ${last4} stays in use, but ${waits} Correct the details and send them again.`,
       };
-    case 'payouts.provider_unavailable':
+    case PAYOUTS_ERROR.PROVIDER_UNAVAILABLE:
       return {
         title: 'Razorpay is not answering',
         text: `We could not tell whether it took the new account, so ${waits} Send the details again in a moment.`,
@@ -106,7 +114,7 @@ export const savedWords = (account: Account, first: boolean): { title: string; t
     };
   }
   const text =
-    account.status === 'checking'
+    account.status === PAYOUT_ACCOUNT_STATUS.CHECKING
       ? 'Razorpay is checking them. We ask once a day, and cannot say how long it takes.'
       : `No payout leaves ${until}. After that, your money goes out by itself when it is due.`;
   return { title: 'Bank details sent', text: `${text} You do not have to do anything.` };
@@ -120,13 +128,13 @@ export const noAccountYet = (minor: number, organization: string, mayManage: boo
       minor > 0
         ? `${waiting(minor)} is waiting for you. It stays yours, but it cannot leave until we know where to send it.`
         : `Money from ticket sales can leave ${PAYOUT_DELAY_DAYS} days after an event ends. Until there is an account, it waits here and stays yours.`;
-    return { title: 'Add your bank account', text, mark: 'money' };
+    return { title: 'Add your bank account', text, mark: SIGN.MONEY };
   }
   const money = minor > 0 ? `${waiting(minor)} is waiting, and stays with ${organization}. ` : '';
   return {
     title: 'No bank account yet',
     text: `${money}Only an owner can add the account, so ask one of them.`,
-    mark: 'money',
+    mark: SIGN.MONEY,
   };
 };
 

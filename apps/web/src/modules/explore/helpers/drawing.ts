@@ -1,4 +1,5 @@
-import type { EventCategory } from '@kataar/shared';
+import { EVENT_CATEGORY, type EventCategory } from '@kataar/shared';
+import { STROKE_FOOT, type StrokeFoot } from '@/modules/explore/constants/page';
 
 // The queue takes the shape of what it is for, and moves into it the way that thing does. A shape says which pieces, [top, height] on a field
 // 40 high, stroke `i` of `n` has.
@@ -16,10 +17,10 @@ const chatter = (i: number) => 6 + Math.abs(Math.sin(i * 1.7) * 13);
 const arch = (i: number, n: number) => 1 - ((2 * i) / (n - 1) - 1) ** 2;
 
 /** "Other" has no shape. */
-export type DrawnCategory = Exclude<EventCategory, 'other'>;
+export type DrawnCategory = Exclude<EventCategory, typeof EVENT_CATEGORY.OTHER>;
 
 /** From which height of the field a stroke grows. */
-type Foot = 'floor' | 'middle' | 'ceiling' | 'edge';
+type Foot = StrokeFoot;
 /** When a stroke comes, from 0 for the first to 1 for the last. */
 type Turn = (i: number, n: number) => number;
 
@@ -46,7 +47,7 @@ const STEAM: Pieces[number] = [3, 11];
 const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
   /** A sound level that swells */
   music: {
-    foot: 'middle',
+    foot: STROKE_FOOT.MIDDLE,
     turn: across,
     shape: (i) => {
       const height = 7 + 33 * Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.31));
@@ -55,28 +56,32 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
   },
   /** A skyline, one building after another */
   nightlife: {
-    foot: 'floor',
+    foot: STROKE_FOOT.FLOOR,
     turn: inGroupsOf(4),
     shape: (i) => standing([12, 22, 16, 36, 20, 28, 14, 40, 18, 26][Math.floor(i / 4) % 10]!),
   },
   /** A smile that spreads */
   comedy: {
-    foot: 'floor',
+    foot: STROKE_FOOT.FLOOR,
     turn: across,
     shape: (i, n) => [[3 + 7 * arch(i, n), 4 + 26 * arch(i, n)]],
   },
   /** A closed curtain that opens */
   theatre: {
-    foot: 'ceiling',
+    foot: STROKE_FOOT.CEILING,
     turn: fromTheMiddle,
     before: FIELD,
     shape: (i, n) => [[0, 7 + 33 * fromTheMiddle(i, n) ** 1.6]],
   },
   /** People who step out into a wave */
-  dance: { foot: 'middle', turn: across, shape: (i) => [[13 + 13 * Math.sin(i * 0.31), 14]] },
+  dance: {
+    foot: STROKE_FOOT.MIDDLE,
+    turn: across,
+    shape: (i) => [[13 + 13 * Math.sin(i * 0.31), 14]],
+  },
   /** A garland with flags, being hung */
   festival: {
-    foot: 'ceiling',
+    foot: STROKE_FOOT.CEILING,
     turn: across,
     shape: (i) => {
       const along = (i % 10) / 9;
@@ -85,14 +90,14 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
   },
   /** A crowd that sits until the wave gets it up */
   sports: {
-    foot: 'floor',
+    foot: STROKE_FOOT.FLOOR,
     turn: across,
     before: 9,
     shape: (i) => standing(9 + 31 * Math.exp(-((((i % 40) - 26) / 4.5) ** 2))),
   },
   /** A ridge, walked along */
   outdoors: {
-    foot: 'floor',
+    foot: STROKE_FOOT.FLOOR,
     turn: across,
     shape: (i) =>
       standing(
@@ -104,13 +109,13 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
   },
   /** A weave, its threads from above and below in turn */
   workshop: {
-    foot: 'edge',
+    foot: STROKE_FOOT.EDGE,
     turn: across,
     shape: (i) => (Math.floor(i / 2) % 2 ? [[0, 27]] : [[13, 27]]),
   },
   /** Bowls, and then the steam over them */
   food: {
-    foot: 'floor',
+    foot: STROKE_FOOT.FLOOR,
     turn: across,
     shape: (i, n) => {
       const along = i % pace(n);
@@ -125,7 +130,7 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
   },
   /** Two people who talk in turn */
   talk: {
-    foot: 'edge',
+    foot: STROKE_FOOT.EDGE,
     turn: across,
     shape: (i, n) => {
       const along = (i % pace(n)) / pace(n);
@@ -137,7 +142,7 @@ const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
   },
   /** Frames on a wall, one after another */
   exhibition: {
-    foot: 'middle',
+    foot: STROKE_FOOT.MIDDLE,
     turn: (i, n) => inGroupsOf(frame(n))(i, n),
     shape: (i, n) => {
       const along = i % frame(n);
@@ -194,13 +199,13 @@ const round = (value: number, steps = 10) => Math.floor(value * steps) / steps;
 
 const originOf = (foot: Foot, top: number, height: number): number => {
   switch (foot) {
-    case 'floor':
+    case STROKE_FOOT.FLOOR:
       return FIELD;
-    case 'middle':
+    case STROKE_FOOT.MIDDLE:
       return FIELD / 2;
-    case 'ceiling':
+    case STROKE_FOOT.CEILING:
       return 0;
-    case 'edge':
+    case STROKE_FOOT.EDGE:
       if (top === 0) {
         return 0;
       }

@@ -1,6 +1,13 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
-import { SHOW_LISTS, SHOW_OVER_AFTER_HOURS, type ShowListName } from '@kataar/shared';
+import {
+  GROUP_EVENTS_BY,
+  PERMISSION,
+  SHOW_LIST,
+  SHOW_LISTS,
+  SHOW_OVER_AFTER_HOURS,
+  type ShowListName,
+} from '@kataar/shared';
 import { CreateEvent } from '@/common/components/create-event';
 import { Empty } from '@/common/components/empty';
 import { Copy, Pin, Ticket } from '@/common/components/icons';
@@ -12,6 +19,7 @@ import { ShowRow, ShowRowsBlank } from '@/common/components/show-row';
 import { Tabs } from '@/common/components/tabs';
 import { ActionLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { EMPTY_REASON } from '@/common/constants/looks';
 import { useAccount } from '@/common/hooks/use-account';
 import { useList } from '@/common/hooks/use-list';
 import { allShowsQuestion } from '@/common/services/sales';
@@ -19,30 +27,37 @@ import { allShowsQuestion } from '@/common/services/sales';
 const LISTS: Readonly<
   Record<
     ShowListName,
-    { name: string; empty: { title: string; line: 'none' | 'full'; children: string } }
+    {
+      name: string;
+      empty: {
+        title: string;
+        line: typeof EMPTY_REASON.NOTHING_YET | typeof EMPTY_REASON.ALL_DONE;
+        children: string;
+      };
+    }
   >
 > = {
-  upcoming: {
+  [SHOW_LIST.UPCOMING]: {
     name: 'Coming up',
     empty: {
       title: 'Nothing coming up',
-      line: 'none',
+      line: EMPTY_REASON.NOTHING_YET,
       children: 'Events that are on sale stand here until they are over.',
     },
   },
-  draft: {
+  [SHOW_LIST.DRAFT]: {
     name: 'Drafts',
     empty: {
       title: 'No drafts',
-      line: 'full',
+      line: EMPTY_REASON.ALL_DONE,
       children: 'An event you save without putting it on sale waits here.',
     },
   },
-  over: {
+  [SHOW_LIST.OVER]: {
     name: 'Over',
     empty: {
       title: 'Nothing is over yet',
-      line: 'none',
+      line: EMPTY_REASON.NOTHING_YET,
       children: `Events move here ${SHOW_OVER_AFTER_HOURS} hours after they end.`,
     },
   },
@@ -51,7 +66,7 @@ const LISTS: Readonly<
 export const ShowsPage = () => {
   const { can } = useAccount();
   const asked = useSearchParams().get('when');
-  const when = SHOW_LISTS.find((list) => list === asked) ?? 'upcoming';
+  const when = SHOW_LISTS.find((list) => list === asked) ?? SHOW_LIST.UPCOMING;
   return (
     <Page>
       <PageTitle>Events</PageTitle>
@@ -60,7 +75,7 @@ export const ShowsPage = () => {
           <Pin />
           Venues
         </ActionLink>
-        {can('order.read') && (
+        {can(PERMISSION.ORDER_READ) && (
           <ActionLink href="/dashboard/shows/box-office">
             <Ticket />
             Box office
@@ -71,7 +86,7 @@ export const ShowsPage = () => {
         label="Which events"
         tabs={SHOW_LISTS.map((list) => ({
           name: LISTS[list].name,
-          href: list === 'upcoming' ? '/dashboard/shows' : `/dashboard/shows?when=${list}`,
+          href: list === SHOW_LIST.UPCOMING ? '/dashboard/shows' : `/dashboard/shows?when=${list}`,
           current: list === when,
         }))}
       />
@@ -82,7 +97,7 @@ export const ShowsPage = () => {
 
 const ShowList = ({ when }: { when: ShowListName }) => {
   const { can } = useAccount();
-  const list = useList(allShowsQuestion(when, { group: 'series' }));
+  const list = useList(allShowsQuestion(when, { group: GROUP_EVENTS_BY.SERIES }));
   const { pages, error, reload } = list;
   const [first] = pages;
   const shows = pages.flatMap((page) => page.shows);
@@ -99,7 +114,7 @@ const ShowList = ({ when }: { when: ShowListName }) => {
         <div className="border-t border-line pt-10">
           <Empty
             {...LISTS[when].empty}
-            action={when === 'upcoming' && can('catalog.write') && <CreateEvent />}
+            action={when === SHOW_LIST.UPCOMING && can(PERMISSION.CATALOG_WRITE) && <CreateEvent />}
           />
         </div>
       )}
@@ -112,7 +127,7 @@ const ShowList = ({ when }: { when: ShowListName }) => {
                 show={show}
                 now={first.now}
                 action={
-                  can('catalog.write') &&
+                  can(PERMISSION.CATALOG_WRITE) &&
                   !show.isPass && (
                     <ActionLink
                       href={`/dashboard/shows/new?from=${show.id}`}

@@ -5,6 +5,7 @@ import type { Redis } from 'ioredis';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
+import { MAIL_KIND } from '@/common/constants/mails.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MailService } from '@/common/mail/mail.service.js';
@@ -43,7 +44,7 @@ import { AUTH, type Auth, createAuth, valkeyStorage } from '@/modules/auth/servi
           audit: (orgId, event) => audit.recordForOrg(orgId, event),
           renamed: (orgId) =>
             tenantDb.withTenant(orgId, (tx) =>
-              queueMail(tx, clock.now(), { kind: 'kataar.store_changed', orgId }),
+              queueMail(tx, clock.now(), { kind: MAIL_KIND.KATAAR_STORE_CHANGED, orgId }),
             ),
         }),
     },

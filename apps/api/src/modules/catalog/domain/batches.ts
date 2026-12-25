@@ -1,4 +1,11 @@
-import { type BatchChange, hasOpenedOnline, salesEndOf, type TicketBatch } from '@kataar/shared';
+import {
+  BATCH_CHANGE,
+  BATCH_ERROR,
+  type BatchChange,
+  hasOpenedOnline,
+  salesEndOf,
+  type TicketBatch,
+} from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type { EventTimes, SectionLimit } from '@/modules/catalog/domain/event-rules.js';
 
@@ -24,7 +31,7 @@ export const validateBatches = (
   }
   if (new Set(batches.map(({ name }) => name.toLowerCase())).size < batches.length) {
     throw new DomainError(
-      'batch.duplicate_name',
+      BATCH_ERROR.DUPLICATE_NAME,
       `Two batches of "${type.name}" have the same name. Buyers have to tell them apart.`,
     );
   }
@@ -32,24 +39,24 @@ export const validateBatches = (
     const { name, priceMinor } = batch;
     if (!Number.isSafeInteger(priceMinor) || priceMinor < 0) {
       throw new DomainError(
-        'batch.invalid_price',
+        BATCH_ERROR.INVALID_PRICE,
         `"${name}" needs a whole, non-negative price in minor units`,
       );
     }
     if (priceMinor < (batches[index - 1]?.priceMinor ?? 0)) {
       throw new DomainError(
-        'batch.price_falls',
+        BATCH_ERROR.PRICE_FALLS,
         `"${name}" costs less than the batch before it. Whoever buys first never pays more than those who wait.`,
       );
     }
     if (batch !== last && batch.endsAt === null && batch.quantity === null) {
       throw new DomainError(
-        'batch.never_over',
+        BATCH_ERROR.NEVER_OVER,
         `"${name}" needs an end or a number of tickets, or the next batch never opens.`,
       );
     }
-    const mayChange = changes[index] ?? 'all';
-    if (mayChange === 'nothing') {
+    const mayChange = changes[index] ?? BATCH_CHANGE.ALL;
+    if (mayChange === BATCH_CHANGE.NOTHING) {
       continue;
     }
     // One with a number can sell out long before its end. And the times of one that is on sale may not stand in the way of one that has only its own left to change
@@ -57,19 +64,20 @@ export const validateBatches = (
       .slice(0, index)
       .filter(
         ({ quantity }, before) =>
-          !hasOpenedOnline(changes[before] ?? 'all') || (quantity === null && mayChange === 'all'),
+          !hasOpenedOnline(changes[before] ?? BATCH_CHANGE.ALL) ||
+          (quantity === null && mayChange === BATCH_CHANGE.ALL),
       );
     assertInTime(batch, ahead);
     if (endsBeforeSales(batch, sales)) {
       throw new DomainError(
-        'batch.ends_before_sales',
+        BATCH_ERROR.ENDS_BEFORE_SALES,
         `"${name}" of "${type.name}" ends before sales open, so nobody could buy it. Give it a later end first.`,
         { batch: name, ticketType: type.name },
       );
     }
     if (isAfter(batch, sales.endsAt)) {
       throw new DomainError(
-        'batch.after_sales',
+        BATCH_ERROR.AFTER_SALES,
         `"${name}" goes on after online sales have ended. Choose earlier times.`,
         { batch: name, ticketType: type.name },
       );
@@ -77,19 +85,19 @@ export const validateBatches = (
   }
   if (last.endsAt !== null) {
     throw new DomainError(
-      'batch.last_ends',
+      BATCH_ERROR.LAST_ENDS,
       `"${last.name}" is the last batch, so it sells what is left and has no end.`,
     );
   }
   if (last.quantity !== null) {
     throw new DomainError(
-      'batch.last_has_number',
+      BATCH_ERROR.LAST_HAS_NUMBER,
       `"${last.name}" is the last batch, so it sells what is left and has no number.`,
     );
   }
   if (last.priceMinor !== type.priceMinor) {
     throw new DomainError(
-      'batch.last_price',
+      BATCH_ERROR.LAST_PRICE,
       `The price of "${type.name}" is that of its last batch. Send the same for both.`,
     );
   }
@@ -131,7 +139,7 @@ export const assertBatchesFollow = (
   const { name, ticketType } = late;
   const tickets = `"${ticketType}"${isPass ? ' of the pass for all dates' : ''}`;
   throw new DomainError(
-    'batch.cannot_follow',
+    BATCH_ERROR.CANNOT_FOLLOW,
     `Online sales would end before the batch "${name}" of ${tickets} has opened or ended. Change that batch first, or choose a later date.`,
     { batch: name, ticketType, isPass },
   );
@@ -145,26 +153,26 @@ export const assertEndsToCome = (
   for (const [index, { name, endsAt }] of batches.entries()) {
     const change = changes[index]!;
     const endsNow = endNow[index]!;
-    const isOnSale = change === 'quantity_and_end';
+    const isOnSale = change === BATCH_CHANGE.QUANTITY_AND_END;
     if (endsNow && !isOnSale) {
       throw new DomainError(
-        'batch.not_on_sale',
+        BATCH_ERROR.NOT_ON_SALE,
         `"${name}" is not on sale, so it cannot end now.`,
         { batch: name },
       );
     }
-    if (endsNow || change === 'nothing' || endsAt === null || endsAt > now) {
+    if (endsNow || change === BATCH_CHANGE.NOTHING || endsAt === null || endsAt > now) {
       continue;
     }
     if (isOnSale) {
       throw new DomainError(
-        'batch.end_has_passed',
+        BATCH_ERROR.END_HAS_PASSED,
         `The new end of "${name}" has passed already. Choose a later one, or end it now.`,
         { batch: name },
       );
     }
     throw new DomainError(
-      'batch.over_before_it_opens',
+      BATCH_ERROR.OVER_BEFORE_IT_OPENS,
       `"${name}" would be over before it opens. Choose a later end.`,
       { batch: name },
     );
@@ -186,7 +194,7 @@ export const assertFewerThanPlaces = (
   const counted = batches.reduce((sum, { quantity }) => sum + (quantity ?? 0), 0);
   if (counted > 0 && counted >= places) {
     throw new DomainError(
-      'batch.too_many',
+      BATCH_ERROR.TOO_MANY,
       `The batches of "${type.name}" have ${counted} tickets, and there are ${places} places. Leave some for the last batch.`,
       { places },
     );
@@ -198,7 +206,7 @@ const assertInTime = ({ name, opensAt, endsAt }: TicketBatch, before: TicketBatc
   const openings = before.flatMap((batch) => batch.opensAt ?? []);
   if (opensAt && openings.some((earlier) => earlier >= opensAt)) {
     throw new DomainError(
-      'batch.out_of_order',
+      BATCH_ERROR.OUT_OF_ORDER,
       `"${name}" opens before the batch ahead of it. Batches open one after the other.`,
       { batch: name },
     );
@@ -210,7 +218,7 @@ const assertInTime = ({ name, opensAt, endsAt }: TicketBatch, before: TicketBatc
   ];
   if (endsAt && mustBePast.some((earlier) => earlier >= endsAt)) {
     throw new DomainError(
-      'batch.over_before_it_opens',
+      BATCH_ERROR.OVER_BEFORE_IT_OPENS,
       `"${name}" would be over before it opens. Choose a later end.`,
       { batch: name },
     );

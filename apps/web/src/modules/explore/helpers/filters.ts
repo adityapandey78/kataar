@@ -2,9 +2,11 @@ import {
   ASKED_SETTINGS,
   categoryOfType,
   cityNamed,
+  DISCOVER_SORT,
   DISCOVER_SORTS,
   type DiscoverSort,
   EVENT_CATEGORIES,
+  EVENT_CATEGORY,
   EVENT_TYPES,
   type EventCategory,
   isListOfOutings,
@@ -28,9 +30,11 @@ import {
 import { languageName } from '@/common/helpers/languages';
 import {
   type Filters,
+  NAMED_DAY,
   NAMED_DAYS,
   type NamedDays,
   type Price,
+  PRICE,
   PRICES,
 } from '@/modules/explore/types';
 
@@ -50,7 +54,7 @@ export const NO_FILTERS: Filters = {
   forChildren: false,
   level: null,
   picked: false,
-  sort: 'soonest',
+  sort: DISCOVER_SORT.SOONEST,
 };
 
 /** The category that this list is about, also when it is about one type of it. */
@@ -81,7 +85,7 @@ export const parseFilters = (address: Asked): Filters => {
     forChildren: read('children') === YES,
     level: known(OUTING_LEVELS, read('level')),
     picked: read('picked') === YES,
-    sort: known(DISCOVER_SORTS, read('sort')) ?? 'soonest',
+    sort: known(DISCOVER_SORTS, read('sort')) ?? DISCOVER_SORT.SOONEST,
   };
 };
 
@@ -141,7 +145,7 @@ export const writeFilters = ({
   if (picked) {
     address.set('picked', YES);
   }
-  if (sort !== 'soonest') {
+  if (sort !== DISCOVER_SORT.SOONEST) {
     address.set('sort', sort);
   }
   return address;
@@ -186,8 +190,8 @@ export const discoverQuery = (
   // A list of one day is where the rest of that day stands
   const isOneDay = days !== null && days.from === days.to;
   // Outings stand by weekend and festivals by month, which have all of them
-  const isByDay = !isListOfOutings({ category, type }) && category !== 'festival';
-  if (sort === 'soonest' && isByDay && !isOneDay) {
+  const isByDay = !isListOfOutings({ category, type }) && category !== EVENT_CATEGORY.FESTIVAL;
+  if (sort === DISCOVER_SORT.SOONEST && isByDay && !isOneDay) {
     query.set('perDay', String(EVENTS_OF_DAY));
   }
   if (price) {
@@ -212,7 +216,7 @@ export const discoverQuery = (
 };
 
 /** The most a ticket may cost then. */
-export const mostMinor = (price: Price): number => (price === 'free' ? 0 : Number(price) * 100);
+export const mostMinor = (price: Price): number => (price === PRICE.FREE ? 0 : Number(price) * 100);
 
 const daysAsked = (when: Filters['when'], now: number): DayRange | null =>
   typeof when === 'string' ? daysOf(when, now) : when;
@@ -227,19 +231,19 @@ const SUNDAY = 6;
 export const daysOf = (when: NamedDays, now: number): DayRange => {
   const today = todayIn('Asia/Kolkata', now);
   switch (when) {
-    case 'today':
+    case NAMED_DAY.TODAY:
       return { from: today, to: today };
-    case 'tomorrow':
+    case NAMED_DAY.TOMORROW:
       return { from: addDays(today, 1), to: addDays(today, 1) };
-    case 'weekend': {
+    case NAMED_DAY.WEEKEND: {
       const days = weekendOf(today);
       return { from: days[0]!, to: days.at(-1)! };
     }
-    case 'next-weekend': {
+    case NAMED_DAY.NEXT_WEEKEND: {
       const saturday = addDays(today, SUNDAY - weekday(today) + 6);
       return { from: saturday, to: addDays(saturday, 1) };
     }
-    case 'week':
+    case NAMED_DAY.WEEK:
       return { from: today, to: addDays(today, 6) };
   }
 };
@@ -257,23 +261,23 @@ export const knownCity = (city: string | null, withEvents: { name: string }[]): 
 };
 
 export const WHEN_NAMES: Readonly<Record<NamedDays, string>> = {
-  today: 'Today',
-  tomorrow: 'Tomorrow',
-  weekend: 'This weekend',
-  'next-weekend': 'Next weekend',
-  week: 'Next 7 days',
+  [NAMED_DAY.TODAY]: 'Today',
+  [NAMED_DAY.TOMORROW]: 'Tomorrow',
+  [NAMED_DAY.WEEKEND]: 'This weekend',
+  [NAMED_DAY.NEXT_WEEKEND]: 'Next weekend',
+  [NAMED_DAY.WEEK]: 'Next 7 days',
 };
 export const PRICE_NAMES: Readonly<Record<Price, string>> = {
-  free: 'Free',
-  '500': 'Up to ₹500',
-  '1000': 'Up to ₹1,000',
-  '2500': 'Up to ₹2,500',
+  [PRICE.FREE]: 'Free',
+  [PRICE.UP_TO_500]: 'Up to ₹500',
+  [PRICE.UP_TO_1000]: 'Up to ₹1,000',
+  [PRICE.UP_TO_2500]: 'Up to ₹2,500',
 };
 
 export const SORT_NAMES: Readonly<Record<DiscoverSort, string>> = {
-  soonest: 'Soonest first',
-  price: 'Lowest price first',
-  new: 'Newly added',
+  [DISCOVER_SORT.SOONEST]: 'Soonest first',
+  [DISCOVER_SORT.PRICE]: 'Lowest price first',
+  [DISCOVER_SORT.NEW]: 'Newly added',
 };
 
 export interface SetFilter {

@@ -1,5 +1,6 @@
 import {
   MIN_PAYOUT_MINOR,
+  PAYOUT_ACCOUNT_STATUS,
   PAYOUT_COOLING_HOURS,
   PAYOUT_DELAY_DAYS,
   type PayoutAccountStatus,
@@ -25,7 +26,7 @@ export const isCooling = ({ changedAt }: { changedAt: Date }, now: Date): boolea
 export const canReceive = (
   account: { status: PayoutAccountStatus; changedAt: Date },
   now: Date,
-): boolean => account.status === 'active' && !isCooling(account, now);
+): boolean => account.status === PAYOUT_ACCOUNT_STATUS.ACTIVE && !isCooling(account, now);
 
 /**
  * What to pay for the events that are due. An event refunded after its payout owes money back, which the others make up

@@ -7,6 +7,7 @@ import { DropMenu } from '@/common/components/controls';
 import { type Icon as IconType, Leave, Search, Swap, Ticket } from '@/common/components/icons';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { ActionLink } from '@/common/components/text-button';
+import { BUTTON_SIZE } from '@/common/constants/looks';
 import { SIGNED_OUT } from '@/common/helpers/account-says';
 import { signInPath } from '@/common/helpers/sign-in-path';
 import { forgetPerson } from '@/common/helpers/this-device';
@@ -85,7 +86,7 @@ export const Shell = ({ store, isSecret = false, children }: Props) => {
               // Its place is kept while nobody knows, and nobody who is signed in sees it for a moment
               <ButtonLink
                 href={signInPath(store?.slug ?? null, here)}
-                size="small"
+                size={BUTTON_SIZE.SMALL}
                 className={signedOut ? '' : 'invisible'}
               >
                 Sign in
@@ -171,7 +172,7 @@ const AccountMenu = ({ email }: { email: string }) => {
               {error}
             </p>
           )}
-          <Button size="small" className="w-full" busy={busy} onClick={signOut}>
+          <Button size={BUTTON_SIZE.SMALL} className="w-full" busy={busy} onClick={signOut}>
             <Leave />
             Sign out
           </Button>

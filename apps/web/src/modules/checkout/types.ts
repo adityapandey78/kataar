@@ -1,12 +1,10 @@
 import type { CheckoutView, HoldView, Json, RefundStatus } from '@kataar/shared';
 import type { EventDetails, EventSummary, TicketLine } from '@/common/types/event';
+import type { CheckoutState } from '@/modules/checkout/constants/checkout';
 import type { Problem } from '@/modules/checkout/helpers/says';
 
 export type Hold = Json<HoldView>;
 export type Checkout = Json<CheckoutView>;
-
-/** What Razorpay's window last said. `paid` is not proof: the tickets come once its signed message has reached the API. */
-export type PaymentWindow = 'closed' | 'open' | 'paid';
 
 export interface CheckoutScreenProps {
   storeSlug: string;
@@ -26,7 +24,7 @@ export interface CheckoutScreenProps {
    * paid, and the API has not heard yet. `confirmed`: tickets issued. `expired`: time ran out. `refunding`: paid too late, money is
    * going back, or already has: `refund` says which. `cancelled`: the organizer refunded the order afterwards, or called off the event.
    */
-  state: 'ready' | 'paying' | 'confirming' | 'confirmed' | 'expired' | 'refunding' | 'cancelled';
+  state: CheckoutState;
   refund: RefundStatus;
   /** A payment was begun, so the API does not let these tickets go before the time runs out. */
   started: boolean;

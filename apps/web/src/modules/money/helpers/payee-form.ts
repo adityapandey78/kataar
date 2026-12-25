@@ -1,5 +1,6 @@
 import {
   ACCOUNT_NUMBER_PATTERN,
+  BUSINESS_TYPE,
   BUSINESS_TYPES,
   type BusinessType,
   IFSC_PATTERN,
@@ -14,18 +15,18 @@ export type PayeeForm = typeof EMPTY_PAYEE;
 export type Problems<T> = Partial<Record<keyof T, string>>;
 
 export const BUSINESS_NAMES: Readonly<Record<BusinessType, string>> = {
-  individual: 'One person',
-  proprietorship: 'Proprietorship',
-  partnership: 'Partnership',
-  llp: 'LLP',
-  private_limited: 'Private limited company',
-  public_limited: 'Public limited company',
-  trust: 'Trust',
-  society: 'Society',
-  ngo: 'NGO',
-  educational_institutes: 'School or college',
-  not_yet_registered: 'Not registered yet',
-  other: 'Something else',
+  [BUSINESS_TYPE.INDIVIDUAL]: 'One person',
+  [BUSINESS_TYPE.PROPRIETORSHIP]: 'Proprietorship',
+  [BUSINESS_TYPE.PARTNERSHIP]: 'Partnership',
+  [BUSINESS_TYPE.LLP]: 'LLP',
+  [BUSINESS_TYPE.PRIVATE_LIMITED]: 'Private limited company',
+  [BUSINESS_TYPE.PUBLIC_LIMITED]: 'Public limited company',
+  [BUSINESS_TYPE.TRUST]: 'Trust',
+  [BUSINESS_TYPE.SOCIETY]: 'Society',
+  [BUSINESS_TYPE.NGO]: 'NGO',
+  [BUSINESS_TYPE.EDUCATIONAL_INSTITUTES]: 'School or college',
+  [BUSINESS_TYPE.NOT_YET_REGISTERED]: 'Not registered yet',
+  [BUSINESS_TYPE.OTHER]: 'Something else',
 };
 
 /** As the API reads them: spaces and small letters do not matter. */

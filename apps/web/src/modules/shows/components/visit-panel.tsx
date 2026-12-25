@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { EventKind, Visit } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { Panel } from '@/common/components/panel';
+import { NOTICE_TONE } from '@/common/constants/looks';
 import { useAction } from '@/common/hooks/use-action';
 import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
 import { VisitFields } from '@/modules/shows/components/visit-fields';
@@ -81,7 +82,7 @@ export const VisitPanel = ({ name, event, mayChange, asked, onSave }: Props) => 
         <p className="text-mute">
           Whoever has a ticket already is not told. Write to them about anything that matters.
         </p>
-        {error && <Notice tone="failed">{error}</Notice>}
+        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
         <SaveOrCancel busy={busy} disabled={!isEmpty(wrong)} onCancel={stop} />
       </form>
     </Panel>

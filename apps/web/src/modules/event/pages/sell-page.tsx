@@ -1,12 +1,16 @@
 'use client';
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  HOLD_ERROR,
   isFreeAt,
   MAX_BUYER_NAME,
   PAID_BY,
+  PAID_BY_OPTIONS,
   type PaidBy,
+  PERMISSION,
   type PriceChange,
   referenceOf,
+  SECTION_KIND,
 } from '@kataar/shared';
 import { Button } from '@/common/components/button';
 import { CancelOrder } from '@/common/components/cancel-order';
@@ -22,6 +26,10 @@ import { PrintTickets } from '@/common/components/print-tickets';
 import { ActionLink, BackLink } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
 import { WhenLines } from '@/common/components/when-lines';
+import { BUTTON_NAME } from '@/common/constants/buttons';
+import { KEYBOARD_KEY } from '@/common/constants/keyboard';
+import { BUTTON_TONE, NOTICE_TONE } from '@/common/constants/looks';
+import { MOOD } from '@/common/constants/moods';
 import { eventDate, formatPrice, plural } from '@/common/helpers/format';
 import { PAID_BY_NAMES } from '@/common/helpers/order-words';
 import { placeSections } from '@/common/helpers/seat-geometry';
@@ -76,12 +84,12 @@ const BOX_OFFICE = '/dashboard/shows/box-office';
 /** The latest of this visit. All of them are under Orders. */
 const LISTED = 5;
 /** The places are no longer held, so the sale starts over. */
-const GONE: ReadonlySet<string | null> = new Set(['hold.expired', 'hold.not_active']);
+const GONE: ReadonlySet<string | null> = new Set([HOLD_ERROR.EXPIRED, HOLD_ERROR.NOT_ACTIVE]);
 
 type Sold = Held & { paidBy: PaidBy; cancelled?: true };
 
 export const SellPage = ({ eventId }: { eventId: string }) => {
-  return useAccount().can('sale.operate') ? (
+  return useAccount().can(PERMISSION.SALE_OPERATE) ? (
     <Loaded eventId={eventId} />
   ) : (
     <NoAccess cannot="sell at the box office" />
@@ -156,12 +164,12 @@ const Counter = ({
   const [held, setHeld] = useState<Held | null>(null);
   const [sales, setSales] = useState<Sold[]>([]);
   /** At a door nearly everybody pays like the one before them. */
-  const [usual, setUsual] = useState<PaidBy>('cash');
+  const [usual, setUsual] = useState<PaidBy>(PAID_BY.CASH);
   const { busy, run } = useAction();
 
   /** Where the number keys count: the standing section that was used last. */
   const [counted, setCounted] = useState(
-    () => event.sections.find(({ kind }) => kind === 'general_admission')?.id,
+    () => event.sections.find(({ kind }) => kind === SECTION_KIND.GENERAL_ADMISSION)?.id,
   );
   const digits = useRef('');
   /** Sent again with the same key it has to be the same request, whatever the tickets cost by now. */
@@ -270,7 +278,7 @@ const Counter = ({
         if (failure instanceof ApiError) {
           attempt.current = null;
         }
-        if (failure instanceof ApiError && failure.code === 'hold.price_changed') {
+        if (failure instanceof ApiError && failure.code === HOLD_ERROR.PRICE_CHANGED) {
           const now = failure.details as unknown as PriceChange;
           setQuote({ selection, totalMinor: now.totalMinor });
           setTold(
@@ -286,7 +294,7 @@ const Counter = ({
         }
         setTold(
           isUnanswered(failure)
-            ? { title: 'We could not tell', text: says.unsure!.reason, mark: 'oops' }
+            ? { title: 'We could not tell', text: says.unsure!.reason, mark: MOOD.OOPS }
             : whyNotHeld(failure, event),
         );
         throw failure;
@@ -381,7 +389,7 @@ const Counter = ({
             )}
             {told && openSectionId === null && (
               <div className="mt-6">
-                <Notice tone="failed" {...told} />
+                <Notice tone={NOTICE_TONE.FAILED} {...told} />
               </div>
             )}
             {/* The sheet has one of its own */}
@@ -462,7 +470,7 @@ const Counter = ({
                             ...sale,
                             reference: referenceOf(sale.id),
                             tickets: sale.lines.length,
-                            totalMinor: sale.paidBy === 'free' ? 0 : sale.totalMinor,
+                            totalMinor: sale.paidBy === PAID_BY.FREE ? 0 : sale.totalMinor,
                           }}
                           onDone={() =>
                             setSales((all) =>
@@ -500,7 +508,9 @@ interface PaymentProps {
 /** The places are safe, so the money can be taken. Enter sells, the arrow keys choose how it was paid. */
 const Payment = ({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProps) => {
   const isFree = held.totalMinor === 0;
-  const [paidBy, setPaidBy] = useState<PaidBy>(isFree || usual !== 'free' ? usual : 'cash');
+  const [paidBy, setPaidBy] = useState<PaidBy>(
+    isFree || usual !== PAID_BY.FREE ? usual : PAID_BY.CASH,
+  );
   /** What was sent and may be sold, though no answer came. From then on nothing can be changed or let go: only the API knows, so the button asks it. */
   const [asked, setAsked] = useState<Sale | null>(null);
   const { busy, pressed, error, run } = useAction();
@@ -533,7 +543,7 @@ const Payment = ({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProp
             onGone({
               title: 'Not sold',
               text: 'Time ran out, and the tickets went back on sale. Hold them again. If you have the money already, do not take it twice.',
-              mark: 'pity',
+              mark: MOOD.PITY,
             });
           }
           setAsked(mayBeSold(failure, asked !== null) ? sale : null);
@@ -555,15 +565,17 @@ const Payment = ({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProp
         }
       }}
       // A key that is held down has held the tickets. Selling them takes a press of its own
-      onKeyDown={(press) => press.repeat && press.key === 'Enter' && press.preventDefault()}
+      onKeyDown={(press) =>
+        press.repeat && press.key === KEYBOARD_KEY.ENTER && press.preventDefault()
+      }
       className="grid gap-7"
     >
       <div>
         <h2 id="payment" className="text-2xl font-bold tracking-[-0.02em] lg:text-3xl">
-          {way === 'free' ? 'Give the tickets' : 'Take the payment'}
+          {way === PAID_BY.FREE ? 'Give the tickets' : 'Take the payment'}
         </h2>
         <p className="display figures mt-5 text-[clamp(4rem,20vw,6rem)]">
-          {way === 'free' ? 'Free' : formatPrice(held.totalMinor, held.currency)}
+          {way === PAID_BY.FREE ? 'Free' : formatPrice(held.totalMinor, held.currency)}
         </p>
         <p className="mt-3 text-lg">
           {plural(count, 'ticket')}: {linesInWords(held.lines)}
@@ -574,7 +586,7 @@ const Payment = ({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProp
         <fieldset ref={ways} disabled={asked !== null} className="min-w-0">
           <legend className="mb-2.5 font-semibold">Paid by</legend>
           <div className="flex flex-wrap gap-2">
-            {PAID_BY.map((one) => (
+            {PAID_BY_OPTIONS.map((one) => (
               <label key={one} className="chip">
                 <input
                   type="radio"
@@ -609,13 +621,17 @@ const Payment = ({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProp
         />
       </fieldset>
       {error && (
-        <Notice tone="failed" title={asked ? 'We could not tell' : 'Not sold'} text={error} />
+        <Notice
+          tone={NOTICE_TONE.FAILED}
+          title={asked ? 'We could not tell' : 'Not sold'}
+          text={error}
+        />
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button
           ref={sell}
           type="submit"
-          busy={busy && pressed !== 'letGo'}
+          busy={busy && pressed !== BUTTON_NAME.LET_GO}
           disabled={busy}
           className="max-sm:w-full"
         >
@@ -623,12 +639,12 @@ const Payment = ({ held, timezone, usual, onSold, onLetGo, onGone }: PaymentProp
         </Button>
         {!asked && (
           <Button
-            tone="quiet"
-            busy={busy && pressed === 'letGo'}
+            tone={BUTTON_TONE.QUIET}
+            busy={busy && pressed === BUTTON_NAME.LET_GO}
             disabled={busy}
             onClick={() =>
               void run(() => letGoAtDoor(held.id), letGoSays(count), {
-                button: 'letGo',
+                button: BUTTON_NAME.LET_GO,
                 leave: onLetGo,
               })
             }

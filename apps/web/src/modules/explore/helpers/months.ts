@@ -10,6 +10,7 @@ import {
 import { FAR_DAYS } from '@/common/helpers/event-days';
 import { plural } from '@/common/helpers/format';
 import type { Option } from '@/common/helpers/listbox';
+import { STRIP_DAY, type StripDay } from '@/modules/explore/constants/page';
 import { ANY } from '@/modules/explore/helpers/choices';
 import type { DayGroup, FoundEvent } from '@/modules/explore/helpers/days';
 import type { Counts, Filters } from '@/modules/explore/types';
@@ -74,7 +75,7 @@ export const monthGroups = (groups: DayGroup[], firstDay: string): MonthGroup[] 
 
 export interface Strip {
   month: string;
-  days: ('on' | 'weekend' | 'day')[];
+  days: StripDay[];
 }
 
 /** ponytail: a fair that runs for half a year would fill the page with strokes. Its dates stand on the card as well. */
@@ -102,7 +103,7 @@ export const stripsOf = (
 
 const dayKind = (day: string, on: ReadonlySet<string>): Strip['days'][number] => {
   if (on.has(day)) {
-    return 'on';
+    return STRIP_DAY.ON;
   }
-  return weekday(day) >= SATURDAY ? 'weekend' : 'day';
+  return weekday(day) >= SATURDAY ? STRIP_DAY.WEEKEND : STRIP_DAY.ORDINARY;
 };

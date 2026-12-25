@@ -16,8 +16,8 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { HOLD_STATUSES, PAID_BY } from '@kataar/shared';
-import { SEAT_STATUSES } from '@/common/constants/inventory.js';
+import { HOLD_STATUS, HOLD_STATUSES, PAID_BY } from '@kataar/shared';
+import { SEAT_STATUS, SEAT_STATUSES } from '@/common/constants/inventory.js';
 import { user } from '@/common/db/schema/auth.js';
 import {
   events,
@@ -57,7 +57,7 @@ export const eventSeats = pgTable(
       .references(() => ticketTypes.id, { onDelete: 'restrict' }),
     // The seat's position in the event, from 0, in section and row order: its bit in the live seat map. Never changes.
     seatIndex: integer('seat_index').notNull(),
-    status: seatStatus('status').notNull().default('available'),
+    status: seatStatus('status').notNull().default(SEAT_STATUS.AVAILABLE),
     holdId: uuid('hold_id'),
     holdExpiresAt: timestamp('hold_expires_at', { withTimezone: true }),
     // No index needed: Postgres checks the reference against bookings' primary key.
@@ -131,7 +131,7 @@ export const holds = pgTable(
     eventId: uuid('event_id').notNull(),
     // Who holds it in the storefront; null when the organizer placed it (box office, API).
     buyerId: uuid('buyer_id').references(() => user.id, { onDelete: 'restrict' }),
-    status: holdStatus('status').notNull().default('active'),
+    status: holdStatus('status').notNull().default(HOLD_STATUS.ACTIVE),
     // The organizer's prices, set when placed: with the fee below, exactly what the buyer was shown.
     totalMinor: bigint('total_minor', { mode: 'number' }).notNull(),
     // On top of the total, GST included, for whoever pays through Kataar. What the box office sells is without it.

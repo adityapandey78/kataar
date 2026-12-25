@@ -1,8 +1,15 @@
 'use client';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { type GreetingInvitation, type Json, VIDEO_TYPES } from '@kataar/shared';
+import {
+  type GreetingInvitation,
+  type Json,
+  MEDIA_FILE_STATUS,
+  VIDEO_PROBLEM,
+  VIDEO_TYPES,
+} from '@kataar/shared';
 import { FileField } from '@/common/components/file-field';
 import { Waiting } from '@/common/components/waiting';
+import { UPLOAD_STEP } from '@/common/constants/progress';
 import { formatDateTime } from '@/common/helpers/format';
 import { refusedVideo, VIDEO_LIMITS, videoProblem } from '@/common/helpers/video-file';
 import { useAnswer } from '@/common/hooks/use-answer';
@@ -17,7 +24,8 @@ export const GreetingPage = ({ token }: { token: string }) => {
   const [answeredBefore, setAnsweredBefore] = useState<number>();
   const isChecking = (known: Link | undefined) =>
     known !== undefined &&
-    (known.answered === answeredBefore || known.invitation?.file?.status === 'checking');
+    (known.answered === answeredBefore ||
+      known.invitation?.file?.status === MEDIA_FILE_STATUS.CHECKING);
   const {
     data: found,
     error,
@@ -48,11 +56,11 @@ export const GreetingPage = ({ token }: { token: string }) => {
     );
   }
   const { performer, organizer, event, file, support } = invitation;
-  if (status === 'checking' || status === 'ready') {
+  if (status === MEDIA_FILE_STATUS.CHECKING || status === MEDIA_FILE_STATUS.READY) {
     return (
       <Frame title="Thank you">
         <output className="block text-lg">
-          {status === 'ready'
+          {status === MEDIA_FILE_STATUS.READY
             ? `Your video is there, ${performer}.`
             : `We have your video, ${performer}, and prepare it now. That takes a minute or two, and you can close this page.`}
         </output>
@@ -70,7 +78,7 @@ export const GreetingPage = ({ token }: { token: string }) => {
       </Frame>
     );
   }
-  if (file?.status === 'refused' && file.problem === 'too_slow') {
+  if (file?.status === MEDIA_FILE_STATUS.REFUSED && file.problem === VIDEO_PROBLEM.TOO_SLOW) {
     return (
       <Frame title="We could not use your video">
         <p className="text-lg">
@@ -85,7 +93,9 @@ export const GreetingPage = ({ token }: { token: string }) => {
   }
   // Of the last file, until the next one is on its way
   const refused =
-    file?.status === 'refused' && upload.progress === null ? refusedVideo(file.problem) : null;
+    file?.status === MEDIA_FILE_STATUS.REFUSED && upload.progress === null
+      ? refusedVideo(file.problem)
+      : null;
   return (
     <Frame title={`A greeting for ${event.name}`}>
       <p className="text-lg leading-snug">
@@ -110,8 +120,8 @@ export const GreetingPage = ({ token }: { token: string }) => {
         hint={`${VIDEO_LIMITS}.`}
         upload={{ ...upload, error: upload.error ?? refused }}
         doing={{
-          sending: 'Sending your video. Keep this page open',
-          checking: 'Almost there. Keep this page open',
+          [UPLOAD_STEP.SENDING]: 'Sending your video. Keep this page open',
+          [UPLOAD_STEP.CHECKING]: 'Almost there. Keep this page open',
         }}
       />
     </Frame>

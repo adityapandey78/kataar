@@ -1,5 +1,7 @@
 import { ShowCard } from '@/common/components/show-card';
+import { CARD_SHAPE } from '@/common/constants/looks';
 import { dayParts, todayIn } from '@/common/helpers/calendar';
+import { STRIP_DAY } from '@/modules/explore/constants/page';
 import type { DayGroup } from '@/modules/explore/helpers/days';
 import { firstDay } from '@/modules/explore/helpers/filters';
 import { monthGroups, monthInWords, type Strip, stripsOf } from '@/modules/explore/helpers/months';
@@ -26,7 +28,7 @@ export const MonthList = ({
           <li key={event.id} className="explore-festival">
             <ShowCard
               as="h4"
-              shape="lying"
+              shape={CARD_SHAPE.LYING}
               slug={event.store.slug}
               event={event}
               now={now}
@@ -47,7 +49,11 @@ export const MonthList = ({
 const FIELD = 24;
 const APART = 8;
 const WIDE = 4;
-const HEIGHTS: Readonly<Record<Strip['days'][number], number>> = { on: FIELD, weekend: 9, day: 5 };
+const HEIGHTS: Readonly<Record<Strip['days'][number], number>> = {
+  [STRIP_DAY.ON]: FIELD,
+  [STRIP_DAY.WEEKEND]: 9,
+  [STRIP_DAY.ORDINARY]: 5,
+};
 
 /** A month as its days: those of the festival stand tall, and weekends half high. */
 export const MonthStrip = ({

@@ -1,5 +1,5 @@
-import { CITIES, type OnSaleGroup } from '@kataar/shared';
 import { describe, expect, it } from 'vitest';
+import { CITIES, type OnSaleGroup } from '@kataar/shared';
 import { citiesLike, fullest, kindsIn } from '@/modules/discover/domain/suggested.js';
 
 const group = (city: string | null, events: number): OnSaleGroup => ({

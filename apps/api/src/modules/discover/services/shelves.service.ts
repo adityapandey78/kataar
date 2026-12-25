@@ -21,6 +21,7 @@ import {
   indiaDay,
   MOST_OF_CITY,
   MOST_OF_ORGANIZER,
+  PLACES_LEFT,
   type Shelves,
   startOfIndiaDay,
   TELLING_DESCRIPTION,
@@ -92,7 +93,7 @@ export class ShelvesService {
     const { all, ofWeekend, weekend, picked, fresh, elsewhere } = answer;
     const choosy = all >= EVENTS_FOR_CHOICE;
     const asCandidate = (row: Row) =>
-      ({ ...row, hasPlaces: counted.get(row.id)!.left !== 'none' }) satisfies Candidate;
+      ({ ...row, hasPlaces: counted.get(row.id)!.left !== PLACES_LEFT.NONE }) satisfies Candidate;
     const cards = (chosen: Row[]): DiscoveredEvent[] =>
       chosen.map((row) => asCard(row, counted.get(row.id)!, this.storage));
 

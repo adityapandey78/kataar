@@ -4,9 +4,10 @@ import { Button } from '@/common/components/button';
 import { Field } from '@/common/components/field';
 import { Mail } from '@/common/components/icons';
 import { TextLink } from '@/common/components/text-link';
+import { BUTTON_TONE } from '@/common/constants/looks';
+import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
 import { Entrance } from '@/modules/auth/components/entrance';
-import { explainAuth } from '@/common/helpers/auth-message';
 import { resetLinkSent } from '@/modules/auth/helpers/says';
 import { requestPasswordReset } from '@/modules/auth/services/auth-api';
 
@@ -45,7 +46,7 @@ export const ForgotPasswordPage = () => {
           autoCapitalize="none"
           spellCheck={false}
         />
-        <Button type="submit" tone="rani" busy={busy}>
+        <Button type="submit" tone={BUTTON_TONE.PRIMARY} busy={busy}>
           <Mail />
           Email me a link
         </Button>

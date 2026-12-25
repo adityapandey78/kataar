@@ -1,13 +1,18 @@
 import { and, eq, gt, gte, lt, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { NIGHT_ENDS_HOUR } from '@kataar/shared';
+import { EVENT_STATUS, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { stillSelling } from '@/common/db/event-times.js';
 import { mayBeOnExplore } from '@/common/db/explore-state.js';
 import { events, venues } from '@/common/db/schema/index.js';
 
 /** What Explore shows at all. A pass stands on the page of its series. */
 export const listed = (now: Date): SQL | undefined =>
-  and(eq(events.status, 'on_sale'), eq(events.isPass, false), stillSelling(now), mayBeOnExplore);
+  and(
+    eq(events.status, EVENT_STATUS.ON_SALE),
+    eq(events.isPass, false),
+    stillSelling(now),
+    mayBeOnExplore,
+  );
 
 /** The same for all dates of a series: whatever is counted or listed, they are one. */
 export const seriesKey = sql<string>`coalesce(${events.seriesId}, ${events.id})`;

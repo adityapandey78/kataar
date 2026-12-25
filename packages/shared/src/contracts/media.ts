@@ -1,4 +1,8 @@
-import type { MediaFileStatus, PictureProblem } from '../constants/media.ts';
+import {
+  MEDIA_FILE_STATUS,
+  type MediaFileStatus,
+  type PictureProblem,
+} from '../constants/media.ts';
 
 /** A picture as we drew it anew, upright and whole. */
 export interface Picture {
@@ -13,7 +17,7 @@ export interface Picture {
 
 export interface PictureFile {
   id: string;
-  status: Exclude<MediaFileStatus, 'removed'>;
+  status: Exclude<MediaFileStatus, typeof MEDIA_FILE_STATUS.REMOVED>;
   problem: PictureProblem | null;
   /** Once it is `ready`. */
   picture: Picture | null;

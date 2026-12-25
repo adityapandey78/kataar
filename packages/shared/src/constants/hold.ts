@@ -1,2 +1,17 @@
-export const HOLD_STATUSES = ['active', 'confirmed', 'released', 'expired'] as const;
-export type HoldStatus = (typeof HOLD_STATUSES)[number];
+import { type ValueOf, valuesOf } from '../helpers/values-of.ts';
+/** Why tickets could not be from the batch the buyer saw. `too_few`: there are some, and not enough for all of these. */
+export const BATCH_OVER_REASON = {
+  ENDED: 'ended',
+  SOLD_OUT: 'sold_out',
+  TOO_FEW: 'too_few',
+} as const;
+export type BatchOverReason = ValueOf<typeof BATCH_OVER_REASON>;
+
+export const HOLD_STATUS = {
+  ACTIVE: 'active',
+  CONFIRMED: 'confirmed',
+  RELEASED: 'released',
+  EXPIRED: 'expired',
+} as const;
+export type HoldStatus = ValueOf<typeof HOLD_STATUS>;
+export const HOLD_STATUSES = valuesOf(HOLD_STATUS);

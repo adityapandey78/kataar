@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { SEAT_STATUS } from '@/common/constants/inventory.js';
 import type { Tx } from '@/common/db/db.js';
 import {
   eventSeats,
@@ -7,6 +8,7 @@ import {
   holdGaItems,
   ticketTypes,
 } from '@/common/db/schema/index.js';
+import { HELD_TICKETS_BECOME } from '@/modules/inventory/constants/inventory.js';
 import { endBatchHolds } from '@/modules/inventory/repositories/batch-buckets.js';
 
 // What holds have already taken.
@@ -42,14 +44,14 @@ export const freeHeldInventory = async (
   if (heldSeats.some((hold) => hold.seatIds.length > 0)) {
     freed = await tx
       .update(eventSeats)
-      .set({ status: 'available', holdId: null, holdExpiresAt: null })
+      .set({ status: SEAT_STATUS.AVAILABLE, holdId: null, holdExpiresAt: null })
       .where(seatsStillHeldBy(eventId, heldSeats))
       .returning({ seatIndex: eventSeats.seatIndex });
   }
   const holdIds = heldSeats.map((hold) => hold.id);
   const places = await gaItemsOf(tx, holdIds);
   // After everything that is only read: every buyer wants the few rows that count a batch
-  await endBatchHolds(tx, holdIds, 'free', now);
+  await endBatchHolds(tx, holdIds, HELD_TICKETS_BECOME.FREE, now);
   for (const item of places) {
     await tx
       .update(gaBuckets)

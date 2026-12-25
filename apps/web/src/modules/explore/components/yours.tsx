@@ -1,8 +1,10 @@
 'use client';
 import type { ReactNode } from 'react';
+import { TICKET_STATUS } from '@kataar/shared';
 import { ButtonLink } from '@/common/components/button';
 import { Rupee, Ticket } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
+import { BUTTON_SIZE, BUTTON_TONE } from '@/common/constants/looks';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatCountdown, plural } from '@/common/helpers/format';
 import { sortShows } from '@/common/helpers/my-shows';
@@ -31,7 +33,11 @@ const Row = ({ mine: { holds, tickets }, offset }: { mine: MyTickets; offset: nu
           </>
         }
       >
-        <ButtonLink href={`/${hold.store.slug}/checkout/${hold.id}`} tone="rani" size="small">
+        <ButtonLink
+          href={`/${hold.store.slug}/checkout/${hold.id}`}
+          tone={BUTTON_TONE.PRIMARY}
+          size={BUTTON_SIZE.SMALL}
+        >
           {hold.totalMinor === 0 ? <Ticket /> : <Rupee />}
           {hold.totalMinor === 0 ? 'Get tickets' : 'Finish paying'}
         </ButtonLink>
@@ -39,7 +45,7 @@ const Row = ({ mine: { holds, tickets }, offset }: { mine: MyTickets; offset: nu
     );
   }
   const next = sortShows(tickets, now).coming[0];
-  const ticket = next?.tickets.find(({ status }) => status === 'valid');
+  const ticket = next?.tickets.find(({ status }) => status === TICKET_STATUS.VALID);
   if (!next || !ticket) {
     return null;
   }
@@ -50,7 +56,7 @@ const Row = ({ mine: { holds, tickets }, offset }: { mine: MyTickets; offset: nu
       title={`Next: ${event.name}`}
       detail={`${eventDays(event, event.timezone, now)}, ${event.venue}`}
     >
-      <ButtonLink href={`/${store.slug}/tickets/${ticket.id}`} size="small">
+      <ButtonLink href={`/${store.slug}/tickets/${ticket.id}`} size={BUTTON_SIZE.SMALL}>
         <Ticket />
         Show ticket
       </ButtonLink>

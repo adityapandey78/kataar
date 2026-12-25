@@ -3,9 +3,10 @@ import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useState
 import { Loader } from '@/common/components/loader';
 import { Notice } from '@/common/components/notice';
 import { TextButton } from '@/common/components/text-button';
+import { LOADER_BOX, type LoaderBox, NOTICE_TONE } from '@/common/constants/looks';
+import { beginWait, endWait, NONE, waitSoFar } from '@/common/helpers/wait-clock';
 import { useAction } from '@/common/hooks/use-action';
 import { useAfter } from '@/common/hooks/use-after';
-import { beginWait, endWait, NONE, waitSoFar } from '@/common/helpers/wait-clock';
 
 /** A fast answer shows nothing at all. globals.css has the same number. */
 const SHOWN_MS = 400;
@@ -20,7 +21,7 @@ interface LoadingProps {
   /** Where the layout is known: the same layout in quiet bars, each in the exact place of what will stand there. Without it the loader stands in the middle of the page. */
   children?: ReactNode;
   /** The loader for one box that waits, in the middle of it. The box is `relative`. `code` is the white square of an entry code. */
-  box?: 'dark' | 'code';
+  box?: LoaderBox;
 }
 
 /** The place of something that has not arrived yet. */
@@ -49,7 +50,7 @@ const InTheMiddle = ({
   goesOn: boolean;
 }) => {
   const shown = useAfter(SHOWN_MS - waited);
-  const talks = useAfter(WORDS_MS - waited) || box === 'code';
+  const talks = useAfter(WORDS_MS - waited) || box === LOADER_BOX.CODE;
   const slow = useAfter(SLOW_MS - waited);
   useEffect(() => {
     if (box) {
@@ -66,7 +67,7 @@ const InTheMiddle = ({
       style={since(waited)}
     >
       <div className="loader-place">
-        <Loader code={box === 'code'} />
+        <Loader code={box === LOADER_BOX.CODE} />
         {/* Read out as soon as the drawing is there, and seen a little later */}
         <output className="loader-words" data-unsaid={!talks || undefined}>
           {shown && (slow ? stillGetting(what) : `Getting ${what}`)}
@@ -146,7 +147,7 @@ export const LoadError = ({ children, onRetry }: { children: string; onRetry(): 
   }, []);
   return (
     <Notice
-      tone="failed"
+      tone={NOTICE_TONE.FAILED}
       action={
         // Not switched off while it tries: that would take the keyboard away from it
         <TextButton

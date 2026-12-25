@@ -1,6 +1,8 @@
 import { isUUID } from 'class-validator';
 
 export const SEND_CODE_PATH = '/email-otp/send-verification-otp';
+/** What a one-time code may be asked for. */
+export const CODE_FOR_SIGN_IN = 'sign-in';
 export const CHANGE_PASSWORD_PATH = '/change-password';
 export const LEAVE_PATH = '/organization/leave';
 
@@ -46,6 +48,9 @@ export const OPEN_ROUTES: ReadonlySet<string> = new Set([
 
 const ID_FIELDS = ['id', 'invitationId', 'memberId', 'organizationId', 'memberIdOrEmail'] as const;
 
+/** The one field that also takes an address. */
+const ID_OR_EMAIL = 'memberIdOrEmail';
+
 /** The first id sent to one of the routes above that is none: half an invitation link, say. The library would hand it to Postgres, which fails on it. */
 export const brokenIdIn = (sent: Record<string, unknown>): string | undefined => {
   return ID_FIELDS.find((field) => {
@@ -53,7 +58,7 @@ export const brokenIdIn = (sent: Record<string, unknown>): string | undefined =>
     if (typeof value !== 'string' || isUUID(value)) {
       return false;
     } // the route's own validation refuses what is no text
-    return field !== 'memberIdOrEmail' || !value.includes('@');
+    return field !== ID_OR_EMAIL || !value.includes('@');
   });
 };
 

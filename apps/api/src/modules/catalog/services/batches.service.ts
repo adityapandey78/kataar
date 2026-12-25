@@ -1,6 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import { type EventSetup, salesEndOf, type TicketBatch } from '@kataar/shared';
+import {
+  AUDIT_ACTION,
+  BATCH_ERROR,
+  type EventSetup,
+  PERMISSION,
+  salesEndOf,
+  type TicketBatch,
+} from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { ticketTypes } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
@@ -39,7 +46,7 @@ export class BatchesService {
     eventId: string,
     input: ChangeBatchesDto,
   ): Promise<EventSetup> {
-    assertCan(principal, 'catalog.write');
+    assertCan(principal, PERMISSION.CATALOG_WRITE);
     const { orgId } = principal;
     // Or a hold that ran out would still count as somebody with tickets
     await this.holds.reclaimAllExpiredHolds(orgId, eventId);
@@ -49,13 +56,13 @@ export class BatchesService {
       const type = event.ticketTypes.find(({ name }) => name === input.ticketType);
       if (!type) {
         throw new DomainError(
-          'batch.unknown_ticket_type',
+          BATCH_ERROR.UNKNOWN_TICKET_TYPE,
           `This event has no ticket called "${input.ticketType}".`,
         );
       }
       if (type.batches.length === 0) {
         throw new DomainError(
-          'batch.one_price',
+          BATCH_ERROR.ONE_PRICE,
           `"${type.name}" is on sale at one price, and that cannot change any more.`,
         );
       }
@@ -93,7 +100,7 @@ export class BatchesService {
         },
       );
       await tx.update(ticketTypes).set({ priceMinor }).where(eq(ticketTypes.id, type.id));
-      await this.setups.record(tx, principal, 'event.batches_changed', eventId, {
+      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_BATCHES_CHANGED, eventId, {
         ticketType: type.name,
         before: type.batches,
         after: batches,

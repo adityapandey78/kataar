@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Kataar } from '@kataar/sdk';
-import { createOrganizer, createTestApp, type Organizer, type TestApp } from '@test/support.js';
 import { publishedEvent, smallTheatre } from '@test/fixtures.js';
+import { createOrganizer, createTestApp, type Organizer, type TestApp } from '@test/support.js';
 
 let t: TestApp;
 let seller: Organizer;

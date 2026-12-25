@@ -1,8 +1,17 @@
+import type { ValueOf } from '../helpers/values-of.ts';
+
 /** What each signed note between the API, the gate and the buyer's browser is good for. */
-export type NotePurpose = 'pass' | 'place' | 'admission';
+export const NOTE_PURPOSE = { PASS: 'pass', PLACE: 'place', ADMISSION: 'admission' } as const;
+export type NotePurpose = ValueOf<typeof NOTE_PURPOSE>;
 
 /** `sold_out` can end again: tickets come back when someone does not pay. */
-export type RoomState = 'waiting' | 'open' | 'sold_out' | 'closed';
+export const ROOM_STATE = {
+  WAITING: 'waiting',
+  OPEN: 'open',
+  SOLD_OUT: 'sold_out',
+  CLOSED: 'closed',
+} as const;
+export type RoomState = ValueOf<typeof ROOM_STATE>;
 
 /** How long a buyer who was called may choose seats. */
 export const ADMISSION_MS = 10 * 60 * 1000;

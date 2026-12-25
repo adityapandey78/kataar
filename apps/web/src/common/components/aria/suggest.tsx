@@ -14,6 +14,7 @@ import { Ours } from '@/common/components/aria/drop';
 import { hasMouse, OptionText } from '@/common/components/aria/select';
 import { SEARCH_INPUT, SearchFace } from '@/common/components/field';
 import { Poster } from '@/common/components/poster';
+import { KEYBOARD_KEY } from '@/common/constants/keyboard';
 import { plural } from '@/common/helpers/format';
 import type { Suggestion, SuggestionGroup } from '@/common/types/suggestion';
 
@@ -61,7 +62,7 @@ export const SuggestField = ({
 
   const onKeyDown = (event: KeyboardEvent) => {
     switch (event.key) {
-      case 'Escape':
+      case KEYBOARD_KEY.ESCAPE:
         if (!isShown && !typed) {
           return;
         }
@@ -74,7 +75,7 @@ export const SuggestField = ({
           onClear();
         }
         return;
-      case 'ArrowDown':
+      case KEYBOARD_KEY.ARROW_DOWN:
         if (isShown) {
           return;
         }
@@ -83,13 +84,13 @@ export const SuggestField = ({
         event.stopPropagation();
         onOpenChange(true);
         return;
-      case 'Enter':
+      case KEYBOARD_KEY.ENTER:
         // The library opens the marked page, and the browser would send the form on top of that
         if (input.current?.hasAttribute('aria-activedescendant')) {
           event.preventDefault();
         }
         return;
-      case 'Tab':
+      case KEYBOARD_KEY.TAB:
         // The links in the list are not on the way to what comes next
         onOpenChange(false);
     }

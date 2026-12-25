@@ -13,8 +13,8 @@ import { Autocomplete } from 'react-aria-components/Autocomplete';
 import { Input } from 'react-aria-components/Input';
 import { Label } from 'react-aria-components/Label';
 import { ListBox, ListBoxItem } from 'react-aria-components/ListBox';
-import { Select as AriaSelect, SelectStateContext } from 'react-aria-components/Select';
 import { SearchField } from 'react-aria-components/SearchField';
+import { Select as AriaSelect, SelectStateContext } from 'react-aria-components/Select';
 import {
   DropButton,
   type DropLabels,
@@ -23,6 +23,7 @@ import {
   labelClass,
   Ours,
 } from '@/common/components/aria/drop';
+import { DROP_LOOK } from '@/common/constants/looks';
 import { matching, matchingOrOwn, type Option } from '@/common/helpers/listbox';
 
 const SEARCH_ABOVE = 10;
@@ -56,7 +57,7 @@ export const Select = ({
       look={look}
       value={value}
       shown={chosen?.label ?? own}
-      set={look === 'pill' && value !== options[0]?.value}
+      set={look === DROP_LOOK.PILL && value !== options[0]?.value}
       search={searchable || allowOther ? 'Search' : null}
       nothing={allowOther ? 'Type a name.' : 'Nothing matches that.'}
       find={(typed) => find(options, typed)}

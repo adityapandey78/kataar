@@ -10,8 +10,8 @@ import {
   type VenueList,
   weekendOf,
 } from '@kataar/shared';
-import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
+import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { eventFor, publishedEvent, smallTheatre, standingClub } from '@test/fixtures.js';
 import {
   approve,

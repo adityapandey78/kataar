@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { errorCode } from '@test/unit/domain-error.js';
 import { PAYOUT_DELAY_DAYS, SHOW_OVER_AFTER_HOURS } from '@kataar/shared';
 import {
   assertGuessFits,
@@ -18,6 +17,7 @@ import {
   validateEventSettings,
   validateTicketTypes,
 } from '@/modules/catalog/domain/event-rules.js';
+import { errorCode } from '@test/unit/domain-error.js';
 
 const tt = (
   name: string,

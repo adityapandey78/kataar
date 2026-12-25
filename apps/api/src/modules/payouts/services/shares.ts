@@ -1,5 +1,6 @@
 import { and, eq, inArray, ne, not, sql } from 'drizzle-orm';
-import { PAYOUT_CURRENCY } from '@kataar/shared';
+import { PAYMENT_PROVIDER, PAYOUT_CURRENCY, PAYOUT_STATUS } from '@kataar/shared';
+import { LEDGER_ACCOUNT } from '@/common/constants/ledger.js';
 import type { Tx } from '@/common/db/db.js';
 import { latestEnd } from '@/common/db/event-moves.js';
 import { isCancelled } from '@/common/db/event-times.js';
@@ -17,7 +18,7 @@ import {
 
 /** Only money Razorpay holds, in rupees, can be sent through Razorpay. */
 const paidOutHere = and(
-  eq(checkouts.provider, 'razorpay'),
+  eq(checkouts.provider, PAYMENT_PROVIDER.RAZORPAY),
   eq(journalEntries.currency, PAYOUT_CURRENCY),
 )!;
 const share = sql<number>`-sum(${ledgerLines.amountMinor})`.mapWith(Number);
@@ -31,7 +32,10 @@ const shares = (tx: Tx) =>
     .from(journalEntries)
     .innerJoin(
       ledgerLines,
-      and(eq(ledgerLines.entryId, journalEntries.id), eq(ledgerLines.account, 'organizer_payable')),
+      and(
+        eq(ledgerLines.entryId, journalEntries.id),
+        eq(ledgerLines.account, LEDGER_ACCOUNT.ORGANIZER_PAYABLE),
+      ),
     )
     // A sale is recorded against its checkout, everything else against a refund of one
     .leftJoin(refunds, eq(refunds.id, journalEntries.referenceId))
@@ -55,7 +59,7 @@ export const owedByEvent = async (tx: Tx) => {
     })
     .from(payoutLines)
     .innerJoin(payouts, eq(payouts.id, payoutLines.payoutId))
-    .where(ne(payouts.status, 'failed'))
+    .where(ne(payouts.status, PAYOUT_STATUS.FAILED))
     .groupBy(payoutLines.eventId);
   const paidFor = new Map(paid.map(({ eventId, amountMinor }) => [eventId, amountMinor]));
   const shows = await tx

@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
+import { HTTP_METHOD } from '@kataar/shared';
 import { api, messageOf } from '@/common/services/api';
-import { discoverQuery, knownCity, parseFilters } from '@/modules/explore/helpers/filters';
+import { LIST_LAYOUT } from '@/modules/explore/constants/page';
 import { exploreHref } from '@/modules/explore/helpers/address';
+import { discoverQuery, knownCity, parseFilters } from '@/modules/explore/helpers/filters';
 import { isStrolling, viewOf } from '@/modules/explore/helpers/page';
 import {
   isForSearchEngines,
@@ -18,7 +20,7 @@ interface Props {
 
 /** Asked once for the title and the page. An error leaves the page and its filters standing, so it is shown where the results would be. */
 const ask = cache((query: string) =>
-  api<Results>('GET', `/v1/discover?${query}`).then(
+  api<Results>(HTTP_METHOD.GET, `/v1/discover?${query}`).then(
     (results) => ({ results, error: null }),
     (error: unknown) => ({ results: null, error: messageOf(error) }),
   ),
@@ -28,7 +30,7 @@ const ask = cache((query: string) =>
 const askShelves = (filters: Filters): Promise<ShelvesAnswer | null> | null =>
   isStrolling(filters)
     ? api<ShelvesAnswer>(
-        'GET',
+        HTTP_METHOD.GET,
         `/v1/discover/shelves?${new URLSearchParams(filters.city ? { city: filters.city } : {})}`,
       ).catch(() => null)
     : null;
@@ -42,7 +44,7 @@ export const generateMetadata = async ({ searchParams }: Props): Promise<Metadat
     filters,
     city,
     results ? Date.parse(results.now) : Date.now(),
-    counts !== null && viewOf(filters, counts) === 'months',
+    counts !== null && viewOf(filters, counts) === LIST_LAYOUT.MONTHS,
   );
   const description = searchText(filters, city, counts);
   const url = exploreHref(filters);

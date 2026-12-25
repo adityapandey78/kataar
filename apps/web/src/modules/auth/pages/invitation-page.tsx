@@ -3,14 +3,15 @@ import { useState } from 'react';
 import { Button, ButtonLink } from '@/common/components/button';
 import { ConfirmButton } from '@/common/components/text-button';
 import { Waiting } from '@/common/components/waiting';
+import { BUTTON_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
 import { SIGNED_OUT } from '@/common/helpers/account-says';
+import { explainAuth } from '@/common/helpers/auth-message';
 import { loginPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
 import { useAnswer } from '@/common/hooks/use-answer';
 import { accountQuestion, signOut } from '@/common/services/account';
 import { Entrance } from '@/modules/auth/components/entrance';
-import { explainAuth } from '@/common/helpers/auth-message';
 import { declined as declinedSays, joined as joinedSays } from '@/modules/auth/helpers/says';
 import {
   acceptInvitation,
@@ -36,7 +37,7 @@ export const InvitationPage = ({ invitationId }: { invitationId: string }) => {
           Use the email address the invitation was sent to, so we know it is you.
         </p>
         <div className="grid gap-4">
-          <ButtonLink href={`/signup?next=${encodeURIComponent(here)}`} tone="rani">
+          <ButtonLink href={`/signup?next=${encodeURIComponent(here)}`} tone={BUTTON_TONE.PRIMARY}>
             Create an account
           </ButtonLink>
           <ButtonLink href={loginPath(here)}>I have an account</ButtonLink>
@@ -101,7 +102,7 @@ export const InvitationPage = ({ invitationId }: { invitationId: string }) => {
       <p className="mt-2 mb-6 text-mute">{role.summary}</p>
       <div className="grid gap-4">
         <Button
-          tone="rani"
+          tone={BUTTON_TONE.PRIMARY}
           busy={busy}
           onClick={() =>
             void run(

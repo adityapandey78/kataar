@@ -1,6 +1,7 @@
-import { outingLevelOf } from '@kataar/shared';
+import { OUTING_LEVEL, outingLevelOf } from '@kataar/shared';
 import { LevelBars } from '@/common/components/level-bars';
 import { OutingFacts } from '@/common/components/outing-facts';
+import { OPEN_TERM } from '@/common/constants/visit';
 import { goodUntil, outingTimes, visitFacts } from '@/common/helpers/visit-words';
 import type { EventDetails } from '@/common/types/event';
 import { Fact } from '@/modules/event/components/fact';
@@ -12,7 +13,7 @@ export const VisitGlance = ({ event }: { event: EventDetails }) => {
     return (
       <>
         <OutingFacts event={{ ...event, level }} className="mt-4 text-lg" />
-        {(level === 'fitness' || level === 'experience') && (
+        {(level === OUTING_LEVEL.FITNESS || level === OUTING_LEVEL.EXPERIENCE) && (
           <p className="mt-3 max-w-xl text-lg leading-snug">
             Trouble with heart, lungs or knees, or pregnant? Ask your doctor and the organizer
             before you book.
@@ -21,7 +22,7 @@ export const VisitGlance = ({ event }: { event: EventDetails }) => {
       </>
     );
   }
-  const [open] = visitFacts(event).filter(({ term }) => term === 'Open');
+  const [open] = visitFacts(event).filter(({ term }) => term === OPEN_TERM);
   return open ? (
     <div className="mt-5">
       <h2 className="font-semibold text-mute">Open</h2>

@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, gte, lt, or, type SQL, sql } from 'drizzle-orm';
-import { indiaDay, type TillView } from '@kataar/shared';
+import { indiaDay, PERMISSION, type TillView } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { ticketsInHold } from '@/common/db/hold-size.js';
 import { bookings, events, holds } from '@/common/db/schema/index.js';
@@ -23,7 +23,7 @@ export class TillService {
     principal: Principal,
     { day = indiaDay(this.clock.now()), eventId }: TillQueryDto,
   ): Promise<TillView> {
-    assertCan(principal, 'order.read');
+    assertCan(principal, PERMISSION.ORDER_READ);
     const { start, end } = periodOf({ from: day, to: day });
     const sold = and(gte(bookings.createdAt, start), lt(bookings.createdAt, end));
     // Nobody stood at the till for an event that was called off: its organizer gives that money back in their own time

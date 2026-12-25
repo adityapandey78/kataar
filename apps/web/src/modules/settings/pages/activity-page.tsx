@@ -1,14 +1,16 @@
 'use client';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { PERMISSION } from '@kataar/shared';
 import { DaysPill, Select } from '@/common/components/controls';
 import { Empty } from '@/common/components/empty';
-import { NoAccessHere } from '@/common/components/no-access';
 import { LongList } from '@/common/components/long-list';
+import { NoAccessHere } from '@/common/components/no-access';
 import { RowsBlank } from '@/common/components/panel';
 import { TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
 import { Waiting } from '@/common/components/waiting';
+import { DROP_LOOK, EMPTY_REASON } from '@/common/constants/looks';
 import { todayIn } from '@/common/helpers/calendar';
 import { zoneOf } from '@/common/helpers/wall-clock';
 import { formatWhen } from '@/common/helpers/when';
@@ -39,7 +41,7 @@ const go = (filters: ActivityFilters) =>
   window.history.replaceState(null, '', activityPath(filters));
 
 export const ActivityPage = () => {
-  return useAccount().can('audit.read') ? <Diary /> : <NoAccessHere to="the activity" />;
+  return useAccount().can(PERMISSION.AUDIT_READ) ? <Diary /> : <NoAccessHere to="the activity" />;
 };
 
 const Diary = () => {
@@ -59,7 +61,7 @@ const Diary = () => {
       <h2 className="sr-only">Activity</h2>
       <fieldset aria-label="Filters" className="mb-8 flex min-w-0 flex-wrap gap-2">
         <Select
-          look="pill"
+          look={DROP_LOOK.PILL}
           label="Person"
           searchable
           value={actor ?? ''}
@@ -68,7 +70,7 @@ const Diary = () => {
           onChange={(value) => go({ ...filters, actor: value || null })}
         />
         <Select
-          look="pill"
+          look={DROP_LOOK.PILL}
           label="Kind"
           searchable={false}
           value={kind}
@@ -76,7 +78,7 @@ const Diary = () => {
           onChange={(value) => go({ ...filters, kind: value as ActivityFilters['kind'] })}
         />
         <DaysPill
-          look="pill"
+          look={DROP_LOOK.PILL}
           label="Dates"
           placeholder="Any day"
           max={todayIn(timeZone)}
@@ -96,7 +98,7 @@ const Diary = () => {
         >
           {pages.length > 0 && entries.length === 0 && (
             <Empty
-              line="gap"
+              line={EMPTY_REASON.NO_MATCH}
               title="Nothing like that so far"
               action={<TextButton onClick={() => go(NO_FILTERS)}>Clear filters</TextButton>}
             >

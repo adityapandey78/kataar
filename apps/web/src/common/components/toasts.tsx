@@ -12,6 +12,9 @@ import {
 } from 'react';
 import { Cross } from '@/common/components/icons';
 import { Figure } from '@/common/components/moods';
+import { KEYBOARD_KEY } from '@/common/constants/keyboard';
+import { MOOD } from '@/common/constants/moods';
+import { TOAST_TONE } from '@/common/constants/progress';
 import {
   allToasts,
   bringBack,
@@ -66,9 +69,9 @@ export const Toasts = () => {
   return (
     <>
       {/* Always there, or the first message is not read out. The key makes it a new one when the words are the same */}
-      <output className="sr-only">{said?.tone !== 'failed' && spoken}</output>
+      <output className="sr-only">{said?.tone !== TOAST_TONE.FAILED && spoken}</output>
       <div role="alert" className="sr-only">
-        {said?.tone === 'failed' && spoken}
+        {said?.tone === TOAST_TONE.FAILED && spoken}
       </div>
       {toasts.length > 0 && !away && (
         <section className="toasts" aria-label="Message">
@@ -199,7 +202,11 @@ const Slip = ({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector(ABOVE)) {
+      if (
+        event.key !== KEYBOARD_KEY.ESCAPE ||
+        event.defaultPrevented ||
+        document.querySelector(ABOVE)
+      ) {
         return;
       }
       giveBack();
@@ -326,7 +333,7 @@ const Slip = ({
           className="toast-clock"
           style={{ '--lasts': `${secondsFor(toast)}s` } as CSSProperties}
           onAnimationStart={onShown}
-          onAnimationEnd={() => void (tone === 'failed' ? tear() : leave())}
+          onAnimationEnd={() => void (tone === TOAST_TONE.FAILED ? tear() : leave())}
         />
       </div>
     </div>
@@ -341,11 +348,11 @@ const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const Sign = ({ toast: { tone, mark } }: { toast: Toast }) => {
   switch (tone) {
-    case 'done':
-      return <Figure of={mark ?? 'nod'} />;
-    case 'failed':
-      return <Figure of={mark ?? 'oops'} />;
-    case 'busy':
+    case TOAST_TONE.DONE:
+      return <Figure of={mark ?? MOOD.NOD} />;
+    case TOAST_TONE.FAILED:
+      return <Figure of={mark ?? MOOD.OOPS} />;
+    case TOAST_TONE.BUSY:
       return <span className="spinner" />;
   }
 };

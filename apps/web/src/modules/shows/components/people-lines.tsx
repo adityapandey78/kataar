@@ -1,3 +1,4 @@
+import type { PeopleList } from '@/modules/shows/constants/form';
 interface Named {
   name: string;
   role: string | null;
@@ -9,10 +10,7 @@ const inWords = (people: Named[]) =>
     .join(', ');
 
 /** Whom an event names, for its organizer. Nothing for an event that names nobody. */
-export const PeopleLines = ({
-  performers,
-  sponsors,
-}: Record<'performers' | 'sponsors', Named[]>) => (
+export const PeopleLines = ({ performers, sponsors }: Record<PeopleList, Named[]>) => (
   <>
     {performers.length > 0 && <Said what="On stage">{inWords(performers)}</Said>}
     {sponsors.length > 0 && <Said what="Supported by">{inWords(sponsors)}</Said>}

@@ -1,7 +1,8 @@
 import { integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { IDEMPOTENCY_STATES } from '@/common/constants/idempotency.js';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
-export const idempotencyState = pgEnum('idempotency_state', ['in_progress', 'completed']);
+export const idempotencyState = pgEnum('idempotency_state', IDEMPOTENCY_STATES);
 
 export const idempotencyKeys = pgTable(
   'idempotency_keys',

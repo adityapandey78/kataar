@@ -1,4 +1,6 @@
-import { BUZZES, type Part, type Sound, SOUNDS } from '@/common/constants/sounds';
+import { MOUSE } from '@/common/constants/keyboard';
+import { BUZZES, type Sound, SOUND, SOUND_PART, SOUNDS } from '@/common/constants/sounds';
+import type { SoundPart } from '@/common/types/sound';
 
 // Made in the browser, so there is nothing to load.
 
@@ -51,7 +53,7 @@ export const setSound = (on: boolean): void => {
     return;
   }
   speaker ??= open();
-  play('seat');
+  play(SOUND.SEAT);
 };
 
 /** For `useSyncExternalStore`. */
@@ -111,7 +113,7 @@ const open = (): AudioContext => {
 };
 
 /** Never twice the same: a real press lands a little differently each time. */
-const perform = (parts: Part[], context: BaseAudioContext, volume: number): GainNode => {
+const perform = (parts: SoundPart[], context: BaseAudioContext, volume: number): GainNode => {
   const pitch = 0.98 + Math.random() * 0.04;
   const voice = new GainNode(context, { gain: volume * (0.85 + Math.random() * 0.15) });
   voice.connect(context.destination);
@@ -128,7 +130,7 @@ const perform = (parts: Part[], context: BaseAudioContext, volume: number): Gain
       frequency.setValueAtTime(from * pitch, start);
       frequency.exponentialRampToValueAtTime(to * pitch, end);
     };
-    if (kind === 'tone') {
+    if (kind === SOUND_PART.TONE) {
       const tone = new OscillatorNode(context);
       glide(tone.frequency);
       tone.connect(fade);
@@ -159,7 +161,7 @@ const press = ({ target }: Event): void => {
     target instanceof Element &&
     target.closest('.btn:not(:disabled, [aria-busy="true"]), .switch')
   ) {
-    play('press');
+    play(SOUND.PRESS);
   }
 };
 
@@ -169,7 +171,7 @@ export const listenForPresses = (): (() => void) => {
   // A mouse button clicks on its way down. A finger may be about to scroll, so its press counts when it is one.
   const down = (event: PointerEvent) => {
     warmUp();
-    byMouse = event.pointerType === 'mouse';
+    byMouse = event.pointerType === MOUSE;
     if (byMouse && event.button === 0) {
       press(event);
     }

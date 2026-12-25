@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { DateRangePicker } from '@/common/components/aria/date-picker';
 import { Select } from '@/common/components/aria/select';
+import { DROP_LOOK } from '@/common/constants/looks';
 import type { DayRange, Limits } from '@/common/helpers/calendar';
 import type { Option } from '@/common/helpers/listbox';
 
@@ -37,7 +38,7 @@ export const DaysFilter = ({ label, icon, options, value, onChange, ...limits }:
     <div ref={place} className="min-w-0">
       {calendar ? (
         <DateRangePicker
-          look="pill"
+          look={DROP_LOOK.PILL}
           icon={icon}
           label="Dates"
           placeholder="Choose dates"
@@ -49,7 +50,7 @@ export const DaysFilter = ({ label, icon, options, value, onChange, ...limits }:
         />
       ) : (
         <Select
-          look="pill"
+          look={DROP_LOOK.PILL}
           icon={icon}
           label={label}
           value={typeof value === 'string' ? value : usual}

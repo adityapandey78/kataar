@@ -1,3 +1,6 @@
+import { HOLD_ERROR, ROOM_ERROR } from '@kataar/shared';
+import { MOOD, SIGN } from '@/common/constants/moods';
+import { SOUND } from '@/common/constants/sounds';
 import { eventDate, formatDay, plural } from '@/common/helpers/format';
 import type { Says } from '@/common/helpers/operation';
 import type { Message } from '@/common/helpers/toast';
@@ -11,18 +14,18 @@ type About = Pick<EventDetails, 'name' | 'venue'> & {
 
 /** Somebody else was a moment faster. */
 const TOO_LATE: ReadonlySet<string | null> = new Set([
-  'hold.seats_unavailable',
-  'hold.sold_out',
-  'hold.price_changed',
-  'hold.too_few_in_batch',
+  HOLD_ERROR.SEATS_UNAVAILABLE,
+  HOLD_ERROR.SOLD_OUT,
+  HOLD_ERROR.PRICE_CHANGED,
+  HOLD_ERROR.TOO_FEW_IN_BATCH,
 ]);
 
 const hasMost = ({ code, details }: ApiError): boolean =>
-  code === 'hold.person_limit' && details.left === 0;
+  code === HOLD_ERROR.PERSON_LIMIT && details.left === 0;
 /** Whoever has the most is led to their tickets, and never asked to try again. */
 const seeTickets = (words: string): Message => ({
   words,
-  mark: 'note',
+  mark: SIGN.NOTE,
   way: { words: 'My tickets', go: '/tickets' },
 });
 
@@ -42,14 +45,14 @@ export const holdSays = ({ name, venue }: About, count: number): Says<string> =>
     return {
       words: `${plural(count, 'ticket')} held for you until ${time}`,
       spoken: `${plural(count, 'ticket')} for ${name} ${count === 1 ? 'is' : 'are'} held for you until ${time}.`,
-      mark: 'safe',
-      sound: 'hold',
+      mark: MOOD.SAFE,
+      sound: SOUND.HOLD,
     };
   },
   failed: (refusal) =>
     hasMost(refusal)
       ? seeTickets('No more tickets were held')
-      : { words: 'Nothing is held yet', mark: TOO_LATE.has(refusal.code) ? 'pity' : undefined },
+      : { words: 'Nothing is held yet', mark: TOO_LATE.has(refusal.code) ? MOOD.PITY : undefined },
   unsure: {
     words: 'We could not tell if your tickets are held',
     reason:
@@ -60,26 +63,26 @@ export const holdSays = ({ name, venue }: About, count: number): Says<string> =>
 /** Why there is no hold, as said on the page. */
 export const whyNotHeld = (failure: unknown, event: About): Problem => {
   if (isUnanswered(failure)) {
-    return { title: 'We could not tell', text: holdSays(event, 0).unsure!.reason, mark: 'oops' };
+    return { title: 'We could not tell', text: holdSays(event, 0).unsure!.reason, mark: MOOD.OOPS };
   }
   const { code, details } = failure as ApiError;
   switch (code) {
-    case 'hold.seats_unavailable':
+    case HOLD_ERROR.SEATS_UNAVAILABLE:
       return {
         title: 'Nothing is held yet',
         text: 'Someone took a seat you picked a moment before you. The others are still picked. Choose another one, then press Hold tickets again.',
-        mark: 'pity',
+        mark: MOOD.PITY,
       };
-    case 'hold.sold_out': {
+    case HOLD_ERROR.SOLD_OUT: {
       const section =
         event.sections.find(({ id }) => id === details.sectionId)?.name ?? 'this section';
       return {
         title: 'Nothing is held yet',
         text: `There are not that many places left in ${section}. Choose fewer, or another section, then press Hold tickets again.`,
-        mark: 'pity',
+        mark: MOOD.PITY,
       };
     }
-    case 'hold.person_limit':
+    case HOLD_ERROR.PERSON_LIMIT:
       if (hasMost(failure as ApiError)) {
         return { text: `${messageOf(failure)} What you picked was not held.`, hasMost: true };
       }
@@ -87,7 +90,7 @@ export const whyNotHeld = (failure: unknown, event: About): Problem => {
         title: 'Nothing is held yet',
         text: `${messageOf(failure)} Your places are still picked. Remove some, then press Hold tickets again.`,
       };
-    case 'hold.too_many_tickets':
+    case HOLD_ERROR.TOO_MANY_TICKETS:
       return { text: `${messageOf(failure)} Nothing is held yet.` };
     default:
       return { text: messageOf(failure) };
@@ -101,12 +104,12 @@ export const joinSays: Says<boolean> = {
       ? {
           words: 'You are in line',
           spoken: 'You are in line. This page shows your place.',
-          mark: 'patience',
+          mark: MOOD.PATIENCE,
         }
       : {
           words: 'You are in the draw',
           spoken: 'You are in the draw. Your place is shown when sales open.',
-          mark: 'patience',
+          mark: MOOD.PATIENCE,
         },
   failed: (refusal) =>
     hasMost(refusal) ? seeTickets('You have not joined') : 'You have not joined yet',
@@ -119,13 +122,13 @@ export const joinSays: Says<boolean> = {
 
 export const whyNotJoined = (failure: unknown): Problem => {
   if (isUnanswered(failure)) {
-    return { title: 'We could not tell', text: joinSays.unsure!.reason, mark: 'oops' };
+    return { title: 'We could not tell', text: joinSays.unsure!.reason, mark: MOOD.OOPS };
   }
-  if ((failure as ApiError).code === 'room.unavailable') {
+  if ((failure as ApiError).code === ROOM_ERROR.UNAVAILABLE) {
     return {
       title: 'The waiting room does not answer',
       text: 'Press the button again in a moment. If you had joined before, your place is kept.',
-      mark: 'oops',
+      mark: MOOD.OOPS,
     };
   }
   if (hasMost(failure as ApiError)) {

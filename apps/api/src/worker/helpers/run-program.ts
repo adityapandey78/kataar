@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
+import { PROGRAM_FAILURE, type ProgramFailure } from '@/worker/constants/worker.js';
 
 const start = promisify(execFile);
 
@@ -11,7 +12,7 @@ const LOOK_EVERY_MS = 250;
 /** The program ran, and gave the file up (`refused`) or was ended before it was done (`stopped`): by us, because it took more memory than it may, or by the machine. */
 export class ProgramFailed extends Error {
   constructor(
-    readonly because: 'refused' | 'stopped',
+    readonly because: ProgramFailure,
     message: string,
   ) {
     super(message);
@@ -55,7 +56,7 @@ export const runProgram = async (
   } catch (error) {
     signal.throwIfAborted();
     if (isTooLarge) {
-      throw new ProgramFailed('stopped', `${path} needs more than ${memoryMb} MB`);
+      throw new ProgramFailed(PROGRAM_FAILURE.STOPPED, `${path} needs more than ${memoryMb} MB`);
     }
     // `nice` says 126 and 127 when it cannot start the program, which is our mistake and not the file's
     const {
@@ -71,9 +72,12 @@ export const runProgram = async (
       throw error;
     }
     if (endedBy) {
-      throw new ProgramFailed('stopped', `${path} was ended by ${endedBy}`);
+      throw new ProgramFailed(PROGRAM_FAILURE.STOPPED, `${path} was ended by ${endedBy}`);
     }
-    throw new ProgramFailed('refused', `${path} ended with ${code}: ${stderr?.slice(0, 500)}`);
+    throw new ProgramFailed(
+      PROGRAM_FAILURE.REFUSED,
+      `${path} ended with ${code}: ${stderr?.slice(0, 500)}`,
+    );
   } finally {
     clearInterval(watch);
   }

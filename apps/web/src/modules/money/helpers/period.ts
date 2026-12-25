@@ -1,13 +1,13 @@
 import { addDays, addMonths, type DayRange, readRange } from '@/common/helpers/calendar';
+import { PERIOD, type PeriodName } from '@/modules/money/constants/period';
 
 /** The first is what an address without a period means. */
 export const PERIODS = [
-  { value: 'last-30', label: 'Last 30 days' },
-  { value: 'last-7', label: 'Last 7 days' },
-  { value: 'this-month', label: 'This month' },
-  { value: 'last-month', label: 'Last month' },
+  { value: PERIOD.LAST_30_DAYS, label: 'Last 30 days' },
+  { value: PERIOD.LAST_7_DAYS, label: 'Last 7 days' },
+  { value: PERIOD.THIS_MONTH, label: 'This month' },
+  { value: PERIOD.LAST_MONTH, label: 'Last month' },
 ] as const;
-export type PeriodName = (typeof PERIODS)[number]['value'];
 
 export interface ReportFilters {
   period: PeriodName | DayRange;
@@ -40,13 +40,13 @@ export const daysOf = (period: PeriodName | DayRange, today: string): DayRange =
   }
   const first = `${today.slice(0, 7)}-01`;
   switch (period) {
-    case 'last-7':
+    case PERIOD.LAST_7_DAYS:
       return { from: addDays(today, -6), to: today };
-    case 'last-30':
+    case PERIOD.LAST_30_DAYS:
       return { from: addDays(today, -29), to: today };
-    case 'this-month':
+    case PERIOD.THIS_MONTH:
       return { from: first, to: today };
-    case 'last-month':
+    case PERIOD.LAST_MONTH:
       return { from: addMonths(first, -1), to: addDays(first, -1) };
   }
 };

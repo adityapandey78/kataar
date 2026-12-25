@@ -1,14 +1,16 @@
 'use client';
-import { useState } from 'react';
 import Link from 'next/link';
-import type { HourCycle } from '@kataar/shared';
+import { useState } from 'react';
+import { EVENT_STATUS, type HourCycle } from '@kataar/shared';
 import { HouseLine } from '@/common/components/house-line';
 import { People, Plus } from '@/common/components/icons';
 import { Panel, Rows } from '@/common/components/panel';
 import { ShowLabel } from '@/common/components/show-label';
 import { ActionLink, ConfirmButton, TextButton } from '@/common/components/text-button';
+import { weekday } from '@/common/helpers/calendar';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatCount, plural } from '@/common/helpers/format';
+import { wallClock } from '@/common/helpers/wall-clock';
 import { useAction } from '@/common/hooks/use-action';
 import type { Show } from '@/common/services/sales';
 import { SaveOrCancel } from '@/modules/shows/components/in-place';
@@ -25,8 +27,6 @@ import {
   momentOf,
   NO_DATES,
 } from '@/modules/shows/helpers/series-form';
-import { wallClock } from '@/common/helpers/wall-clock';
-import { weekday } from '@/common/helpers/calendar';
 import { useInPlace } from '@/modules/shows/hooks/use-in-place';
 
 /** The next ones and the one that is open. The others are one press away. */
@@ -62,7 +62,9 @@ export const DatesPanel = ({
   const { form, opener } = useInPlace(adding);
   const all = dates?.shows ?? [];
   const isSeries = all.length > 1;
-  const drafts = dates ? comingDates(show, dates).filter(({ status }) => status === 'draft') : [];
+  const drafts = dates
+    ? comingDates(show, dates).filter(({ status }) => status === EVENT_STATUS.DRAFT)
+    : [];
   const [draft] = drafts;
   if (!isSeries && (show.isPass || !mayChange)) {
     return null;
@@ -111,7 +113,7 @@ export const DatesPanel = ({
           {showsAll ? 'Only the next dates' : `All ${plural(all.length, 'date')}`}
         </TextButton>
       ) : null}
-      {mayChange && draft && show.status !== 'draft' && (
+      {mayChange && draft && show.status !== EVENT_STATUS.DRAFT && (
         <p className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[0.625rem] bg-lifted px-4 py-2">
           <span>
             {drafts.length === 1 ? 'One date is' : `${formatCount(drafts.length)} dates are`} not on
@@ -166,7 +168,7 @@ const DateRow = ({ show, now, isOpen }: { show: Show; now: string; isOpen: boole
             {isPass ? name : eventDays(show, venue.timezone, now)}
           </span>
           <span className="figures text-[0.9375rem] text-mute">
-            {status === 'draft'
+            {status === EVENT_STATUS.DRAFT
               ? `${formatCount(capacity)} places`
               : `${formatCount(sold)} of ${formatCount(capacity)} sold`}
           </span>

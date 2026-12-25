@@ -1,14 +1,15 @@
-import { asBuyerPays, MAX_AGE } from '@kataar/shared';
 import type { ReactNode } from 'react';
+import { asBuyerPays, MAX_AGE } from '@kataar/shared';
 import { Edit } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { TextButton } from '@/common/components/text-button';
 import { WhenLines } from '@/common/components/when-lines';
 import { ageInWords } from '@/common/helpers/age';
-import { languagesInWords } from '@/common/helpers/languages';
 import { formatDayTime, formatMoney, formatPrice, plural } from '@/common/helpers/format';
+import { languagesInWords } from '@/common/helpers/languages';
 import { PeopleLines } from '@/modules/shows/components/people-lines';
 import { VisitSaid } from '@/modules/shows/components/visit-said';
+import { TIMES_SHAPE } from '@/modules/shows/constants/form';
 import { batchesInWords, batchesToSend } from '@/modules/shows/helpers/batch-form';
 import {
   type EventForm,
@@ -18,6 +19,7 @@ import {
   openingOf,
   placesOf,
   type Step,
+  STEP,
   ticketTypes,
 } from '@/modules/shows/helpers/event-form';
 import { timesToSend } from '@/modules/shows/helpers/form-times';
@@ -46,7 +48,7 @@ interface Props {
 
 export const ReviewStep = ({ form, isPass, venue, seed, note, check, onChange }: Props) => {
   const types = ticketTypes(form, venue);
-  const dates = form.shape === 'series' ? datesOf(form).length : 1;
+  const dates = form.shape === TIMES_SHAPE.SERIES ? datesOf(form).length : 1;
   const places = plural(placesOf(types.flatMap(({ sections }) => sections)), 'place');
   const worth = ifAllSell(types) * dates;
   return (
@@ -60,11 +62,11 @@ export const ReviewStep = ({ form, isPass, venue, seed, note, check, onChange }:
         />
         {note}
       </div>
-      <Part title="Details" step="details" onChange={onChange}>
+      <Part title="Details" step={STEP.DETAILS} onChange={onChange}>
         <p className="display text-[2.25rem] !leading-none break-words">{form.name.trim()}</p>
         <p className="mt-3 text-lg">{typeLabel(form.type)}</p>
         <p className="figures text-lg">
-          {form.shape === 'series' ? (
+          {form.shape === TIMES_SHAPE.SERIES ? (
             datesInWords(form)
           ) : (
             <WhenLines event={timesToSend(form, venue.timezone)} timezone={venue.timezone} night />
@@ -101,11 +103,11 @@ export const ReviewStep = ({ form, isPass, venue, seed, note, check, onChange }:
           </p>
         )}
       </Part>
-      <Part title="Venue" step="venue" onChange={onChange}>
+      <Part title="Venue" step={STEP.VENUE} onChange={onChange}>
         <p className="text-lg font-bold break-words">{venue.name}</p>
         {venue.city && <p className="text-mute">{venue.city}</p>}
       </Part>
-      <Part title="Tickets" step="tickets" onChange={onChange}>
+      <Part title="Tickets" step={STEP.TICKETS} onChange={onChange}>
         <ul className="divide-y divide-line border-b border-line">
           {types.map(({ name, priceMinor, sections, batches }) => (
             <li key={name} className="flex items-baseline justify-between gap-5 py-3 first:pt-0">
@@ -148,7 +150,7 @@ export const ReviewStep = ({ form, isPass, venue, seed, note, check, onChange }:
           {plural(Math.round(form.holdSeconds / 60), 'minute')} to pay.
         </p>
       </Part>
-      <Part title="Sales" step="tickets" onChange={onChange}>
+      <Part title="Sales" step={STEP.TICKETS} onChange={onChange}>
         <Sales form={form} venue={venue} />
       </Part>
       <div className="border-t border-line pt-6">{check}</div>
@@ -168,7 +170,7 @@ const Sales = ({ form, venue }: { form: EventForm; venue: Venue }) => {
       <p className="figures text-lg font-bold">
         They end{' '}
         {salesEndWords({ salesEndAt: null, ...timesToSend(form, venue.timezone) }, venue.timezone)}
-        {form.shape === 'series' && ', date by date'}
+        {form.shape === TIMES_SHAPE.SERIES && ', date by date'}
       </p>
       <p className="text-mute">{roomWords(form.waitingRoom, opening !== null)}</p>
     </>

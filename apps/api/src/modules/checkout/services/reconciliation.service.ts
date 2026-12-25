@@ -1,17 +1,18 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, eq, lt, sql } from 'drizzle-orm';
+import { REFUND_STATUS } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { DB, type Db } from '@/common/db/db.js';
 import { checkouts, organization, refunds } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { QUICK_RETRIES } from '@/common/workflows/until-done.js';
 import { WorkflowRuntime } from '@/common/workflows/workflows.module.js';
-import type { PaymentProvider } from '@/modules/payments/providers/payment-provider.js';
-import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 import { EventRefundsService } from '@/modules/checkout/services/event-refunds.service.js';
 import { PaymentEventsService } from '@/modules/checkout/services/payment-events.service.js';
 import { type RefundOrder, RefundsService } from '@/modules/checkout/services/refunds.service.js';
+import type { PaymentProvider } from '@/modules/payments/providers/payment-provider.js';
+import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 
 /** How far back each run looks. Runs overlap on purpose: replaying a payment is safe, missing one is not. */
 const LOOKBACK_MS = 48 * 60 * 60 * 1000;
@@ -165,7 +166,9 @@ export class ReconciliationService {
           })
           .from(refunds)
           .innerJoin(checkouts, eq(checkouts.id, refunds.checkoutId))
-          .where(and(eq(refunds.status, 'pending'), lt(refunds.createdAt, UNSTARTED_AFTER))),
+          .where(
+            and(eq(refunds.status, REFUND_STATUS.PENDING), lt(refunds.createdAt, UNSTARTED_AFTER)),
+          ),
       );
       orders.push(...pending.map((refund) => ({ orgId, ...refund })));
     }

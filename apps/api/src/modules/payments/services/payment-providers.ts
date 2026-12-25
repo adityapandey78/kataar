@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PaymentProviderName } from '@kataar/shared';
+import { PAYMENT_PROVIDER, type PaymentProviderName } from '@kataar/shared';
 import { ENV, type Env } from '@/config/env.js';
 import type { PaymentProvider } from '@/modules/payments/providers/payment-provider.js';
-import { RazorpayProvider } from '@/modules/payments/providers/razorpay.js';
 import { RazorpayRoute } from '@/modules/payments/providers/razorpay-route.js';
+import { RazorpayProvider } from '@/modules/payments/providers/razorpay.js';
 import { StripeProvider } from '@/modules/payments/providers/stripe.js';
 
 /** The payment providers this deployment has credentials for. */
@@ -22,14 +22,14 @@ export class PaymentProviders {
         keySecret: env.RAZORPAY_KEY_SECRET,
       };
       this.enabled.set(
-        'razorpay',
+        PAYMENT_PROVIDER.RAZORPAY,
         new RazorpayProvider({ ...credentials, webhookSecret: env.RAZORPAY_WEBHOOK_SECRET }),
       );
       this.route = new RazorpayRoute(credentials);
     }
     if (env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET) {
       this.enabled.set(
-        'stripe',
+        PAYMENT_PROVIDER.STRIPE,
         new StripeProvider({
           apiUrl: env.STRIPE_API_URL,
           secretKey: env.STRIPE_SECRET_KEY,

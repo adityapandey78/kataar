@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
-import { MAX_SAVED_EVENTS } from '@kataar/shared';
+import { MAX_SAVED_EVENTS, WISH_ERROR } from '@kataar/shared';
 import { CLOCK, type Clock } from '@/common/clock/clock.js';
 import { isOver } from '@/common/db/event-times.js';
 import { events, savedEvents } from '@/common/db/schema/index.js';
@@ -31,7 +31,7 @@ export class SavedEventsService {
     }
     if (event.isOver) {
       throw new ConflictError(
-        'wish.over',
+        WISH_ERROR.OVER,
         'This event is over, so there is nothing to save it for.',
       );
     }

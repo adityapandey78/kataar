@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { PAYOUT_STATUS } from '@kataar/shared';
 import { CopyButton } from '@/common/components/copy-button';
 import { PaperSlip } from '@/common/components/receipt';
 import { formatMoney, plural } from '@/common/helpers/format';
@@ -16,7 +17,11 @@ export const PayoutRows = ({ payouts }: { payouts: OnePayout[] }) => {
               <span className="figures text-lg font-bold">
                 {formatMoney(payout.amountMinor, payout.currency)}
               </span>
-              <span className={payout.status === 'failed' ? 'font-medium text-alert' : 'text-mute'}>
+              <span
+                className={
+                  payout.status === PAYOUT_STATUS.FAILED ? 'font-medium text-alert' : 'text-mute'
+                }
+              >
                 {state(payout)}
               </span>
               <span className="w-full text-mute">
@@ -48,13 +53,13 @@ const paidOn = ({ paidAt, createdAt }: OnePayout) => payoutDay(paidAt ?? created
 
 const state = (payout: OnePayout): string => {
   switch (payout.status) {
-    case 'pending':
+    case PAYOUT_STATUS.PENDING:
       return 'Being prepared';
-    case 'sent':
+    case PAYOUT_STATUS.SENT:
       return 'On its way';
-    case 'paid':
+    case PAYOUT_STATUS.PAID:
       return `Paid on ${paidOn(payout)}`;
-    case 'failed':
+    case PAYOUT_STATUS.FAILED:
       return 'Did not go through';
   }
 };
@@ -62,11 +67,11 @@ const state = (payout: OnePayout): string => {
 /** Only what we know. When a bank shows the money is not ours to promise. */
 const explained = (payout: OnePayout, newest: boolean): ReactNode => {
   switch (payout.status) {
-    case 'pending':
+    case PAYOUT_STATUS.PENDING:
       return 'It is being handed to Razorpay.';
-    case 'sent':
+    case PAYOUT_STATUS.SENT:
       return 'Razorpay has it and is paying your bank. We ask once a day whether it got there, so your bank may show it first.';
-    case 'paid':
+    case PAYOUT_STATUS.PAID:
       return (
         <>
           Reported as paid on {paidOn(payout)}.
@@ -82,7 +87,7 @@ const explained = (payout: OnePayout, newest: boolean): ReactNode => {
           )}
         </>
       );
-    case 'failed':
+    case PAYOUT_STATUS.FAILED:
       return `Razorpay did not accept it, so it never left. ${newest ? 'The money is back in your balance, and goes with the next payout.' : 'The money went back to your balance.'}`;
   }
 };

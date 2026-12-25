@@ -1,15 +1,15 @@
-import { type HourCycle, MAX_EVENT_NAME } from '@kataar/shared';
 import type { ReactNode } from 'react';
+import { type HourCycle, MAX_EVENT_NAME } from '@kataar/shared';
 import { Field } from '@/common/components/field';
 import type { FileUpload } from '@/common/hooks/use-file-upload';
 import { AboutField } from '@/modules/shows/components/about-field';
 import { ExploreSwitch } from '@/modules/shows/components/explore-switch';
+import { PosterField } from '@/modules/shows/components/poster-field';
 import { RulesFields } from '@/modules/shows/components/rules-fields';
 import { TypeFields } from '@/modules/shows/components/type-fields';
+import { VideoField } from '@/modules/shows/components/video-field';
 import { VisitFields } from '@/modules/shows/components/visit-fields';
 import { WhenFields } from '@/modules/shows/components/when-fields';
-import { PosterField } from '@/modules/shows/components/poster-field';
-import { VideoField } from '@/modules/shows/components/video-field';
 import { type EventForm, eventKindOf } from '@/modules/shows/helpers/event-form';
 import type { StepProps } from '@/modules/shows/types';
 

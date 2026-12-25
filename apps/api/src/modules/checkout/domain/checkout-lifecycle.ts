@@ -1,10 +1,21 @@
-import type { CheckoutStatus, VisibleCheckoutStatus } from '@kataar/shared';
+import {
+  CHECKOUT_STATUS,
+  type CheckoutStatus,
+  REFUND_REASON,
+  VISIBLE_CHECKOUT_STATUS,
+  type VisibleCheckoutStatus,
+} from '@kataar/shared';
+import { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
+import { PAYMENT_EVENT_ACTION } from '@/modules/checkout/constants/checkout.js';
 
 export type PaymentEventAction =
-  | { action: 'settle' }
-  | { action: 'record_failure' }
-  | { action: 'refund'; reason: 'late_payment' | 'duplicate_payment' }
-  | { action: 'ignore' };
+  | { action: typeof PAYMENT_EVENT_ACTION.SETTLE }
+  | { action: typeof PAYMENT_EVENT_ACTION.RECORD_FAILURE }
+  | {
+      action: typeof PAYMENT_EVENT_ACTION.REFUND;
+      reason: typeof REFUND_REASON.LATE_PAYMENT | typeof REFUND_REASON.DUPLICATE_PAYMENT;
+    }
+  | { action: typeof PAYMENT_EVENT_ACTION.IGNORE };
 
 interface CheckoutState {
   status: CheckoutStatus;
@@ -13,7 +24,7 @@ interface CheckoutState {
 }
 
 interface PaymentEventFacts {
-  kind: 'payment_captured' | 'payment_failed';
+  kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED | typeof PAYMENT_EVENT_KIND.PAYMENT_FAILED;
   providerPaymentId: string;
 }
 
@@ -25,23 +36,29 @@ export const actionForPaymentEvent = (
   checkout: CheckoutState,
   event: PaymentEventFacts,
 ): PaymentEventAction => {
-  const open = checkout.status === 'opening' || checkout.status === 'awaiting_payment';
+  const open =
+    checkout.status === CHECKOUT_STATUS.OPENING ||
+    checkout.status === CHECKOUT_STATUS.AWAITING_PAYMENT;
   switch (event.kind) {
-    case 'payment_failed':
-      return open ? { action: 'record_failure' } : { action: 'ignore' };
-    case 'payment_captured': {
+    case PAYMENT_EVENT_KIND.PAYMENT_FAILED:
+      return open
+        ? { action: PAYMENT_EVENT_ACTION.RECORD_FAILURE }
+        : { action: PAYMENT_EVENT_ACTION.IGNORE };
+    case PAYMENT_EVENT_KIND.PAYMENT_CAPTURED: {
       if (open) {
-        return { action: 'settle' };
+        return { action: PAYMENT_EVENT_ACTION.SETTLE };
       }
       const samePayment = checkout.providerPaymentId === event.providerPaymentId;
-      if (checkout.status === 'completed' && samePayment) {
-        return { action: 'ignore' };
+      if (checkout.status === CHECKOUT_STATUS.COMPLETED && samePayment) {
+        return { action: PAYMENT_EVENT_ACTION.IGNORE };
       }
       // Refunding the same payment again is safe: a refund is keyed by its payment, so it starts once.
       return {
-        action: 'refund',
+        action: PAYMENT_EVENT_ACTION.REFUND,
         reason:
-          checkout.providerPaymentId === null || samePayment ? 'late_payment' : 'duplicate_payment',
+          checkout.providerPaymentId === null || samePayment
+            ? REFUND_REASON.LATE_PAYMENT
+            : REFUND_REASON.DUPLICATE_PAYMENT,
       };
     }
   }
@@ -52,7 +69,7 @@ export const visibleStatus = (
   holdExpiresAt: Date,
   now: Date,
 ): VisibleCheckoutStatus => {
-  return status === 'awaiting_payment' && now.getTime() >= holdExpiresAt.getTime()
-    ? 'expired'
+  return status === CHECKOUT_STATUS.AWAITING_PAYMENT && now.getTime() >= holdExpiresAt.getTime()
+    ? VISIBLE_CHECKOUT_STATUS.EXPIRED
     : status;
 };
