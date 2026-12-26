@@ -1,6 +1,7 @@
 import { type EventType, SECOND_CATEGORY } from '../constants/event-types.ts';
 import { EVENT_CATEGORY, type EventCategory } from '../constants/event.ts';
 import {
+  ADULT_AGE,
   CLASS_LEVELS,
   type Level,
   MADE_FOR_CHILDREN,
@@ -70,8 +71,10 @@ export const settingOf = ({
   return USUALLY_INDOORS.includes(event.category) ? SETTING.INDOORS : null;
 };
 
+/** Never what only adults may see, whatever its organizer says. */
 export const isForChildren = ({
   type,
   forChildren,
-}: EventKind & Pick<Visit, 'forChildren'>): boolean =>
-  forChildren ?? (type !== null && MADE_FOR_CHILDREN.includes(type));
+  minAge = null,
+}: EventKind & Pick<Visit, 'forChildren'> & { minAge?: number | null }): boolean =>
+  (minAge ?? 0) < ADULT_AGE && (forChildren ?? (type !== null && MADE_FOR_CHILDREN.includes(type)));

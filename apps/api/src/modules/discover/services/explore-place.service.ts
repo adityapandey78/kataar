@@ -7,6 +7,7 @@ import {
   LISTING_PART,
   type ListingPart,
   PLACES_LEFT,
+  SHELF_NAME,
   TELLING_DESCRIPTION,
   weekendOf,
 } from '@kataar/shared';
@@ -15,6 +16,7 @@ import { capacityOf, events, organization, venues } from '@/common/db/schema/ind
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
+import { NEW_MS } from '@/modules/discover/constants/shelves.js';
 import { explainShelfPlace } from '@/modules/discover/domain/shelf-place.js';
 import {
   countOfSeries,
@@ -23,7 +25,7 @@ import {
   isOnExplore,
 } from '@/modules/discover/helpers/on-explore.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
-import { NEW_MS, ShelvesService } from '@/modules/discover/services/shelves.service.js';
+import { ShelvesService } from '@/modules/discover/services/shelves.service.js';
 
 @Injectable()
 export class ExplorePlaceService {
@@ -50,7 +52,7 @@ export class ExplorePlaceService {
     }
 
     const { event, city, eventsInCity } = found;
-    const { weekend, picked, fresh } = await this.shelves.loadShelves(city ?? undefined);
+    const shelves = await this.shelves.loadShelves(city ?? undefined);
     const placesLeft = await this.placesLeft.countPlacesLeft([event]);
     const isToCome = event.startsAt > now;
     const isOnSaleLately =
@@ -64,7 +66,17 @@ export class ExplorePlaceService {
         hasPlaces: placesLeft.get(event.id) !== PLACES_LEFT.NONE,
         missing: findMissingParts(event),
         eventsInCity,
-        shelves: { weekend: weekend?.days.flatMap((day) => day.events) ?? [], picked, fresh },
+        shelves: {
+          [SHELF_NAME.WEEKEND]: shelves.weekend?.days.flatMap((day) => day.events) ?? [],
+          [SHELF_NAME.PICKED]: shelves.picked,
+          [SHELF_NAME.AFFORDABLE]: shelves.affordable,
+          [SHELF_NAME.FOR_CHILDREN]: shelves.forChildren,
+          [SHELF_NAME.NEXT_WEEKEND]: shelves.nextWeekend,
+          [SHELF_NAME.FRESH]: shelves.fresh,
+          [SHELF_NAME.FESTIVALS]: shelves.festivals,
+          [SHELF_NAME.OUTDOORS]: shelves.outdoors,
+          [SHELF_NAME.IN_LANGUAGE]: shelves.inLanguage?.events ?? [],
+        },
       }),
     };
   }

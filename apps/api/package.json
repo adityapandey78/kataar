@@ -18,7 +18,7 @@
     "db:migrate": "node --env-file-if-exists=../../.env scripts/migrate.ts",
     "auth:schema": "auth generate --config better-auth.config.ts --output src/common/db/schema/auth.ts --yes && node scripts/auth-schema-timestamptz.mjs",
     "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration --project worker --project trust --project videos"
+    "test:integration": "vitest run --project integration --project worker --project trust --project india --project videos"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.30",

@@ -1396,9 +1396,9 @@ class Events {
     /** Null while Explore does not show it. `explore` of the event says why. */
     place: {
       city: string | null;
-      /** At the top of the city's page. Null: it fits no shelf at the moment. */
+      /** The shelf on the city's page that it stands on, or comes closest to. Null: it fits no shelf at the moment. */
       top: {
-        shelf: 'weekend' | 'picked' | 'fresh';
+        shelf: 'weekend' | 'picked' | 'affordable' | 'for_children' | 'next_weekend' | 'fresh' | 'festivals' | 'outdoors' | 'in_language';
         miss: {
           why: 'few_events';
           /** On sale in this city. */

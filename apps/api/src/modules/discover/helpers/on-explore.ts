@@ -27,8 +27,8 @@ export const firstOnSaleAt =
   );
 
 /** 1 for the date that stands for its series among those that were asked for: the first that is not known to be sold out. */
-export const nthOfSeries = (soldOut: string[] = []) =>
-  sql<number>`row_number() over (partition by ${seriesKey} order by ${events.id} = any(${sql.param(soldOut)}::uuid[]), ${events.startsAt}, ${events.id})`;
+export const nthOfSeries = (soldOut: string[] = [], within: SQL = sql`true`) =>
+  sql<number>`row_number() over (partition by ${within}, ${seriesKey} order by ${events.id} = any(${sql.param(soldOut)}::uuid[]), ${events.startsAt}, ${events.id})`;
 
 /** What is on in a period. Last night's party is still on when the day begins, and yet no part of it. */
 export const isOnBetween = (from: Date | undefined, to: Date | undefined): SQL | undefined =>

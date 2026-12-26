@@ -1,44 +1,37 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { subMilliseconds } from 'date-fns';
-import { and, gt, gte, isNotNull, lt, not, type SQL, sql } from 'drizzle-orm';
+import { and, gt, not } from 'drizzle-orm';
 import { uniqBy } from 'es-toolkit';
 import {
   cityNamed,
-  DAY_MS,
   EVENTS_FOR_CHOICE,
   EVENTS_FOR_TOOLS,
   indiaDay,
-  MOST_OF_CITY,
+  type Language,
   PLACES_LEFT,
   type Shelves,
   startOfIndiaDay,
   weekendOf,
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
-import { toTimestamptz } from '@/common/db/event-times.js';
 import { events } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
-import { selectForShelf } from '@/modules/discover/domain/shelf.js';
+import { ELSEWHERE, SHELVES_OF_SMALL_CITY } from '@/modules/discover/constants/shelves.js';
+import { fillShelves, startDay } from '@/modules/discover/domain/shelf.js';
 import { toCard } from '@/modules/discover/helpers/cards.js';
-import {
-  firstOnSaleAt,
-  isInCity,
-  isOnBetween,
-  isOnExplore,
-} from '@/modules/discover/helpers/on-explore.js';
+import { isInCity, isOnBetween, isOnExplore } from '@/modules/discover/helpers/on-explore.js';
+import { listShelves } from '@/modules/discover/helpers/shelf-lists.js';
 import {
   type CandidateRow,
   countForShelves,
+  findLocalLanguage,
   findShelfCandidates,
 } from '@/modules/discover/repositories/shelf-candidates.js';
 import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
 import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
-
-export const NEW_MS = 7 * DAY_MS;
-const MAX_OF_DAY = 4;
-const MAX_IN_ROW = 5;
+import type { ShelfList } from '@/modules/discover/types/repositories.js';
+import type { ShelfCandidates } from '@/modules/discover/types/services.js';
 
 @Injectable()
 export class ShelvesService {
@@ -54,60 +47,49 @@ export class ShelvesService {
     // By our name for it, so that nobody fills the memory with ways to write one
     const cityName = city === undefined ? undefined : (cityNamed(city)?.name ?? city.toLowerCase());
     return this.responseCache.getOrLoad({ shelves: cityName ?? null }, () =>
-      this.fillShelves(cityName),
+      this.composeShelves(cityName),
     );
   }
 
-  private async fillShelves(city: string | undefined): Promise<Shelves> {
+  private async composeShelves(city: string | undefined): Promise<Shelves> {
     const now = this.clock.now();
-    const weekendDays = weekendOf(indiaDay(now));
-    const { answer: candidates, availability } = await this.chosenDates.chooseDates(
-      (soldOut) => this.findCandidates(city, weekendDays, soldOut, now),
-      ({ weekend, picked, fresh, elsewhere }) =>
-        uniqBy([...weekend, ...picked, ...fresh, ...elsewhere], ({ id }) => id),
+    const { answer: found, availability } = await this.chosenDates.chooseDates(
+      (soldOut) => this.findCandidates(city, soldOut, now),
+      ({ rows }) => uniqBy(rows, ({ id }) => id),
     );
-    const toCandidates = (rows: CandidateRow[]) =>
-      rows.map((row) => ({
-        ...row,
-        hasPlaces: availability.get(row.id)!.left !== PLACES_LEFT.NONE,
-      }));
     const toCards = (rows: CandidateRow[]) =>
       rows.map((row) => toCard(row, availability.get(row.id)!, this.storage));
 
-    const requireComplete = candidates.total >= EVENTS_FOR_CHOICE;
-    const weekend = selectForShelf(toCandidates(candidates.weekend), {
-      maxEvents: weekendDays.length * MAX_OF_DAY,
-      requireComplete,
-      parts: { partOf: startDay, maxEvents: MAX_OF_DAY },
+    const shelves = fillShelves({
+      total: found.total,
+      isAllOfIndia: city === undefined,
+      candidates: found.rows.map((row) => ({
+        ...row,
+        shelf: found.lists[row.list]!.shelf,
+        hasPlaces: availability.get(row.id)!.left !== PLACES_LEFT.NONE,
+      })),
     });
-    // Also what stands under the weekend: that somebody chose it is news about it
-    const picked = selectForShelf(toCandidates(candidates.picked), {
-      maxEvents: MAX_IN_ROW,
-      requireComplete: false,
-    });
-    const shownAbove = new Set([...weekend, ...picked].map(seriesOrEventId));
-    const fresh = selectForShelf(
-      toCandidates(candidates.fresh.filter((row) => !shownAbove.has(seriesOrEventId(row)))),
-      { maxEvents: MAX_IN_ROW, requireComplete },
-    );
-    const elsewhere = selectForShelf(toCandidates(candidates.elsewhere), {
-      maxEvents: MAX_IN_ROW,
-      requireComplete: false,
-      parts: { partOf: cityOf, maxEvents: MOST_OF_CITY },
-    });
-
-    const weekendByDay = [...Map.groupBy(weekend, startDay)];
+    const weekendByDay = [...Map.groupBy(shelves.weekend, startDay)];
     return {
       weekend:
-        weekend.length === 0
+        weekendByDay.length === 0
           ? null
           : {
               days: weekendByDay.map(([day, rows]) => ({ day, events: toCards(rows) })),
-              events: candidates.weekendTotal,
+              events: found.weekendTotal,
             },
-      picked: toCards(picked),
-      fresh: toCards(fresh),
-      elsewhere: toCards(elsewhere),
+      picked: toCards(shelves.picked),
+      affordable: toCards(shelves.affordable),
+      forChildren: toCards(shelves.forChildren),
+      nextWeekend: toCards(shelves.nextWeekend),
+      fresh: toCards(shelves.fresh),
+      festivals: toCards(shelves.festivals),
+      outdoors: toCards(shelves.outdoors),
+      inLanguage:
+        found.language === null || shelves.inLanguage.length === 0
+          ? null
+          : { language: found.language, events: toCards(shelves.inLanguage) },
+      elsewhere: toCards(shelves.elsewhere),
       now,
     };
   }
@@ -115,47 +97,37 @@ export class ShelvesService {
   /** A place with few events has no shelves of its own, only what is on elsewhere. */
   private findCandidates(
     city: string | undefined,
-    weekendDays: string[],
     soldOut: string[],
     now: Date,
-  ) {
+  ): Promise<ShelfCandidates> {
     const inCity = city === undefined ? undefined : isInCity(city);
-    const isToCome = gt(events.startsAt, now);
+    const isHere = and(isOnExplore(now), inCity);
+    const weekend = weekendOf(indiaDay(now));
+    const isAtWeekend = isOnBetween(
+      startOfIndiaDay(weekend[0]!),
+      startOfIndiaDay(weekend.at(-1)!, 1),
+    );
     return this.tenantDb.asPublic(async (tx) => {
-      const find = (where: SQL | undefined, limitCities = false) =>
-        findShelfCandidates(tx, where, { now, soldOut, limitCities });
-
-      const counts = await countForShelves(
-        tx,
-        and(isOnExplore(now), inCity),
-        isOnBetween(startOfIndiaDay(weekendDays[0]!), startOfIndiaDay(weekendDays.at(-1)!, 1)),
-      );
+      const counts = await countForShelves(tx, isHere, isAtWeekend);
       if (counts.total < EVENTS_FOR_TOOLS) {
-        const elsewhere = inCity ? await find(and(isToCome, not(inCity)), true) : [];
-        return { ...counts, weekend: [], picked: [], fresh: [], elsewhere };
+        const lists = inCity
+          ? [{ shelf: ELSEWHERE, fits: gt(events.startsAt, now) } satisfies ShelfList]
+          : [];
+        const rows = inCity
+          ? await findShelfCandidates(tx, not(inCity), lists, { now, soldOut, limitCities: true })
+          : [];
+        return { ...counts, language: null, lists, rows };
       }
 
-      const weekend: CandidateRow[] = [];
-      for (const day of weekendDays) {
-        // What is on over the weekend, but began before, is no plan for Saturday
-        const startsThatDay = and(
-          gte(events.startsAt, startOfIndiaDay(day)),
-          lt(events.startsAt, startOfIndiaDay(day, 1)),
-        );
-        weekend.push(...(await find(and(inCity, isToCome, startsThatDay))));
-      }
-      // Also what runs already: an exhibition is worth an evening until its last
-      const picked = await find(and(inCity, isNotNull(events.pickedAt)));
-      const isNew = sql`${firstOnSaleAt} > ${toTimestamptz(subMilliseconds(now, NEW_MS))}`;
-      const fresh = await find(and(inCity, isToCome, isNew));
-      return { ...counts, weekend, picked, fresh, elsewhere: [] };
+      const hasChoice = counts.total >= EVENTS_FOR_CHOICE;
+      const language: Language | null =
+        hasChoice && inCity ? await findLocalLanguage(tx, isHere) : null;
+      const lists = listShelves(now, language).filter(
+        ({ shelf }) => hasChoice || SHELVES_OF_SMALL_CITY.includes(shelf),
+      );
+      const limitCities = inCity === undefined;
+      const rows = await findShelfCandidates(tx, inCity, lists, { now, soldOut, limitCities });
+      return { ...counts, language, lists, rows };
     });
   }
 }
-
-const startDay = ({ startsAt }: Pick<CandidateRow, 'startsAt'>) => indiaDay(startsAt);
-
-const cityOf = ({ venue }: Pick<CandidateRow, 'venue'>) =>
-  cityNamed(venue.city ?? '')?.name ?? venue.city ?? '';
-
-const seriesOrEventId = ({ id, seriesId }: Pick<CandidateRow, 'id' | 'seriesId'>) => seriesId ?? id;

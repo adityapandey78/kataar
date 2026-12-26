@@ -232,7 +232,7 @@ describe('the listing check (e2e)', () => {
           by.api,
           { ...standingClub(places), name: `${name} Hall`, city: CITY },
           { name, startsAt: new Date(saturday + ++hour * HOUR_MS).toISOString() },
-          0,
+          90_000,
         );
 
       const { event: first } = await show(organizer, 'Early');
