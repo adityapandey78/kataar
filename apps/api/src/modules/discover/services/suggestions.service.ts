@@ -1,17 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { cityNamed, type OnSaleGroup, type Suggestions } from '@kataar/shared';
+import {
+  cityNamed,
+  countKinds,
+  findCities,
+  findMeantKinds,
+  MAX_SUGGESTIONS,
+  rankKinds,
+  readTypedWords,
+  selectGroupsIn,
+  type Suggestions,
+  type TypedWords,
+} from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
-import { significantWords } from '@/modules/discover/domain/search-terms.js';
-import {
-  citySpellings,
-  countKinds,
-  findCities,
-  findMeantKinds,
-  rankKinds,
-} from '@/modules/discover/domain/suggestions.js';
 import {
   findEventsNamed,
   findPerformersNamed,
@@ -19,10 +22,6 @@ import {
 } from '@/modules/discover/repositories/named.js';
 import { OverviewService } from '@/modules/discover/services/overview.service.js';
 import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
-import type { TypedWords } from '@/modules/discover/types/repositories.js';
-
-/** More than this nobody reads while typing, and a phone has no room for it. */
-const MAX_SUGGESTIONS = 9;
 
 @Injectable()
 export class SuggestionsService {
@@ -75,19 +74,3 @@ export class SuggestionsService {
     }));
   }
 }
-
-const readTypedWords = (q: string, chosenCity: string | undefined): TypedWords => {
-  const words = significantWords(q);
-  const typedCity = words.find((word) => cityNamed(word));
-  return {
-    words,
-    typedCity,
-    otherWords: words.filter((word) => word !== typedCity),
-    city: typedCity ?? chosenCity,
-  };
-};
-
-const selectGroupsIn = (groups: OnSaleGroup[], city: string): OnSaleGroup[] => {
-  const spellings = citySpellings(city);
-  return groups.filter((group) => group.city && spellings.includes(group.city.toLowerCase()));
-};

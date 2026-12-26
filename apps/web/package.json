@@ -4,10 +4,16 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev --port 3100",
     "build": "next build",
     "start": "next start --port 3100",
+    "build:demo": "DEMO=1 next build",
+    "start:demo": "DEMO=1 next start --port 3400",
+    "test:demo": "playwright test --config playwright.demo.config.ts",
     "storybook": "storybook dev --port 6106 --no-open",
     "typecheck": "next typegen && tsc -p tsconfig.json --incremental false",
     "test": "vitest run",
@@ -30,6 +36,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@kataar/demo": "workspace:*",
     "@playwright/test": "1.66.0",
     "@storybook/nextjs-vite": "11.1.0",
     "@tailwindcss/postcss": "4.3.5",

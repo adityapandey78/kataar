@@ -6,6 +6,7 @@ import {
   indiaDay,
   LISTING_PART,
   type ListingPart,
+  NEW_MS,
   PLACES_LEFT,
   SHELF_NAME,
   TELLING_DESCRIPTION,
@@ -16,7 +17,6 @@ import { capacityOf, events, organization, venues } from '@/common/db/schema/ind
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
-import { NEW_MS } from '@/modules/discover/constants/shelves.js';
 import { explainShelfPlace } from '@/modules/discover/domain/shelf-place.js';
 import {
   countOfSeries,

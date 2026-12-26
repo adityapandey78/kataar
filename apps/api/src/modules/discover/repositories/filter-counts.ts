@@ -1,9 +1,11 @@
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import {
+  type ChoiceCounts,
   type DiscoveryCounts,
   type EventCategory,
   type EventType,
   FESTIVALS_FOR_MONTHS,
+  type KindCount,
   type Language,
   NIGHT_ENDS_HOUR,
   SETTING,
@@ -22,7 +24,6 @@ import {
   isInSetting,
   secondCategory,
 } from '@/modules/discover/helpers/visits.js';
-import type { ChoiceCounts, KindCount } from '@/modules/discover/types/domain.js';
 import type { UsedFilter } from '@/modules/discover/types/repositories.js';
 import type { SearchConditions } from '@/modules/discover/types/services.js';
 

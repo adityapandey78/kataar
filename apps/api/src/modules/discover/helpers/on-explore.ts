@@ -1,11 +1,10 @@
 import { addHours } from 'date-fns';
 import { and, eq, gt, gte, inArray, lt, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { EVENT_STATUS, NIGHT_ENDS_HOUR } from '@kataar/shared';
+import { citySpellings, EVENT_STATUS, NIGHT_ENDS_HOUR } from '@kataar/shared';
 import { salesNotEnded } from '@/common/db/event-times.js';
 import { mayBeOnExplore } from '@/common/db/explore-state.js';
 import { events, venues } from '@/common/db/schema/index.js';
-import { citySpellings } from '@/modules/discover/domain/suggestions.js';
 
 /** A pass stands on the page of its series. */
 export const isOnExplore = (now: Date): SQL | undefined =>

@@ -3,12 +3,16 @@ import { and, gt, not } from 'drizzle-orm';
 import { uniqBy } from 'es-toolkit';
 import {
   cityNamed,
+  ELSEWHERE,
   EVENTS_FOR_CHOICE,
   EVENTS_FOR_TOOLS,
+  fillShelves,
   indiaDay,
   type Language,
   PLACES_LEFT,
   type Shelves,
+  SHELVES_OF_SMALL_CITY,
+  startDay,
   startOfIndiaDay,
   weekendOf,
 } from '@kataar/shared';
@@ -17,8 +21,6 @@ import { events } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
-import { ELSEWHERE, SHELVES_OF_SMALL_CITY } from '@/modules/discover/constants/shelves.js';
-import { fillShelves, startDay } from '@/modules/discover/domain/shelf.js';
 import { toCard } from '@/modules/discover/helpers/cards.js';
 import { isInCity, isOnBetween, isOnExplore } from '@/modules/discover/helpers/on-explore.js';
 import { listShelves } from '@/modules/discover/helpers/shelf-lists.js';

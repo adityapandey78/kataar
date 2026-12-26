@@ -137,6 +137,16 @@ test('the SDK depends on nothing of ours', () => {
   }
 });
 
+test('the demo speaks the words of the API, and knows neither the apps nor any library', () => {
+  const file = 'packages/demo/src/buying/orders.ts';
+  for (const allowed of ['../recording.ts', '@kataar/shared', '@kataar/sdk/openapi.json']) {
+    assert.deepEqual(only(file, `import { a } from '${allowed}';`), [], allowed);
+  }
+  for (const refused of ['@kataar/sdk', 'zod', '../../../../apps/api/src/a.ts']) {
+    assert.equal(only(file, `import { a } from '${refused}';`).length, 1, refused);
+  }
+});
+
 test('one table is changed by one module; others may read it, and a Map is no table', () => {
   const schema = { [`${API}/common/db/schema/a.ts`]: "export const holds = pgTable('holds', {});" };
   const inventory = {

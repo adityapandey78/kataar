@@ -3,6 +3,7 @@ import { Logo } from '@/common/components/logo';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
+import { DEMO_DOOR, IS_DEMO } from '@/common/constants/demo';
 import { ROUTE } from '@/common/constants/routes';
 import { SIGNED_OUT } from '@/common/helpers/account-messages';
 import { loginPath, signInPath } from '@/common/helpers/sign-in-path';
@@ -89,6 +90,9 @@ export const FirstPage = ({ demo }: { demo: DemoPeople | null }) => {
 };
 
 const getBuyerLink = (account: Account | null): ContinueLink => {
+  if (IS_DEMO) {
+    return { href: DEMO_DOOR.BUYER, label: 'Enter as Asha, who buys' };
+  }
   if (!account) {
     return { href: signInPath(null, ROUTE.EXPLORE), label: 'Continue as a buyer' };
   }
@@ -96,6 +100,9 @@ const getBuyerLink = (account: Account | null): ContinueLink => {
 };
 
 const getOrganizerLink = (account: Account | null): ContinueLink => {
+  if (IS_DEMO) {
+    return { href: DEMO_DOOR.ORGANIZER, label: 'Enter as Meera, who sells' };
+  }
   if (!account) {
     return { href: loginPath(ROUTE.DASHBOARD), label: 'Continue as an organizer' };
   }

@@ -1,8 +1,9 @@
 // Needs no provider keys, and data stays in the local database.
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { PAYMENT_WINDOW } from '@kataar/demo/payment-window';
 import { openLocalDatabase } from '../../api/test/fakes/local-database.ts';
 import {
   FAKE_RAZORPAY,
@@ -42,12 +43,11 @@ const fake = await FakePaymentProviders.start();
 const turnstile = await FakeTurnstile.start();
 
 const startPaymentWindow = async (): Promise<void> => {
-  const script = readFileSync(new URL('payment-window.js', import.meta.url));
   const server = createServer((request, response) => {
     const orderId = /^\/pay\/(\w+)$/.exec(request.url ?? '')?.[1];
     response.setHeader('access-control-allow-origin', WEB_URL);
     if (request.url === '/checkout.js') {
-      return void response.setHeader('content-type', 'text/javascript').end(script);
+      return void response.setHeader('content-type', 'text/javascript').end(PAYMENT_WINDOW);
     }
     if (request.method !== 'POST' || !orderId) {
       return void response.writeHead(404).end();

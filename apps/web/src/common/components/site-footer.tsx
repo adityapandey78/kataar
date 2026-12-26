@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { Logo, Mark } from '@/common/components/logo';
 import { SoundSwitch } from '@/common/components/sound-switch';
+import { OPEN_STORE_LABEL } from '@/common/constants/demo';
 import { ROUTE } from '@/common/constants/routes';
-import { signInPath } from '@/common/helpers/sign-in-path';
+import { SOURCE_CODE_URL } from '@/common/constants/site';
+import { openStorePath, signInPath } from '@/common/helpers/sign-in-path';
 import type { SiteFooterProps, StoreFooterProps } from '@/common/types/components';
-
-const SOURCE_CODE_URL = 'https://github.com/adityapandey78/kataar';
 
 const LAST_ROW = 'flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-2';
 
@@ -86,7 +86,7 @@ const columnsFor = (isSignedIn: boolean) => [
     title: 'Putting on a show',
     links: [
       { text: 'How selling works', href: ROUTE.FOR_ORGANIZERS },
-      { text: 'Open your store', href: isSignedIn ? ROUTE.WELCOME : ROUTE.SIGNUP },
+      { text: OPEN_STORE_LABEL, href: openStorePath(isSignedIn) },
       { text: 'Log in as an organizer', href: ROUTE.LOGIN },
       { text: 'API for your software', href: ROUTE.DOCS },
     ],

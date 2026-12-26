@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { cityNamed, type DiscoveryCounts, EVENT_CATEGORY } from '@kataar/shared';
+import { cityNamed, type DiscoveryCounts, EVENT_CATEGORY, toDiscoveryCounts } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { toDiscoveryCounts } from '@/modules/discover/domain/filter-counts.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
 import {
   countByMonth,

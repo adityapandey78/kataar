@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef } from 'react';
+import { BehindTheDemo } from '@/common/components/behind-the-demo';
 import { ButtonLink } from '@/common/components/button';
 import { Back, Ticket } from '@/common/components/icons';
 import { Loader } from '@/common/components/loader';
+import { IS_DEMO } from '@/common/constants/demo';
 import { BUTTON_TONE } from '@/common/constants/looks';
 import { ROUTE } from '@/common/constants/routes';
 import { plural } from '@/common/helpers/format';
@@ -35,6 +37,7 @@ export const CheckoutOutcome = ({
           body={`${plural(tickets.length, 'ticket')} for ${event.name}. The entry code is in My tickets, ready for the gate.`}
         >
           <ConfirmedLinks ticketHref={ticketHref} exploreHref={exploreHref} />
+          {IS_DEMO && <BehindTheDemo />}
         </Outcome>
       );
     case CHECKOUT_STATE.EXPIRED:

@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { ROUTE } from '@/common/constants/routes';
+import { OPEN_STORE_LABEL } from '@/common/constants/demo';
+import { openStorePath } from '@/common/helpers/sign-in-path';
 import { useApiQuery } from '@/common/hooks/use-api-query';
 import { accountQuery } from '@/common/services/account';
 
@@ -10,8 +11,8 @@ export const useVisitor = () => useApiQuery(accountQuery).data ?? null;
 export const OpenStoreLink = ({ className }: { className?: string }) => {
   const visitor = useVisitor();
   return (
-    <Link href={visitor ? ROUTE.WELCOME : ROUTE.SIGNUP} className={className}>
-      Open your store
+    <Link href={openStorePath(visitor !== null)} className={className}>
+      {OPEN_STORE_LABEL}
     </Link>
   );
 };

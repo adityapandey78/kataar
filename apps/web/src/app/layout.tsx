@@ -2,11 +2,13 @@
 import '@/app/globals.css';
 import type { Metadata, Viewport } from 'next';
 import { Anek_Latin, Rozha_One } from 'next/font/google';
+import { cookies } from 'next/headers';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import { Everywhere } from '@/common/components/everywhere';
 import { NavigationIndicator } from '@/common/components/navigation-indicator';
 import { QueryProvider } from '@/common/components/query-provider';
+import { IS_DEMO } from '@/common/constants/demo';
 import { WEB_URL } from '@/common/constants/web-url';
 import { EARLY_PRESS_SCRIPT } from '@/common/helpers/early-press';
 
@@ -39,7 +41,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
     <html
       lang="en-IN"
       data-api-url={process.env.API_URL ?? 'http://localhost:4100'}
-      data-gate-url={process.env.GATE_URL ?? 'http://localhost:4200'}
+      data-gate-url={IS_DEMO ? '/v1/gate' : (process.env.GATE_URL ?? 'http://localhost:4200')}
       className={`${displayFont.variable} ${bodyFont.variable}`}
     >
       <body className="bg-canvas font-sans text-ink antialiased">
@@ -47,12 +49,20 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
         {/* Before the page, so that the keyboard finds them first */}
         <QueryProvider>
           <Everywhere />
+          {IS_DEMO && <Notice />}
           {children}
           <NavigationIndicator />
         </QueryProvider>
       </body>
     </html>
   );
+};
+
+/** Fetched only where it is shown, so no other build has it. */
+const Notice = async () => {
+  const { DemoNotice } = await import('@/modules/demo/components/demo-notice');
+  const { readNotice } = await import('@/modules/demo/helpers/read-notice');
+  return <DemoNotice {...readNotice(await cookies())} />;
 };
 
 export default RootLayout;

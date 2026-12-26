@@ -8,6 +8,7 @@ import {
   EVENT_CATEGORY,
   type EventCategory,
   PLACES_LEFT,
+  summarizeDays,
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { capacityOf, events, venues } from '@/common/db/schema/index.js';
@@ -16,7 +17,6 @@ import { BadRequestError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
 import { readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
-import { summarizeDays } from '@/modules/discover/domain/days.js';
 import { isSearch, toSearchRecord } from '@/modules/discover/domain/search-record.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
 import { toCard } from '@/modules/discover/helpers/cards.js';

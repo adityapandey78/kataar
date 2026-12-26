@@ -1,9 +1,8 @@
 import { and, eq, lte, type SQL, sql } from 'drizzle-orm';
-import { DISCOVER_SORT, MOST_OF_ORGANIZER } from '@kataar/shared';
+import { DISCOVER_SORT, MOST_OF_ORGANIZER, runningEventsPosition } from '@kataar/shared';
 import { toTimestamptz } from '@/common/db/event-times.js';
 import { events, organization, venues } from '@/common/db/schema/index.js';
 import type { Tx } from '@/common/types/db.js';
-import { runningEventsPosition } from '@/modules/discover/domain/running.js';
 import { cardColumns } from '@/modules/discover/helpers/cards.js';
 import { toListOrder } from '@/modules/discover/helpers/list-order.js';
 import { nthOfSeries } from '@/modules/discover/helpers/on-explore.js';

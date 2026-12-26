@@ -410,6 +410,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@kataar/demo':
+        specifier: workspace:*
+        version: link:../../packages/demo
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0
@@ -437,6 +440,25 @@ importers:
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/demo:
+    dependencies:
+      '@kataar/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      '@kataar/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      '@types/node':
+        specifier: '24'
+        version: 24.19.5
       typescript:
         specifier: 7.0.2
         version: 7.0.2
