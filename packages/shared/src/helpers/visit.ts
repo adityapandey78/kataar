@@ -17,7 +17,8 @@ import type { Visit } from '../contracts/visit.ts';
 import type { EventKind } from '../types/helpers.ts';
 import { categoryOfType } from './event-types.ts';
 
-const standsIn = ({ type, category }: EventKind, place: EventCategory) =>
+/** A type can stand in a second category as a guest. */
+export const standsIn = ({ type, category }: EventKind, place: EventCategory) =>
   category === place || (type !== null && SECOND_CATEGORY[type] === place);
 
 export const isOuting = (event: EventKind): boolean => standsIn(event, EVENT_CATEGORY.OUTDOORS);

@@ -1,5 +1,6 @@
 'use client';
 import { PERMISSION, REFUND_STATUS } from '@kataar/shared';
+import { BehindTheDemo } from '@/common/components/behind-the-demo';
 import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
@@ -89,6 +90,7 @@ const LoadedOrder = ({ orderId }: { orderId: string }) => {
           <div className="grid gap-14 max-lg:order-last lg:mt-16">
             <PaymentPanel order={order} />
             {order.refunds.length > 0 && <RefundsPanel refunds={order.refunds} />}
+            {order.refunds.length > 0 && <BehindTheDemo />}
           </div>
         </div>
         {order.lines.length > 0 && <OrderTicket order={order} />}

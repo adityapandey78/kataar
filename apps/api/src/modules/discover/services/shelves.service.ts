@@ -3,12 +3,15 @@ import { and, gt, not } from 'drizzle-orm';
 import { uniqBy } from 'es-toolkit';
 import {
   cityNamed,
+  ELSEWHERE,
   EVENTS_FOR_CHOICE,
   EVENTS_FOR_TOOLS,
+  composeShelves,
   indiaDay,
   type Language,
   PLACES_LEFT,
   type Shelves,
+  SHELVES_OF_SMALL_CITY,
   startOfIndiaDay,
   weekendOf,
 } from '@kataar/shared';
@@ -17,13 +20,10 @@ import { events } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
-import { ELSEWHERE, SHELVES_OF_SMALL_CITY } from '@/modules/discover/constants/shelves.js';
-import { fillShelves, startDay } from '@/modules/discover/domain/shelf.js';
 import { toCard } from '@/modules/discover/helpers/cards.js';
 import { isInCity, isOnBetween, isOnExplore } from '@/modules/discover/helpers/on-explore.js';
 import { listShelves } from '@/modules/discover/helpers/shelf-lists.js';
 import {
-  type CandidateRow,
   countForShelves,
   findLocalLanguage,
   findShelfCandidates,
@@ -57,39 +57,19 @@ export class ShelvesService {
       (soldOut) => this.findCandidates(city, soldOut, now),
       ({ rows }) => uniqBy(rows, ({ id }) => id),
     );
-    const toCards = (rows: CandidateRow[]) =>
-      rows.map((row) => toCard(row, availability.get(row.id)!, this.storage));
-
-    const shelves = fillShelves({
-      total: found.total,
-      isAllOfIndia: city === undefined,
-      candidates: found.rows.map((row) => ({
-        ...row,
-        shelf: found.lists[row.list]!.shelf,
-        hasPlaces: availability.get(row.id)!.left !== PLACES_LEFT.NONE,
-      })),
-    });
-    const weekendByDay = [...Map.groupBy(shelves.weekend, startDay)];
     return {
-      weekend:
-        weekendByDay.length === 0
-          ? null
-          : {
-              days: weekendByDay.map(([day, rows]) => ({ day, events: toCards(rows) })),
-              events: found.weekendTotal,
-            },
-      picked: toCards(shelves.picked),
-      affordable: toCards(shelves.affordable),
-      forChildren: toCards(shelves.forChildren),
-      nextWeekend: toCards(shelves.nextWeekend),
-      fresh: toCards(shelves.fresh),
-      festivals: toCards(shelves.festivals),
-      outdoors: toCards(shelves.outdoors),
-      inLanguage:
-        found.language === null || shelves.inLanguage.length === 0
-          ? null
-          : { language: found.language, events: toCards(shelves.inLanguage) },
-      elsewhere: toCards(shelves.elsewhere),
+      ...composeShelves({
+        total: found.total,
+        isAllOfIndia: city === undefined,
+        candidates: found.rows.map((row) => ({
+          ...row,
+          shelf: found.lists[row.list]!.shelf,
+          hasPlaces: availability.get(row.id)!.left !== PLACES_LEFT.NONE,
+        })),
+        language: found.language,
+        weekendTotal: found.weekendTotal,
+        toCards: (rows) => rows.map((row) => toCard(row, availability.get(row.id)!, this.storage)),
+      }),
       now,
     };
   }

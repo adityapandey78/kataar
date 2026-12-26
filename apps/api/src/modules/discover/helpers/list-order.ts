@@ -1,10 +1,10 @@
 import { asc, desc, type SQL, sql } from 'drizzle-orm';
-import { DISCOVER_SORT, type DiscoverSort } from '@kataar/shared';
+import { DISCOVER_SORT, type DiscoverSort, type RunningPosition } from '@kataar/shared';
 import { toTimestamptz } from '@/common/db/event-times.js';
 import { cheapestNow } from '@/common/db/on-sale-now.js';
 import { events } from '@/common/db/schema/index.js';
 import { firstOnSaleAt } from '@/modules/discover/helpers/on-explore.js';
-import type { CursorPosition, RunningPosition } from '@/modules/discover/types/domain.js';
+import type { CursorPosition } from '@/modules/discover/types/domain.js';
 import type { ListOrder } from '@/modules/discover/types/repositories.js';
 
 export const toListOrder = (

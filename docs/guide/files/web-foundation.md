@@ -19,8 +19,10 @@ These files say how the website is built and tested. Open `apps/web/package.json
 | `next.config.ts` | Settings of Next.js: security headers on every page, and no type check during the build, because `pnpm typecheck` does that |
 | `package.json` | Scripts and exact package versions. The website runs on port 3100, Storybook on 6106 |
 | `playwright.config.ts` | Settings of the browser tests: which devices they pretend to be, and which servers must run first |
+| `playwright.demo.config.ts` | The same for the demo without a server |
 | `postcss.config.mjs` | Switches on Tailwind, which turns class names such as `mt-4` into styles |
 | `tsconfig.json` | TypeScript settings, with the short import paths `@/` (code) and `@e2e/` (browser tests) |
+| `vercel.json` | Tells Vercel to build the demo, and not the website that needs our servers |
 | `vitest.config.ts` | Settings of the unit tests. The clock stands in Los Angeles, so code that trusts the device's time zone fails |
 
 ### `apps/web/.storybook/`
@@ -60,6 +62,20 @@ In Next.js a folder is an address, and `page.tsx` in it is the page. A name in s
 | `page.tsx` | `/`: the first page, "What brings you here?". Offers the demo people only when the demo runs |
 | `robots.ts` | Tells search engines which addresses to leave alone |
 | `sitemap.ts` | The list of public pages for search engines, asked from the API |
+
+### `apps/web/src/app/(demo)/demo/[side]/`
+
+Routes of the demo without a server. Files that end in `.demo.ts` are routes only in its build.
+
+| File | What it does |
+|---|---|
+| `route.demo.ts` | The two doors, `/demo/buyer` and `/demo/organizer` |
+
+### `apps/web/src/app/(demo)/v1/[...path]/`
+
+| File | What it does |
+|---|---|
+| `route.demo.ts` | Takes every question that would go to the API and hands it to `packages/demo` |
 
 ### `apps/web/src/app/[store]/`
 
@@ -367,6 +383,7 @@ Parts that are drawn. Three files look alike: `button.tsx` is the raised main bu
 | `add-to-calendar.tsx` | Two links that put an event into a calendar: a file, and Google Calendar |
 | `amount.tsx` | A large amount of money that shrinks until it fits its column |
 | `batch-list.tsx` | The price steps of a ticket, such as "Early bird", each with its state |
+| `behind-the-demo.tsx` | Only in the demo: after a ticket or a refund, tells what is behind it and where to read more |
 | `blank-text.tsx` | A grey bar where a word will stand |
 | `bot-check.tsx` | Room for Cloudflare's check. Unseen until it wants to ask the person something |
 | `button.tsx` | The raised main button and the link that looks like it, with a turning sign while it works |
@@ -466,6 +483,7 @@ Fixed words and numbers. `looks.ts` names how things look, `progress.ts` names h
 | `categories.ts` | Name and icon of each kind of event |
 | `currency.ts` | The currency we sell in, INR |
 | `day-names.ts` | "Today" and "Tomorrow" |
+| `demo.ts` | Whether this is the demo without a server, and its two doors |
 | `keyboard.ts` | Names of keys, and of the mouse as a pointer |
 | `looks.ts` | Names of looks: tones of a button, shapes of a card, reasons for "nothing here" |
 | `moods.ts` | Names of the faces and signs in messages |
@@ -475,6 +493,7 @@ Fixed words and numbers. `looks.ts` names how things look, `progress.ts` names h
 | `routes.ts` | Every address of our own site, in one place |
 | `shelf-titles.ts` | The title of each shelf of Explore, for the page itself and for the organizer who reads where an event stands |
 | `show-state.ts` | The states an event can be in, as an organizer sees it |
+| `site.ts` | The addresses of our code and of the text about it |
 | `sounds.ts` | What each sound is made of: tones, noise, and how the phone shakes |
 | `time.ts` | India's time zone, and the last minute of a day |
 | `visit.ts` | Words for visitors: how hard, what if it rains, indoors or outdoors |
@@ -753,3 +772,39 @@ The page of one organizer, such as `/rang-bhavan`: one event large, the others o
 |---|---|
 | `helpers.ts` | The leading event and the two shelves, "on sale" and "closed" |
 | `store.ts` | A store as the API sends it |
+
+## The demo's popup and strip
+
+Only in the build of the demo without a server (`docs/decisions/phase-8.md`, D10).
+
+### `apps/web/src/modules/demo/`
+
+| File | What it does |
+|---|---|
+| `demo.css` | How the people in the popup's drawing move up |
+
+### `apps/web/src/modules/demo/components/`
+
+| File | What it does |
+|---|---|
+| `demo-notice.tsx` | Decides when the popup opens, and draws the strip at the top with its way out |
+| `queue-drawing.tsx` | Our servers, waiting in the queue |
+| `welcome.tsx` | The popup itself |
+
+### `apps/web/src/modules/demo/constants/`
+
+| File | What it does |
+|---|---|
+| `demo.ts` | The words of the popup for each side, and the two cookies that remember what was closed |
+
+### `apps/web/src/modules/demo/helpers/`
+
+| File | What it does |
+|---|---|
+| `read-notice.ts` | Reads from the cookies whose popup is due, and whether the strip was closed |
+
+### `apps/web/src/modules/demo/types/`
+
+| File | What it does |
+|---|---|
+| `demo.ts` | The words of a popup, and what the notice gets |

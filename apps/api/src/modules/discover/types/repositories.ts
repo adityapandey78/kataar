@@ -1,11 +1,8 @@
 import type { SQL } from 'drizzle-orm';
+import type { RunningPosition, ShelfCandidate } from '@kataar/shared';
 import type { DiscoverFilter } from '@/modules/discover/constants/filters.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
-import type {
-  CursorPosition,
-  RunningPosition,
-  ShelfCandidate,
-} from '@/modules/discover/types/domain.js';
+import type { CursorPosition } from '@/modules/discover/types/domain.js';
 import type { SearchConditions } from '@/modules/discover/types/services.js';
 
 export interface PageRequest {
@@ -26,13 +23,6 @@ export interface ListOrder {
 export interface DayOptions {
   running: RunningPosition;
   perDay: number | undefined;
-}
-
-export interface TypedWords {
-  words: string[];
-  typedCity: string | undefined;
-  otherWords: string[];
-  city: string | undefined;
 }
 
 export type UsedFilter = [DiscoverFilter, SQL];

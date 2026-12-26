@@ -49,22 +49,25 @@ export interface Discovery {
 }
 
 /** By the rules that `/explore/how` tells everybody. A shelf that would be too short is not there. No event stands on two of them. */
-export interface Shelves {
+export interface ShelvesOf<Card> {
   /** What begins on Saturday and on Sunday, a few of each. `events` is how many there are in all, and what runs over the weekend counts too. */
-  weekend: { days: { day: string; events: DiscoveredEvent[] }[]; events: number } | null;
+  weekend: { days: { day: string; events: Card[] }[]; events: number } | null;
   /** Chosen by a person, never for money. What is over, sold out or off Explore leaves by itself. */
-  picked: DiscoveredEvent[];
+  picked: Card[];
   /** Has a ticket for ₹500 or less, with the booking fee. */
-  affordable: DiscoveredEvent[];
-  forChildren: DiscoveredEvent[];
-  nextWeekend: DiscoveredEvent[];
+  affordable: Card[];
+  forChildren: Card[];
+  nextWeekend: Card[];
   /** Went on sale in the last seven days. */
-  fresh: DiscoveredEvent[];
-  festivals: DiscoveredEvent[];
-  outdoors: DiscoveredEvent[];
+  fresh: Card[];
+  festivals: Card[];
+  outdoors: Card[];
   /** The one that most events of the city name, after English and Hindi. Null for all of India. */
-  inLanguage: { language: Language; events: DiscoveredEvent[] } | null;
-  elsewhere: DiscoveredEvent[];
+  inLanguage: { language: Language; events: Card[] } | null;
+  elsewhere: Card[];
+}
+
+export interface Shelves extends ShelvesOf<DiscoveredEvent> {
   now: Date;
 }
 

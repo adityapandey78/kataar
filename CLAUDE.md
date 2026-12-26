@@ -45,6 +45,7 @@ If a request goes against one of these, say so and ask. Do not quietly build som
 
 - `apps/api`: NestJS on Fastify. `apps/web`: the Next.js storefront. `apps/gate`: the waiting room, plain Fastify. `packages/shared`: what both must agree on.
   `packages/sdk`: for organizers' own software, generated from the API's description (`docs/architecture.md`).
+  `packages/demo`: answers the website from saved files when it is shown without a server. The one exception to "no demos" (`docs/decisions/phase-8.md`, D10).
 - One folder per business area in `src/modules`; `src/common` holds what several modules need and knows none of them.
 - Import with `@/` from the app's source root, also within a folder; `./` and `../` fail lint. Tests use `@test/` (API)
   and `@e2e/` (storefront). Files that plain Node runs (`packages`, `scripts`, `apps/gate`, `apps/web/demo`) must stay relative.

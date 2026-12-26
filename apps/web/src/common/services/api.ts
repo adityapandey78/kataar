@@ -1,12 +1,17 @@
 import axios, { type AxiosError, type AxiosRequestConfig, type CreateAxiosDefaults } from 'axios';
 import { HTTP_METHOD, IDEMPOTENCY_ERROR } from '@kataar/shared';
+import { IS_DEMO } from '@/common/constants/demo';
 import { logFailure } from '@/common/helpers/log-failure';
 
+const readApiUrl = (): string | undefined => {
+  if (typeof document === 'undefined') {
+    return process.env.API_URL;
+  }
+  return IS_DEMO ? window.location.origin : document.documentElement.dataset.apiUrl;
+};
+
 /** Works in the browser and while rendering on the server; layout.tsx hands the server's value to the browser. */
-export const apiUrl =
-  (typeof document === 'undefined'
-    ? process.env.API_URL
-    : document.documentElement.dataset.apiUrl) ?? 'http://localhost:4100';
+export const apiUrl = readApiUrl() ?? 'http://localhost:4100';
 
 /** `code` is stable; `message` is written for people. `request` is for the console, and never says what was sent: that may be a password. */
 export class ApiError extends Error {

@@ -5,7 +5,10 @@
   "license": "UNLICENSED",
   "description": "Sell tickets with Kataar from your own software.",
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./openapi.json": "./openapi.json"
+  },
   "scripts": {
     "generate": "node scripts/generate.ts",
     "typecheck": "tsc -p tsconfig.json",

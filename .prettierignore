@@ -1,5 +1,6 @@
 # Made by a tool, and made again by it
 pnpm-lock.yaml
+packages/demo/src/data/
 packages/sdk/openapi.json
 packages/sdk/src/generated.ts
 apps/api/drizzle/

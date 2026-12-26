@@ -1,10 +1,11 @@
+import { findSeat } from '@kataar/shared';
 import { CURRENCY } from '@/common/constants/currency';
 import { MOOD } from '@/common/constants/moods';
 import { formatCount, plural } from '@/common/helpers/format';
 import { seatName } from '@/common/helpers/seat-text';
 import { standingLines } from '@/common/helpers/standing-lines';
 import type { NoticeContent } from '@/common/types/components';
-import type { EventDetails, SeatMap, SeatMapRow, TicketLine } from '@/common/types/event';
+import type { EventDetails, SeatMap, TicketLine } from '@/common/types/event';
 import type { Selection, WithSections } from '@/modules/event/types/helpers';
 import type { HoldRequest } from '@/modules/event/types/services';
 
@@ -156,22 +157,6 @@ export const formatTicketLimits = ({
     ? `${upTo} per person.`
     : `${upTo} each time, and no more than ${maxTicketsPerPerson} per person.`;
 };
-
-export const findSeat = (
-  seatMap: SeatMap,
-  index: number,
-): { sectionId: string; row: string; number: number } | null => {
-  for (const section of seatMap.sections) {
-    const row = section.rows.find((candidate) => rowContains(candidate, index));
-    if (row) {
-      return { sectionId: section.id, row: row.label, number: index - row.firstIndex + 1 };
-    }
-  }
-  return null;
-};
-
-const rowContains = (row: SeatMapRow, index: number) =>
-  index >= row.firstIndex && index < row.firstIndex + row.seats;
 
 export const summarize = (
   selection: Selection,

@@ -791,6 +791,8 @@ test('search engines find an event with its date and price, and nothing that is 
   await page.goto('/explore');
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', /\/explore$/);
   await expect(page.locator('meta[name=robots]')).toHaveCount(0);
+  // The demo without a server keeps them away with this
+  expect((await request.get(path)).headers()).not.toHaveProperty('x-robots-tag');
 
   const robots = await (await request.get('/robots.txt')).text();
   expect(robots).toContain('/sitemap.xml');

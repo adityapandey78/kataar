@@ -1,9 +1,8 @@
 import { and, asc, desc, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { MOST_OF_EACH, singular, type TypedWords } from '@kataar/shared';
 import { events, organization, venues } from '@/common/db/schema/index.js';
 import type { Tx } from '@/common/types/db.js';
-import { singular } from '@/modules/discover/domain/search-terms.js';
-import { MOST_OF_EACH } from '@/modules/discover/domain/suggestions.js';
 import {
   countOfSeries,
   hasWord,
@@ -11,7 +10,6 @@ import {
   isOnExplore,
   nthOfSeries,
 } from '@/modules/discover/helpers/on-explore.js';
-import type { TypedWords } from '@/modules/discover/types/repositories.js';
 
 export const findEventsNamed = async (tx: Tx, typed: TypedWords, now: Date) => {
   const isThere =

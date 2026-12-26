@@ -1,3 +1,4 @@
+import { IS_DEMO } from '@/common/constants/demo';
 import { ROUTE } from '@/common/constants/routes';
 
 export const signInPath = (storeSlug: string | null, returnTo: string) =>
@@ -8,6 +9,10 @@ export const loginPath = (returnTo: string) =>
 
 export const signupPath = (returnTo: string) =>
   `${ROUTE.SIGNUP}?next=${encodeURIComponent(returnTo)}`;
+
+/** Whoever has an account goes on from there. */
+export const openStorePath = (isSignedIn: boolean) =>
+  isSignedIn && !IS_DEMO ? ROUTE.WELCOME : ROUTE.SIGNUP;
 
 export const BUYER_HOMES = [ROUTE.EXPLORE, ROUTE.MY_TICKETS] as const;
 

@@ -1,6 +1,6 @@
 # Code structure
 
-Two apps split by business area, a small service for the waiting room, and one package for what they must agree on. `pnpm lint` checks the rules below,
+Two apps split by business area, a small service for the waiting room, one package for what they must agree on, and one that answers the website when it is shown without a server. `pnpm lint` checks the rules below,
 so CI refuses a change that breaks them.
 
 ## API (`apps/api/src`)
@@ -43,7 +43,7 @@ common/                shared by several modules
     controls.tsx       lists, calendars, menus and explanations: import them from here
     aria/              what they are made of. The only place that may import React Aria
   constants/ helpers/ hooks/ services/ types/
-modules/<area>/        landing, explore, store, event, greeting, checkout, tickets, auth, dashboard, shows, orders, money, team, settings, docs
+modules/<area>/        landing, explore, store, event, greeting, checkout, tickets, auth, dashboard, shows, orders, money, team, settings, docs, demo (its popup and strip)
   pages/               one per route, and reads like a list of its parts: which data, which parts, where to go next
   components/          what it looks like. Only a panel that stands for itself loads what nobody else on the page shows
   helpers/             plain functions
@@ -95,7 +95,7 @@ the passes and tells the gate about the event, and `inventory` checks the admiss
 ```
 constants/             closed lists, error codes and numbers both sides use (statuses, providers, code length)
 contracts/             what the API and the gate answer, and what they tell each other
-helpers/               formats both sides compute (one bit per seat)
+helpers/               what both sides compute: formats (one bit per seat), and Explore's rules, which the demo follows as well
 types/                 what the helpers take and give
 ```
 
@@ -111,6 +111,24 @@ For organizers' own software, so it uses nothing of ours and has no dependencies
 pnpm --filter @kataar/api test:unit -u src/openapi
 pnpm --filter @kataar/sdk generate
 ```
+
+## Demo (`packages/demo`)
+
+The website without a server, for people who want to look at the product (`docs/decisions/phase-8.md`, D10). `answer(request)` says what the API, the gate and the payment
+provider would say, from saved answers in `src/data` and from the visitor's cookie.
+
+```
+answer.ts              every route it knows, in one table
+enter.ts               the two doors: signs in as the person of that side
+recording.ts           the saved answers, with their dates moved to today
+explore/ buying/ organizer/   one folder for each part of the product
+data/                  what `apps/web/demo/record.ts` saved. Never changed by hand
+```
+
+`pnpm --filter @kataar/web build:demo` sets `DEMO=1`. Only then `next.config.ts` counts files that end in `.demo.ts` as routes, and only then the website asks this package: where it does, the code asks for
+`process.env.DEMO` itself, so that the bundler leaves the package out of every other build. CI checks that it did.
+
+To save the answers again: start `pnpm demo`, wait until all events are there, and run `node apps/web/demo/record.ts`.
 
 ## How the API modules depend on each other
 
@@ -139,7 +157,7 @@ flowchart LR
 - **A new business area:** a folder in `modules`, its `<area>.module.ts` listed in `app.module.ts` (API), or a page
   rendered by a route in `app/` (storefront).
 - **Something the API sends and a client reads:** in `packages/shared`.
-- **A rule** (what is allowed, what it costs) goes in `domain/`, with a test and no database.
+- **A rule** (what is allowed, what it costs) goes in `domain/`, with a test and no database. One that the demo without a server follows too, such as Explore's, goes in `packages/shared/src/helpers`.
 - **Something a second module needs:** in the API, import it if that forms no loop, else move it to `common`. In the
   storefront, move it to `common`.
 - **A table:** in `common/db/schema`, then `pnpm --filter @kataar/api db:generate --name <change>`.
@@ -156,6 +174,7 @@ flowchart LR
 | `openapi` | everything of the API but `worker`; only `app.module.ts` imports it |
 | `apps/gate` | itself, packages and `@kataar/shared` |
 | `packages/shared`, `packages/sdk` | itself only |
+| `packages/demo` | itself, `@kataar/shared` and the API's description in `@kataar/sdk`. Only the website imports it, and never outside of the demo's build |
 | storefront `modules/<area>` | `common` only; what two modules need moves to `common` |
 
 - Everything is imported from the source root (`@/common/db/db.js`), never with `./` or `../`, except in files plain Node

@@ -199,7 +199,7 @@ Written by `drizzle-kit`, never by hand. A snapshot holds all tables as they wer
 
 ## Browser tests
 
-Playwright opens the built website in Chrome, as a phone and as a desktop, with real databases behind it. Each file is about one part of the site, and the names of its tests say what a person can count on.
+Playwright opens the built website in Chrome, as a phone and as a desktop, with real databases behind it. Only the file that ends in `.demo.ts` has none: it opens the demo that answers itself. Each file is about one part of the site, and the names of its tests say what a person can count on.
 Open `buy-tickets.spec.ts` first: it is Asha's way from browsing to a ticket.
 
 ### `apps/web/e2e/`
@@ -236,6 +236,7 @@ Open `buy-tickets.spec.ts` first: it is Asha's way from browsing to a ticket.
 | `venue-map.speed.ts` | Measures pictures a second on a map with 50,544 seats. Started by hand, not in CI |
 | `venues.ts` | Venues for these tests: a theatre, a floor, and a stadium. Also used for measuring outside of a browser |
 | `videos.spec.ts` | Videos and greetings: sending, waiting, playing, and what is said when it goes wrong |
+| `without-server.demo.ts` | Clicks through the demo without a server: both doors, a ticket, a refund, the strip. Run by `test:demo` |
 
 ## The demo
 
@@ -251,9 +252,9 @@ Open `start.ts` first.
 | `india-events.ts` | Names, cities and venues from which the many events are put together |
 | `india.ts` | Makes stores and events all over India from them, the same on every computer |
 | `know.ts` | Fills in what buyers need: languages, addresses, gates and the seller |
-| `payment-window.js` | Stands in for Razorpay's payment window in the browser |
 | `pictures.ts` | Draws posters and sends them to the storage |
 | `queue.ts` | Lets 600 people join a waiting room, so that you can wait in it too |
+| `record.ts` | Asks a running demo what the pages ask and saves the answers, for the demo without a server (`packages/demo`) |
 | `seed.ts` | Makes the stores, the people and the first sales, Asha and Rang Bhavan among them |
 | `shows.ts` | The events of the demo that were written by hand |
 | `start.ts` | Starts it all: databases, fakes, API, worker, gate, website, then the seed |
@@ -328,7 +329,7 @@ GitHub runs these for every pull request, on clean machines.
 
 | File | What it does |
 |---|---|
-| `ci.yml` | Types, lint, build and tests, browser tests in three parts, and the images |
+| `ci.yml` | Types, lint, build and tests, browser tests in three parts, the demo without a server, and the images |
 | `scan.yml` | Looks for packages with known faults and for keys in every commit. Also every Monday |
 
 ## Rules for coding agents and for Git

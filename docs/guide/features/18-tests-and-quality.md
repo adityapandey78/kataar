@@ -33,13 +33,14 @@ How many there are, counted in the source on 26 December 2026. A test with a tab
 
 | Where | Tests | Kind |
 |---|---|---|
-| `apps/api/src` | 465 | unit and property |
-| `apps/web/src` | 675 | unit |
-| `packages/shared` and `packages/sdk` | 82 | unit and property |
+| `apps/api/src` | 449 | unit and property |
+| `apps/web/src` | 697 | unit |
+| `packages/shared` and `packages/sdk` | 115 | unit and property |
+| `packages/demo` | 36 | unit, on the saved answers |
 | `apps/gate` | 42 | unit, and integration with a real Valkey |
-| `apps/api/test` | 886 | integration, model, chaos |
-| `apps/web/e2e` | 270 | browser, on a phone and on a desktop |
-| `scripts` | 22 | the tests of our own lint rules, the guard and the hook for agents |
+| `apps/api/test` | 891 | integration, model, chaos |
+| `apps/web/e2e` | 291 | browser, on a phone and on a desktop |
+| `scripts` | 23 | the tests of our own lint rules, the guard and the hook for agents |
 
 ## How it works, step by step
 
@@ -249,6 +250,7 @@ Some oxlint rules carry a lesson. The routes of the website may not ask the API 
 |---|---|
 | `ci / check` | types, lint, build, all tests but the browser's |
 | `ci / browser` | the browser tests in three parts at once, because in a row they take a quarter of an hour |
+| `ci / demo` | builds the demo without a server, and clicks through it |
 | `ci / images` | builds the four images, starts them together, asks them, stops them |
 | `scan / packages` | looks for packages with a known serious fault. Also every Monday |
 | `scan / keys` | looks for keys in every commit there ever was |

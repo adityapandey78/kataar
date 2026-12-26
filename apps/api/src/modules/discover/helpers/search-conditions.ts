@@ -10,10 +10,14 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
-import { isListOfOutings, maxOrganizerPriceFor } from '@kataar/shared';
+import {
+  isListOfOutings,
+  maxOrganizerPriceFor,
+  type SearchTerm,
+  searchTerms,
+} from '@kataar/shared';
 import { cheapestNow } from '@/common/db/on-sale-now.js';
 import { events, organization, venues } from '@/common/db/schema/index.js';
-import { searchTerms } from '@/modules/discover/domain/search-terms.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
 import {
   cityKey,
@@ -29,7 +33,6 @@ import {
   isInCategory,
   isInSetting,
 } from '@/modules/discover/helpers/visits.js';
-import type { SearchTerm } from '@/modules/discover/types/domain.js';
 import type { SearchConditions } from '@/modules/discover/types/services.js';
 
 /** For queries that join events with their venue and organization. What we picked and has sold out is no advice any more. */

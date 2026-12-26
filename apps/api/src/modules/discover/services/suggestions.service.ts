@@ -1,17 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { cityNamed, type OnSaleGroup, type Suggestions } from '@kataar/shared';
+import {
+  fitSuggestions,
+  readTypedWords,
+  suggestKinds,
+  type Suggestions,
+  type TypedWords,
+} from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
-import { significantWords } from '@/modules/discover/domain/search-terms.js';
-import {
-  citySpellings,
-  countKinds,
-  findCities,
-  findMeantKinds,
-  rankKinds,
-} from '@/modules/discover/domain/suggestions.js';
 import {
   findEventsNamed,
   findPerformersNamed,
@@ -19,10 +17,6 @@ import {
 } from '@/modules/discover/repositories/named.js';
 import { OverviewService } from '@/modules/discover/services/overview.service.js';
 import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
-import type { TypedWords } from '@/modules/discover/types/repositories.js';
-
-/** More than this nobody reads while typing, and a phone has no room for it. */
-const MAX_SUGGESTIONS = 9;
 
 @Injectable()
 export class SuggestionsService {
@@ -37,33 +31,18 @@ export class SuggestionsService {
   /** A city that is typed counts before `chosenCity`. */
   async suggest(q: string, chosenCity: string | undefined): Promise<Suggestions> {
     const typed = readTypedWords(q, chosenCity);
-    const { words, otherWords, city } = typed;
-    const groups = await this.overview.loadGroups();
-    const groupsInCity = city === undefined ? groups : selectGroupsIn(groups, city);
-    const kinds = countKinds(
-      groupsInCity,
-      words.length > 0 ? findMeantKinds(otherWords) : rankKinds(groupsInCity),
-    );
-    const cities = findCities(words, groups);
+    const { words, city } = typed;
     const named =
       words.length > 0
         ? await this.responseCache.getOrLoad({ suggest: words, city }, () => this.findByName(typed))
         : { events: [], performers: [], stores: [] };
-
-    const roomForPerformers = MAX_SUGGESTIONS - kinds.length - cities.length - named.events.length;
-    const performers = named.performers.slice(0, roomForPerformers);
-    const stores = named.stores.slice(0, roomForPerformers - performers.length);
-    return {
-      city: city === undefined ? null : (cityNamed(city)?.name ?? null),
-      kinds,
-      cities,
+    return fitSuggestions(suggestKinds(typed, await this.overview.loadGroups()), {
+      ...named,
       events: named.events.map((event) => ({
         ...event,
         poster: this.storage.toPicture(event.poster),
       })),
-      performers,
-      stores,
-    };
+    });
   }
 
   private findByName(typed: TypedWords) {
@@ -75,19 +54,3 @@ export class SuggestionsService {
     }));
   }
 }
-
-const readTypedWords = (q: string, chosenCity: string | undefined): TypedWords => {
-  const words = significantWords(q);
-  const typedCity = words.find((word) => cityNamed(word));
-  return {
-    words,
-    typedCity,
-    otherWords: words.filter((word) => word !== typedCity),
-    city: typedCity ?? chosenCity,
-  };
-};
-
-const selectGroupsIn = (groups: OnSaleGroup[], city: string): OnSaleGroup[] => {
-  const spellings = citySpellings(city);
-  return groups.filter((group) => group.city && spellings.includes(group.city.toLowerCase()));
-};

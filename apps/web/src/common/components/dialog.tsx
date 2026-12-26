@@ -88,7 +88,7 @@ export const ConfirmDialog = ({
 };
 
 /** The keyboard starts on the button that changes nothing. */
-const useModal = (open: boolean) => {
+export const useModal = (open: boolean) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {

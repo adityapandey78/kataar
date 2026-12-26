@@ -18,6 +18,10 @@ interface Place {
 const ROOT = /^apps\/(api|web)\/src\//;
 /** Packages stand alone: `shared` also runs in the browser, and `sdk` in other people's software. */
 const PACKAGE = /^packages\/(\w+)\/src\//;
+/** The demo plays the API, so it speaks its words and has its description. */
+const PACKAGE_MAY_IMPORT: Record<string, string[]> = {
+  demo: ['@kataar/shared', '@kataar/sdk/openapi.json'],
+};
 /** Small enough to run without a build, and to move to the edge: it shares nothing with the API but `@kataar/shared`. */
 const GATE = 'apps/gate/';
 const IMPORT =
@@ -63,6 +67,7 @@ const PLATFORM_WORDS = new Set([
   'h1',
   'hidden',
   'linux',
+  'navigate',
   'pointerup',
   'production',
   'rejected',
@@ -175,9 +180,17 @@ const bareWords = (file: string, source: string): string[] =>
         .filter((word) => !PLATFORM_WORDS.has(word))
         .map((word) => `${file}: '${word}' needs a constant`);
 
-const packageViolations = (file: string, source: string, [root, name]: RegExpExecArray): string[] =>
+const packageViolations = (
+  file: string,
+  source: string,
+  [root, name = '']: RegExpExecArray,
+): string[] =>
   importsOf(source)
-    .filter((specifier) => !targetOf(file, specifier)?.startsWith(root))
+    .filter(
+      (specifier) =>
+        !targetOf(file, specifier)?.startsWith(root) &&
+        !PACKAGE_MAY_IMPORT[name]?.includes(specifier),
+    )
     .map((specifier) => `${file}: the ${name} package may not import ${specifier}`);
 
 // ponytail: sees drizzle's insert, update and delete, not SQL written by hand (stockEvent's insert into event_seats);

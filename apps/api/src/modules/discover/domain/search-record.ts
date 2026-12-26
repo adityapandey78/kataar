@@ -1,5 +1,4 @@
-import { cityNamed } from '@kataar/shared';
-import { significantWords } from '@/modules/discover/domain/search-terms.js';
+import { cityNamed, significantWords } from '@kataar/shared';
 import type { SearchQuery, SearchRecord } from '@/modules/discover/types/domain.js';
 
 /** Six digits without a letter between them, in any script. Nobody looks for an event by it, and it could be a phone number or a card. */

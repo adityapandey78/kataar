@@ -1,0 +1,18 @@
+@layer components {
+  @media (max-height: 30rem) {
+    .demo-queue {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .demo-queue line {
+      animation: move-up 480ms var(--ease-in-out) calc(320ms + var(--place) * 12ms) both;
+    }
+  }
+}
+
+@keyframes move-up {
+  from {
+    transform: translateX(-30px);
+  }
+}
