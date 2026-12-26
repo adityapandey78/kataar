@@ -18,6 +18,7 @@ Open `support.ts` first, then `inventory-concurrency.test.ts`.
 | `access.e2e.test.ts` | Each role may do exactly what it allows, and nobody changes a team without the right to |
 | `account.e2e.test.ts` | Who am I, preferences, switching between organizations, and passwords |
 | `api-key-verification.test.ts` | A busy API key does not write to the database on each request. Switched off and expired keys are refused |
+| `all-of-india.e2e.test.ts` | The shelves for all of India, and what a small city shows in place of its own. In a database of its own, because it counts every city |
 | `auth-rate-limit.e2e.test.ts` | The limit for signing in counts each visitor alone, also behind a load balancer, and a made up address does not help |
 | `batches-way-out.property.test.ts` | Random batches: whatever is refused about them, the organizer can change something to put it right |
 | `batches.e2e.test.ts` | Tickets in batches: set up, one after the other, with a number of tickets, and changed while on sale |
@@ -256,7 +257,7 @@ Open `start.ts` first.
 | `seed.ts` | Makes the stores, the people and the first sales, Asha and Rang Bhavan among them |
 | `shows.ts` | The events of the demo that were written by hand |
 | `start.ts` | Starts it all: databases, fakes, API, worker, gate, website, then the seed |
-| `visits.ts` | Answers for outings and exhibitions, such as what to bring |
+| `visits.ts` | Answers for outings and exhibitions, such as what to bring, and the events that Kataar picks |
 
 ## Load tests
 

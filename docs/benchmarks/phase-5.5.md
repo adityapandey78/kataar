@@ -1,5 +1,20 @@
 # Phase 5.5 benchmarks
 
+## The sections of Explore
+
+Run on 2026-12-26 on the laptop described in `phase-1.md`, which had other work to do as well, with 10,000 made-up events on sale. Time of `GET /v1/discover/shelves` when its answer was not kept, before the sections of D29 there were three shelves:
+
+| Place | Median | First question after a start |
+|---|---|---|
+| All of India | 168 ms | 413 ms |
+| Mumbai | 123 ms | 364 ms |
+| Pune | 98 ms | 188 ms |
+| Kochi | 94 ms | 172 ms |
+| Lucknow | 90 ms | 152 ms |
+
+- **All of India is over the 150 ms of D6.** The answer is kept for 15 seconds, for everybody, so one visitor in 15 seconds waits for it and the page shows its list without it.
+- With the 600 events of the demo it is a question of a few milliseconds. The table of D6 comes before 10,000.
+
 ## An event with 1,000 orders is cancelled
 
 Run on 2026-12-25 on the laptop described in `phase-1.md`, which had other work to do as well, against the fake payment provider. The test is

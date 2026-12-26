@@ -13,7 +13,7 @@ A few words first:
 **Asha looks for something to do.**
 1. She opens Explore and types "comedy pune". While she types, up to nine suggestions appear: kinds of events, cities, events, artists and organizers.
 2. She presses "Comedy" for Pune and lands on `/explore/pune/comedy`. The title is a sentence, "Comedy in Pune", and she can press each part of it to change it.
-3. On the page of a whole city she first sees "This weekend", "Picked by Kataar" and "New this week". Below them stands everything, day by day, soonest first.
+3. On the page of a whole city she first sees shelves: "This weekend", "Picked by Kataar", "Under ₹500", "For children" and more. Below them stands everything, day by day, soonest first.
 4. She filters: free events, a language, indoors, made for children. Each choice says how many events it would leave.
 5. Each event in a list, a **card**, shows the full price with the booking fee, and maybe "Few left". It never shows how many.
 6. One event looks strange to her. She presses "Report this event", chooses a reason, and leaves her address if she wants an answer. She needs no account.
@@ -225,15 +225,18 @@ It keeps the **promise**, not the result. A thousand people may ask in the momen
 
 ### 9. Shelves that nobody can buy
 
-"This weekend" and "New this week" follow rules that anybody can read on `/explore/how`. The rules are one function, `selectForShelf` in `apps/api/src/modules/discover/domain/shelf.ts`:
+Explore opens with up to ten sections: this weekend, picked by Kataar, under ₹500, for children, by city or by kind, next weekend, new this week, festivals, under the open sky, and in a city the language of the place. They follow rules that anybody can read on `/explore/how`. The rules are one function, `selectForShelf` in `apps/api/src/modules/discover/domain/shelf.ts`:
 
 - It has places left, and it stands there once, however many dates it has. Two events of one organizer at most.
 - Complete ones first (poster, address, a description of 100 characters), then the soonest. With 50 events or more in a place, only complete ones.
 - With fewer than four events there is no shelf at all. A short shelf looks like a mistake.
+- No event stands on two shelves. `fillInTurn` in the same file fills them one after the other and remembers what is taken. Without it a free play for children on Saturday would stand in four of them.
+
+**Why not one query for each shelf?** Ten questions to the database for one page. Instead one question asks for the candidates of all shelves at once, 20 for each, and the rules above choose among them in plain code that a unit test can check.
 
 "Picked by Kataar" is chosen by a person, never for money. A picked event leaves the shelf by itself when it is over, sold out or off Explore.
 
-A small town gets another page: below 8 events there are no shelves and no search, because everything is in sight. "Elsewhere in India" stands there instead. The numbers are in `packages/shared/src/constants/explore.ts`, and the comment there says that they are guesses.
+A small town gets another page: below 8 events there are no shelves and no search, because everything is in sight. "Elsewhere in India" stands there instead. From 8 on it has five of the shelves (this weekend, picked, under ₹500, for children, new this week), and from 50 all of them. The numbers are in `packages/shared/src/constants/explore.ts`, and the comment there says that they are guesses.
 `ExplorePlaceService` tells Ravi where his event stands. It reads the real shelves instead of working the rules out a second time. So it can never say something else than the page.
 
 ### 10. A report about an event
@@ -281,7 +284,7 @@ Three things are only remembered. A whole answer stays 15 seconds in the memory 
 | Valkey is gone | Places left are counted for every new question. Explore gets slower and still answers | `apps/api/src/modules/discover/services/places-left.service.ts` |
 | Somebody sends thousands of different questions | The memory keeps 500 answers at most. Explore may say "very busy" | `apps/api/src/modules/discover/services/response-cache.service.ts` |
 | Somebody makes up a cursor | 400 `discover.invalid_cursor` | `apps/api/src/modules/discover/domain/cursor.ts` |
-| An organizer has 22 good events at midnight | Three of them are looked at and two can stand on a shelf. In a day's list, others come before their third | `apps/api/src/modules/discover/repositories/shelf-candidates.ts` |
+| An organizer has 22 good events at midnight | Five of them are looked at and two can stand on a shelf. In a day's list, others come before their third | `apps/api/src/modules/discover/repositories/shelf-candidates.ts` |
 
 ## Why this way, and not the popular other way
 

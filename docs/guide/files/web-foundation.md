@@ -54,7 +54,7 @@ In Next.js a folder is an address, and `page.tsx` in it is the page. A name in s
 |---|---|
 | `error.tsx` | What stands there when a page breaks. Says that tickets are safe and offers another try |
 | `globals.css` | The look of the whole site: colours, fonts, buttons, posters, paper tickets, the loader and all movements |
-| `icon.svg` | The small picture in the browser's tab |
+| `icon.svg` | The K of the logo, in the browser's tab |
 | `layout.tsx` | The frame of every page: fonts, the API's address, the memory of answers, messages, and the script for early presses |
 | `not-found.tsx` | What stands there when an address leads nowhere |
 | `page.tsx` | `/`: the first page, "What brings you here?". Offers the demo people only when the demo runs |
@@ -396,6 +396,7 @@ Parts that are drawn. Three files look alike: `button.tsx` is the raised main bu
 | `messages.css` | Look and movement of the messages that slide in |
 | `missing.tsx` | "We could not find this", with a way back, on an organizer's page |
 | `moods.tsx` | The small ticket faces and signs that stand in messages |
+| `logo.tsx` | The logo as drawing: the K alone, and with the name |
 | `navigation-indicator.tsx` | Marks a pressed link at once and shows a strip of ink until the next page is there |
 | `no-access.tsx` | Says that this person's role may not see something, and who may |
 | `notice.tsx` | A message inside the page that stays, unlike a toast |
@@ -415,12 +416,13 @@ Parts that are drawn. Three files look alike: `button.tsx` is the raised main bu
 | `receipt.tsx` | A paper slip of money: sales, refunds, fee and tax, each explained |
 | `save-event.tsx` | The heart that saves an event for later |
 | `secret-once.tsx` | Shows a secret one time, until the person says they have saved it |
-| `shell.tsx` | Header, menu and footer for buyers, and the link that jumps to the content |
+| `shell.tsx` | Header and menu for buyers, the footer under the page, and the link that jumps to the content |
 | `shell-layout.tsx` | The same shell as a route's frame, for our own pages without a store |
 | `show-card.tsx` | An event as a poster with name, place and price, for shelves and lists |
 | `show-hero.tsx` | The top of an event's page for organizers: poster, name, how much is sold |
 | `show-label.tsx` | The state of an event in one or two words |
 | `show-row.tsx` | An event as one row in an organizer's list |
+| `site-footer.tsx` | The foot of our own pages, as the lower half of a ticket, and the small one of a store |
 | `sound-switch.tsx` | The switch for sounds on this device |
 | `switch.tsx` | An on and off switch |
 | `tabs.tsx` | Tabs that are links, so Back works and an open tab can be shared |
@@ -471,6 +473,7 @@ Fixed words and numbers. `looks.ts` names how things look, `progress.ts` names h
 | `progress.ts` | Names of steps: an action, an upload, a video, a copy, a price step |
 | `roles.ts` | Name and short description of each role in a team |
 | `routes.ts` | Every address of our own site, in one place |
+| `shelf-titles.ts` | The title of each shelf of Explore, for the page itself and for the organizer who reads where an event stands |
 | `show-state.ts` | The states an event can be in, as an organizer sees it |
 | `sounds.ts` | What each sound is made of: tones, noise, and how the phone shakes |
 | `time.ts` | India's time zone, and the last minute of a day |

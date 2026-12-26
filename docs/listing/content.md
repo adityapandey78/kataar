@@ -190,6 +190,8 @@ Search title: at most 60 characters. If a long name goes over, leave out ": date
 Rules: always "event", never "show" or "listing". Indian commas: 1,240 and 1,00,000. Never "only", "hundreds of", "over 50" or "coming soon". A series counts as **one**, because it is one card. While it loads the count says "Looking", as today.
 
 ### 4.3 Shelf titles
+As planned on 2026-12-24. What is built, with more shelves: D29 in `docs/decisions/phase-5.5.md` and the table in `docs/product-flows.md` 2.3.
+
 | Shelf | Title | Small text beside it | Link at the end |
 |---|---|---|---|
 | Period | This weekend | Sat 2 and Sun 3 Jan | See all {n} |
@@ -416,6 +418,8 @@ Title: "**{n} of {total} done**". Under it: "Nothing here stops you from selling
 > - You can also sort by lowest price or by newly added.
 > - A search shows events that have every word you typed. Then it is soonest first again.
 > ## On a shelf
+> (As planned. The rules of today stand on the page itself and in D29 of `docs/decisions/phase-5.5.md`.)
+>
 > "This weekend", "New this week" and "Free" have room for a few events only. Four things decide, the most important first:
 > 1. It fits the shelf: the days, the city, the price.
 > 2. It has places left.

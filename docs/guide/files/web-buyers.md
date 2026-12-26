@@ -173,11 +173,11 @@ The public lists of events of all stores: search, filters, shelves and days. The
 | `category-drawing.tsx` | A drawing of strokes for each category, such as a skyline for nightlife |
 | `category-row.tsx` | The categories as a row under the search box |
 | `day-list.tsx` | Events under their day or weekend, with "See all" where a day has more |
+| `event-rows.tsx` | Three ways to show the events of a shelf: posters, one large over a row of posters, and lines with a stub |
 | `filter-menu.tsx` | The menu with price, language, children, place and order |
 | `found-events.tsx` | What was found: one large event, a list, or "nothing" with ways on |
 | `hold-or-next-ticket.tsx` | A slim card for buyers who are signed in: finish paying, or the next ticket |
 | `level-buttons.tsx` | For treks and walks: how hard may it be? |
-| `list-footer.tsx` | Two sentences at the end of a list, with the way to "How we order events" |
 | `list-header.tsx` | Everything above the list: title, search box, categories and filters |
 | `list-link.tsx` | A link to another list. It changes this page, and tells crawlers which lists to leave out |
 | `month-list.tsx` | Festivals by month, with the days of the month drawn as strokes |
@@ -185,9 +185,12 @@ The public lists of events of all stores: search, filters, shelves and days. The
 | `result-list.tsx` | The list with its next pages. Picks the layout: days, weekends, months, posters or rows |
 | `result-summary.tsx` | The line above the list: how many events, and the filters that are set |
 | `search-box.tsx` | The search field with its suggestions |
-| `shelves.tsx` | "This weekend", "Picked by Kataar", "New this week" and "Elsewhere in India" |
+| `shelf.tsx` | The frame of a shelf: title, a sentence, and "See all" |
+| `shelves.tsx` | Which shelves stand on the page, in which order, and how each one looks |
+| `tile-shelf.tsx` | "By city" and "By kind": tiles with the number of events |
 | `title-choice.tsx` | The title as a sentence. What, where and when can each be pressed and changed |
 | `type-links.tsx` | The types inside a category, such as treks and camps, as links |
+| `weekend-shelf.tsx` | "This weekend", a column for each day, or a row when one day is left |
 
 ### `apps/web/src/modules/explore/constants/`
 
@@ -196,7 +199,8 @@ The public lists of events of all stores: search, filters, shelves and days. The
 | `category-texts.ts` | For each category a title, one sentence, and a sentence for when nothing is on |
 | `filter-names.ts` | What the filters are called on the page |
 | `filters.ts` | The values of the filters for days and prices, and six events for each day |
-| `page.ts` | Fixed words of the page: the layouts, the parts of the title |
+| `page.ts` | Fixed words of the page: the layouts, the parts of the title, what a line of a shelf begins with |
+| `shelves.ts` | Which filters the "See all" of each shelf sets |
 | `weekdays.ts` | The numbers of Saturday and Sunday |
 
 ### `apps/web/src/modules/explore/helpers/`
@@ -210,12 +214,14 @@ The public lists of events of all stores: search, filters, shelves and days. The
 | `discover-query.ts` | Turns the filters into the question for the API |
 | `drawing.ts` | Works out the strokes of the drawing for each category |
 | `empty-result.ts` | Finds the reason why nothing was found, and the next steps to offer |
+| `event-line.ts` | The words of one line of a shelf, such as its price or its day |
 | `filter-choices.ts` | Which prices, languages and places are worth offering. A choice that changes nothing is left out |
 | `filters.ts` | "No filters", the list of those that are set, and taking them away |
 | `months.ts` | Groups festivals by month, and works out the days to draw |
 | `page-layout.ts` | Which layout a list gets, and whether it is long enough for search and filters |
 | `search-engines.ts` | Which lists search engines may keep, with their titles and descriptions |
 | `search-params.ts` | Reads and writes the part of the address behind the `?` |
+| `tiles.ts` | Which cities or kinds get a tile, the fullest first |
 | `suggestions.ts` | Turns the API's suggestions into groups of links |
 | `title.ts` | Builds the title sentence, and the sentence that counts the events |
 | `weekends.ts` | Joins a Saturday and its Sunday into one group |

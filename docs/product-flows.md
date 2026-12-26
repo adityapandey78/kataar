@@ -6,8 +6,8 @@ belongs to them: the business tools, part 3 of Phase 4.
 
 ## 0. Rules for every screen
 
-- **Two sides, one house.** Buyers and organizers never share a page, a header or a menu. The first page `/` is the only place where both
-  are offered, and the only way across. Same type, posters, strokes and dark ground on both sides.
+- **Two sides, one house.** Buyers and organizers never share a page, a header or a menu. The first page `/` asks which side
+  somebody wants. Besides it only two links lead across, both for whoever is not signed in or has read to the end: "Sell tickets" in the header and one list of the footer (D30 in `docs/decisions/phase-5.5.md`). Same type, posters, strokes and dark ground on both sides.
 - **Dark first.** The organizer app defaults to dark. Light and "follow device" stay in Preferences.
 - **Pink:** for buyers, "yours" or "act". In the organizer app, only a seat being bought right now. Organizer buttons stay ink on paper.
 - **Amber** (`alert`) is for "few left", "needs you", a lost connection and form errors.
@@ -183,16 +183,19 @@ published event is listed; letting an organizer keep one off the list is P1.
 
 | Place | Content |
 |---|---|
-| Left | On `/explore`, `/tickets`, `/sign-in`: "Kataar", to `/explore`. In a store: the store's name, to `/<store>` |
-| Right | "Explore", "My tickets" (always `/tickets`), then the account button, or "Sign in" when signed out |
+| Left | On `/explore`, `/tickets`, `/sign-in`: the logo, to `/explore`. On a phone only the K. In a store: the store's name, to `/<store>` |
+| Right | "Explore", "My tickets" (always `/tickets`), then the account button, or "Sign in" when signed out. Signed out on a wide screen also "Sell tickets", to `/organizers`. In a store without "Sell tickets". In a checkout only the account button. On `/sign-in` only "Explore" |
 | Account menu | Email, the switch "Sounds". Then "Sign out", which leads to `/` |
-| Phone | Same, without icons, and with "Tickets" for "My tickets". A long store name is cut, the links never are |
+| Phone | Same, without icons, and with "Tickets" for "My tickets". In a store without "Explore". A long store name is cut, the links never are |
 
 - The current page's word is marked. Signed out, "My tickets" leads to `/sign-in?next=/tickets`.
 - The "{organization}, backstage" link goes. Someone who also sells gets one line in the menu, "Switch to selling", to `/`. The organizer menu has
   "Switch to buying", also to `/`. In the demo Asha has no organization, so she never sees it.
 - The store wallet `/<store>/tickets` keeps working for old links, but nothing leads there except its own tickets.
-- Footer in a store: "Ticketing by Kataar" now leads to `/explore`.
+- **Footer** on our own pages, except `/sign-in` and the page behind a performer's link, which have the small one of a store. It is the lower half of a ticket: the logo, "Every event on Explore sells its tickets on Kataar. So the price is the real one, and "Few left" is a count and not a push.", then three lists.
+  "Going out": Find an event, This weekend, Free events, Your tickets, How we order events. "Putting on a show": How selling works, Open your store, Log in as an organizer, API for your software. "Kataar": See the code on GitHub.
+  Under them "Kataar (कतार) is Hindi for queue. You have reached the end of this one." and the switch "Sounds".
+- Footer in a store: the K and "Ticketing by Kataar", to `/explore`. In the dashboard: the K, "How we order events" and "API for your software".
 
 ### 2.2 Sign in (`/sign-in`)
 
@@ -208,18 +211,33 @@ rendered on the server, so links and search engines work.
 |---|---|---|
 | 1 | Title | A sentence whose words can be pressed: "What's on across India, any day", "Comedy in Pune, this weekend", "This weekend in Pune, all events". What is not set stands last, in grey. Under it one sentence about the category, or the dates that "this weekend" means |
 | 2 | What a word opens | "What would you like to do?": the categories with events here, the fullest first, each with its count. "Which city?": a box "City or suburb", then the cities with events. "When?": the usual days, or a calendar. On a phone a sheet from below |
-| 3 | Search and "Filters" | Box with the placeholder "Artist, event or place". While typing, pages are suggested under it: "Kinds of events", "Cities", "Events", "Artists" (a name searches for it, because nobody on stage has a page yet), "Organizers", and last "Search for "{word}"". On a phone they take all the room over the keyboard. "Filters" holds the price, the language, the place, whether it is for children and the order, and shows how many are set. On a phone both stay at the top while scrolling |
+| 3 | Search and "Filters" | Box with the placeholder "Artist, event or place". While typing, pages are suggested under it: "Kinds of events", "Cities", "Events", "Artists" (a name searches for it, because nobody on stage has a page yet), "Organizers", and last "Search for "{word}"". On a phone they take all the room over the keyboard. "Filters" holds the price, the language, the place, whether it is for children and the order, and shows how many are set. Both stay at the top while scrolling |
 | 4 | Kinds | "All events", then the categories with events here, each with its picture, always in the same order. One row to push on a phone. Left out when nothing is on |
 | 5 | Types | Only in a category, once two of its types have three events: "All outdoors", "Treks and hikes", "Camping" as words. Beside them the category's drawing |
-| 6 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on |
+| 6 | Count | "588 events in 73 cities, soonest first". Beside it what is set under "Filters", each with a cross, and "Clear all" from two on. With shelves on the page also "Everything, by date", which jumps to the full list |
 | 7 | Yours | Only signed in, and only with no filter or search set. One slim row: seats on hold first ("{event}, {n} tickets on hold, {countdown}", "Finish paying"), otherwise the next ticket ("Next: {event}, {date}, {venue}", "Show ticket"). Nothing to show: no block |
-| 8 | Shelves | Only when nothing is set but a city. "This weekend", a column for each day, with "See all 71". "Picked by Kataar", with "Chosen by a person. Nobody paid for it." and "See the list". "New this week", with "See the newest". A shelf with fewer than four events is left out |
+| 8 | Shelves | Only when nothing is set but a city. First "This weekend", a column for each day, with "See all 71". Then those of the table below. A shelf with fewer than four events is left out, and no event stands on two |
 | 9 | Results | By date: under their days, "Today", "Tomorrow", then "19 Saturday January". Six for each day, then "See all 38 on Saturday". By price or newest: cards, 4 to a row on wide, 3 on medium, 2 on a phone |
 | 10 | More | A long list (section 0) |
-| 11 | Foot | "How we order events", to `/explore/how` |
+| 11 | Foot | The footer (2.1), with "How we order events" |
+
+**The shelves,** from the top. "See all" leads to the whole list. From 50 events on all of them, and from 8 on the tiles and five: "This weekend", "Picked by Kataar", "Under ₹500", "For children" and "New this week" (D29):
+
+| Shelf | Under the title | How it looks |
+|---|---|---|
+| This weekend | The dates | A column for each day, one large event and the others beside it. With one day left, a row of posters |
+| Picked by Kataar | "Chosen by a person. Nobody paid for it." | One large event, posters under it |
+| Under ₹500 | "The cheapest ticket, with the booking fee already in it" | Lines with the price on a stub |
+| For children | "Made for them. You may enjoy it too." | Posters |
+| By city, or in a city By kind | "Where most is on", "What there is most of here" | Tiles with the number of events, eight at most and six on a phone |
+| Next weekend | The dates | Lines with the day on a stub |
+| New this week | "Went on sale in the last 7 days" | Posters |
+| Festivals | "Book the train before it is full" | Lines with the date on a stub |
+| Under the open sky | "Treks, runs and more" | Posters |
+| In {language}, only in a city | "Where nobody has to translate" | Lines |
 
 **A city with 1 to 7 events** has only the city in its title, and under it "5 events in Guwahati, soonest first. More from other cities below." No search, kinds or shelves. The next event stands large, the others under their days, and at the end "Elsewhere in India" with
-"See every city". "Filters" shows from 12 events on, or when one is set. The rules of the shelves are in `docs/decisions/phase-5.5.md`, D20.
+"See every city". "Filters" shows from 12 events on, or when one is set. The rules of the shelves are in `docs/decisions/phase-5.5.md`, D20 and D29.
 
 **Outdoors** (`/explore/outdoors`, or with a city: "Outdoor activities near Pune, any day"). Under the title "Each card says how hard it is. Please believe it.", and four buttons: "For everyone", "Easy", "Needs fitness", "Needs experience", each with its strokes. A press narrows the list and shows the sentence that says what the word asks of somebody.
 The list stands by weekend, "19 Weekend, Sat 19 and Sun 20 Jan", and what is on in the week under its day. A card says how hard, how long, from which age, and "Meet at Fort Gate, Pune, 5:30 am". An outing that does not say how hard it is and what happens in bad weather is on Explore, and not here (D25).
@@ -243,7 +261,7 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 | Children | For anybody, For children. Only where it leaves something out | `children=yes` | `forChildren=true` |
 | Place | Any place, Indoors, Outdoors. Only where it leaves something out | `setting=outdoors` | `setting` |
 | How hard | The four buttons of Outdoors | `level=easy` | `level` |
-| Picked by Kataar | No choice. From "See the list" on its shelf | `picked=yes` | `picked=true` |
+| Picked by Kataar | No choice. From "See all" on its shelf | `picked=yes` | `picked=true` |
 | Sort | Soonest first, Lowest price first, Newly added | `sort=price`, `new` | `sort` |
 
 - Days are days in India (`Asia/Kolkata`), whatever the device says. The weekend is Saturday and Sunday; on a Sunday it is what is left of today.
@@ -1204,7 +1222,7 @@ Reached by the link "Venues" on Events. Everyone in the organization sees it; ad
 | Route | Guard and permission | State |
 |---|---|---|
 | `GET /v1/discover` | public | exists. `q`, `category`, `type`, `city`, `from`, `to`, `maxPriceMinor`, `language`, `sort`, `limit` (24), `perDay` (all), `cursor`; answers `events`, `days` (which of them belong to which day, and how many that day has), `counts` (total, cities, categories, types, languages and prices, with the first page only), `nextCursor`, `now` |
-| `GET /v1/discover/shelves` | public | exists. `city`; answers `weekend`, `fresh`, `elsewhere` and `now`. Kept for 15 seconds |
+| `GET /v1/discover/shelves` | public | exists. `city`; answers `weekend`, `picked`, `affordable`, `forChildren`, `nextWeekend`, `fresh`, `festivals`, `outdoors`, `inLanguage`, `elsewhere` and `now`. Kept for 15 seconds |
 | `GET /v1/discover/suggestions` | public | exists. `q` (may be empty), `city`; answers `city`, `kinds`, `cities`, `events`, `performers`, `stores`, three of each at most |
 | `GET /v1/discover/overview` | public | exists, for the sitemap. Answers `groups` (how much of each kind is on in each city) and `events` (their addresses) |
 | `GET /v1/venues` | Principal, any member | exists. The newest 100, with sections and `hasMap` |
@@ -1433,7 +1451,7 @@ created and do not move at later starts.
 | Arjun Hegde | organizer@slow-hands.test | Owner of Slow Hands Studio |
 
 **Events on sale: 27,** more than a page, so "Show more" appears. Six cities, four stores, something under every category. All names are invented.
-After the start it adds 558 more from 12 stores all over India, of every kind (`apps/web/demo/india-events.ts`).
+After the start it adds 558 more from 36 stores all over India, of every kind (`apps/web/demo/india-events.ts`).
 Two of them are not in the table, because they open later: One Night, No Encore (`rang-bhavan`) opens 5 minutes after each start of the demo and has a waiting room, where 600
 invented people join and are called with whoever tries it (`apps/web/demo/queue.ts`). First Mango Festival opens days later, without one, and with an early bird.
 "New" is not in `shows.ts` yet. Layout: S is one standing section, C is one block of numbered chairs, P is the playhouse with stalls and circle.
