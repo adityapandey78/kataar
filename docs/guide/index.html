@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kataar guide</title>
+<meta name="claude:search" content="A guide that explains Kataar, software for selling tickets when far more people want them than there are. Read the story, the high-level and low-level design, one chapter for each feature, decisions, technical questions and a map of every file, with diagrams. Dark or white pages with a pink opening picture of a queue, a gate, seats and a ticket. Also known as: project handbook, system design notes, code walkthrough.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wght@400;600;700&family=Rozha+One&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a090b);--raised:light-dark(#f5f1f3,#161418);--line:light-dark(#dcd3d8,#322d35);--ink:light-dark(#161418,#f8f3ea);--mute:light-dark(#5f5763,#aca5ad);--link:light-dark(#a80f47,#ff6c9d);--pink:#ff3d7f;--night:#0a090b;--paper:#f8f3ea}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 'Anek Latin',system-ui,sans-serif;overflow-x:clip}
+a{color:var(--link);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+h1,h2,.brand{font-family:'Rozha One','Times New Roman',serif;font-weight:400;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);margin:0 0 20px}
+h2{font-size:clamp(25px,3.4vw,34px);margin:56px 0 14px}
+h3{font-size:20px;line-height:1.25;margin:34px 0 10px}
+pre,.scroll{overflow-x:auto}.scroll a,.scroll button{flex:none}code{overflow-wrap:anywhere}
+
+.hero{background:var(--pink);color:var(--night);padding:clamp(24px,4vw,48px) max(5vw,16px) 28px}
+.hero h1{font-size:clamp(38px,6vw,64px);margin:0}
+.hero>p{max-width:62ch;margin:10px 0 18px;font-size:19px;line-height:1.45}
+.picture svg{display:block;width:100%;min-width:680px;height:auto}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 24px;margin-top:14px}
+.steps a{color:inherit;font-weight:700;line-height:1.3;padding-block:10px}
+
+.top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:18px;background:var(--bg);border-bottom:1px solid var(--line);padding:0 max(3vw,16px);height:56px}
+.brand{font-size:24px;color:var(--ink);text-decoration:none}
+#where{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menu-button{display:none;margin-left:auto}
+button{font:inherit;color:inherit;background:var(--raised);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+
+.frame{display:grid;grid-template-columns:290px minmax(0,1fr);gap:clamp(24px,4vw,64px);max-width:1240px;margin:0 auto;padding:0 max(3vw,16px)}
+nav{position:sticky;top:56px;align-self:start;max-height:calc(100vh - 56px);overflow-y:auto;padding:26px 8px 40px 0;font-size:16px}
+nav b{display:block;margin:22px 0 4px}
+nav b:first-child{margin-top:0}
+nav a{display:block;padding:6px 10px;border-radius:6px;color:var(--mute);text-decoration:none;line-height:1.3}
+nav a:hover{color:var(--ink)}
+nav a[aria-current]{background:var(--pink);color:var(--night);font-weight:700}
+
+article{padding:36px 0 40px;overflow-wrap:break-word}
+article>p,article>ul,article>ol,article>blockquote{max-width:74ch}
+article>:first-child{margin-top:0}
+blockquote{margin:26px 0;padding:18px 22px;background:var(--pink);color:var(--night);border-radius:10px;font-size:20px;line-height:1.4}
+blockquote p{margin:0}
+code{font:.88em/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--raised);border-radius:4px;padding:1px 5px}
+.code{position:relative;margin:20px 0}
+.code button{position:absolute;top:6px;right:6px;min-height:32px;font-size:14px;padding:0 10px}
+pre{margin:0;padding:18px 84px 18px 18px;background:var(--raised);border-radius:10px}
+pre code{background:none;padding:0;overflow-wrap:normal}
+table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:11px 18px 11px 0;border-bottom:1px solid var(--line)}
+th{border-bottom:2px solid var(--ink)}
+.table{margin:22px 0}
+figure{margin:28px 0;padding:22px 16px;background:var(--raised);border-radius:12px;overflow-x:auto;text-align:center}
+figure svg{height:auto;min-width:min(100%,420px)}
+.parts{display:flex;gap:8px;margin:0 0 26px;padding-bottom:6px}
+.parts button{font-size:15px;min-height:38px;white-space:nowrap}
+.turn{display:grid;grid-template-columns:1fr 1fr;gap:20px;border-top:2px solid var(--ink);padding:20px 0 70px}
+.turn a{font-weight:700;padding-block:10px}.turn a:last-child{text-align:right;grid-column:2}
+
+@media(max-width:900px){
+  .frame{display:block}
+  #menu-button{display:block}
+  nav{display:none;position:static;max-height:none;padding-top:20px}
+  nav.open{display:block}
+}
+@media(max-width:600px){
+  body{font-size:16px}.steps{grid-template-columns:1fr 1fr}table{font-size:14px}th,td{padding-right:12px}
+}
+</style>
+</head>
+<body>
+<header class="hero" id="hero">
+  <h1>Kataar, explained</h1>
+  <p>A million people want 500 seats at 8 pm. Kataar sells them once each, in a fair order, and the money is right to the last paisa. This guide shows how, from the first idea to the last file.</p>
+  <div class="picture scroll">
+    <svg viewBox="0 0 1200 300" role="img" aria-label="A crowd walks to a gate, leaves it one by one, one of them takes seat B12, and a ticket is printed." id="picture"></svg>
+  </div>
+  <div class="steps">
+    <a href="#features-08-waiting-room">A crowd arrives, and the gate gives everybody a fair place</a>
+    <a href="#features-03-holding-seats">One lock, so one seat goes to one person</a>
+    <a href="#features-04-checkout-and-payments">The seat, the money and the ticket change together</a>
+    <a href="#features-06-tickets-and-batches">A ticket whose code changes every 30 seconds</a>
+  </div>
+</header>
+<div class="top">
+  <a class="brand" href="#start">Kataar</a>
+  <span id="where"></span>
+  <button id="menu-button" type="button" aria-expanded="false" aria-controls="menu">Chapters</button>
+</div>
+<div class="frame">
+  <nav id="menu" aria-label="Chapters"></nav>
+  <main>
+    <article id="chapter" aria-live="off"><p>Loading the first chapter.</p></article>
+    <div class="turn" id="turn"></div>
+  </main>
+</div>
+
+<script>
+{
+  // The picture. Everything in it is placed by arithmetic, so it is the same every time.
+  const person = (x, y, size, look) =>
+    `<g transform="translate(${x} ${y}) scale(${size})" ${look}><circle r="9" cy="-25"/><path d="M-13 16V-1a13 13 0 0 1 26 0v17z"/></g>`;
+  const crowd = Array.from({ length: 74 }, (_, i) => {
+    const row = i % 5;
+    const x = 18 + Math.floor(i / 5) * 27 + row * 7 + ((i * 7) % 9);
+    return { x, y: 96 + row * 38 + ((i * 5) % 7), row, dark: i % 3 !== 0 };
+  }).sort((a, b) => a.row - b.row);
+  const taken = new Set([2, 3, 6, 9, 10, 15, 16, 17, 21, 24, 26, 30, 31, 35, 38]);
+  const seats = Array.from({ length: 40 }, (_, i) => {
+    const [x, y] = [742 + (i % 8) * 29, 104 + Math.floor(i / 8) * 33];
+    const mine = i === 12;
+    const fill = mine ? '#f8f3ea' : taken.has(i) ? '#a80f47' : 'none';
+    return `<rect x="${x}" y="${y}" width="22" height="22" rx="6" fill="${fill}" stroke="${mine || !taken.has(i) ? '#0a090b' : '#a80f47'}" stroke-width="${mine ? 3 : 1.5}"/>`;
+  });
+  document.getElementById('picture').innerHTML = `
+    <rect x="0" y="272" width="1200" height="2" fill="#0a090b"/>
+    ${crowd.map(({ x, y, dark }) => person(x, y, 1, `fill="${dark ? '#0a090b' : '#a80f47'}"`)).join('')}
+    <path d="M478 272V112a62 62 0 0 1 124 0v160z" fill="#0a090b"/>
+    <path d="M500 272V116a40 40 0 0 1 80 0v156z" fill="#f8f3ea"/>
+    <rect x="484" y="18" width="112" height="28" rx="5" fill="#0a090b"/>
+    <text x="540" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="#f8f3ea" font-family="'Anek Latin',sans-serif">Now: 48,210</text>
+    ${[540, 634, 690].map((x) => person(x, 252, 1.1, 'fill="#0a090b"')).join('')}
+    <path d="M742 78q112-34 224 0" fill="none" stroke="#0a090b" stroke-width="7" stroke-linecap="round"/>
+    ${seats.join('')}
+    <g transform="rotate(-6 1092 160)">
+      <path d="M1000 100h184v44a14 14 0 0 0 0 28v44H1000v-44a14 14 0 0 0 0-28z" fill="#a80f47" transform="translate(6 7)"/>
+      <path d="M1000 100h184v44a14 14 0 0 0 0 28v44H1000v-44a14 14 0 0 0 0-28z" fill="#f8f3ea"/>
+      <text x="1022" y="152" font-size="38" fill="#0a090b" font-family="'Rozha One',serif">B12</text>
+      <text x="1022" y="180" font-size="16" fill="#0a090b" font-family="'Anek Latin',sans-serif">Rang Bhavan</text>
+      <path d="M1122 112v92" stroke="#0a090b" stroke-width="2" stroke-dasharray="4 6"/>
+      ${[0, 1, 2, 3].flatMap((r) => [0, 1, 2].map((c) => ((r * 5 + c * 3) % 4 ? `<rect x="${1136 + c * 11}" y="${134 + r * 11}" width="9" height="9" fill="#0a090b"/>` : ''))).join('')}
+    </g>`;
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.4/purify.min.js"></script>
+<script>
+{
+  const REPOSITORY = 'https://github.com/adityapandey78/kataar';
+  // Opened as a file, without a server, a page may not read the files beside it. Then they come from GitHub.
+  const FOLDER = location.protocol === 'file:' ? 'https://raw.githubusercontent.com/adityapandey78/kataar/master/docs/guide/' : '';
+  const START = { slug: 'start', path: 'README.md', title: 'Start here' };
+  const $ = (id) => document.getElementById(id);
+  const chapter = $('chapter');
+  const slugOf = (path) => path.replace(/\.md$/, '').replace(/[^A-Za-z0-9]+/g, '-');
+  const chapters = [START];
+  const texts = new Map();
+  let mermaidLoads;
+  let shown = 0;
+
+  const read = async (path) => {
+    if (!texts.has(path)) {
+      const answer = await fetch(FOLDER + path);
+      if (!answer.ok) throw new Error(`${answer.status}`);
+      texts.set(path, await answer.text());
+    }
+    return texts.get(path);
+  };
+
+  const toHtml = (markdown) => DOMPurify.sanitize(marked.parse(markdown), { RETURN_DOM_FRAGMENT: true });
+  const element = (tag, properties = {}, ...children) => {
+    const made = Object.assign(document.createElement(tag), properties);
+    made.append(...children);
+    return made;
+  };
+  const githubLink = (path) => `${REPOSITORY}/${/\.[a-z]+$/i.test(path) ? 'blob' : 'tree'}/master/${path.replace(/\/$/, '')}`;
+
+  // The menu is the list of chapters in README.md, so there is one list
+  const buildMenu = (readme) => {
+    const content = toHtml(readme);
+    let node = [...content.querySelectorAll('h2')].find((heading) => heading.textContent === 'The chapters');
+    const menu = $('menu');
+    const link = (item) => element('a', { href: `#${item.slug}`, textContent: item.title });
+    menu.replaceChildren(link(START));
+    while ((node = node?.nextElementSibling) && node.tagName !== 'H2') {
+      const title = node.tagName === 'P' && node.children.length === 1 && node.querySelector('strong');
+      if (title) menu.append(element('b', { textContent: title.textContent }));
+      for (const anchor of node.querySelectorAll('a[href$=".md"]')) {
+        const path = anchor.getAttribute('href');
+        const item = { slug: slugOf(path), path, title: anchor.textContent };
+        chapters.push(item);
+        menu.append(link(item));
+      }
+    }
+  };
+
+  const mendLinks = (content, path) => {
+    for (const anchor of content.querySelectorAll('a[href]')) {
+      const target = anchor.getAttribute('href');
+      if (/^(https?:|#)/.test(target)) continue;
+      const full = new URL(target, `https://x/docs/guide/${path}`).pathname.slice(1);
+      const known = chapters.find((item) => `docs/guide/${item.path}` === full);
+      anchor.href = known ? `#${known.slug}` : githubLink(full);
+    }
+  };
+
+  const openOnGithub = (code, path) => {
+    const anchor = element('a', { href: githubLink(path), title: 'Open this on GitHub' });
+    code.replaceWith(anchor);
+    anchor.append(code);
+  };
+
+  // `apps/api/src/main.ts` opens the file, and so does a bare name in a file map, under the heading of its folder
+  const linkFiles = (content) => {
+    let folder = '';
+    for (const node of content.querySelectorAll('h2,h3,tr td:first-child code:first-child,p code,li code,td code')) {
+      if (/^H/.test(node.tagName)) {
+        const named = node.querySelector('code')?.textContent ?? '';
+        folder = named.endsWith('/') ? named : '';
+        continue;
+      }
+      if (node.closest('a')) continue;
+      const name = node.textContent;
+      if (/^(apps|packages|docs|scripts|infra|load)\/[\w./@[\]()-]+$/.test(name)) openOnGithub(node, name);
+      else if (folder && node.matches('td:first-child code') && /^[\w.@[\]()-]+$/.test(name)) openOnGithub(node, folder + name);
+    }
+  };
+
+  const loadMermaid = () =>
+    (mermaidLoads ??= new Promise((resolve, reject) => {
+      document.body.append(
+        element('script', {
+          src: 'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js',
+          onload: resolve,
+          onerror: reject,
+        }),
+      );
+    }));
+
+  const isDark = () => {
+    const theme = document.documentElement.dataset.theme;
+    return theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  };
+
+  const drawDiagrams = async (turn) => {
+    const figures = [...chapter.querySelectorAll('figure[data-source]')];
+    if (figures.length === 0) return;
+    await loadMermaid();
+    const [ink, raised, line, ground] = isDark()
+      ? ['#f8f3ea', '#232026', '#aca5ad', '#0a090b']
+      : ['#161418', '#ffffff', '#5f5763', '#f5f1f3'];
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      theme: 'base',
+      fontFamily: "'Anek Latin',system-ui,sans-serif",
+      themeVariables: {
+        fontSize: '16px', darkMode: isDark(), background: ground, primaryColor: raised, primaryTextColor: ink, primaryBorderColor: '#ff3d7f',
+        lineColor: line, textColor: ink, secondaryColor: raised, tertiaryColor: ground, tertiaryTextColor: ink, tertiaryBorderColor: line,
+        noteBkgColor: '#ff3d7f', noteTextColor: '#0a090b', noteBorderColor: '#ff3d7f', edgeLabelBackground: ground, actorBorder: '#ff3d7f',
+        attributeBackgroundColorOdd: raised, attributeBackgroundColorEven: ground,
+      },
+    });
+    for (const [index, figure] of figures.entries()) {
+      if (turn !== shown) return;
+      try {
+        const { svg } = await mermaid.render(`diagram-${turn}-${index}`, figure.dataset.source);
+        figure.innerHTML = svg;
+      } catch {
+        figure.replaceChildren(element('pre', { textContent: figure.dataset.source }));
+      }
+    }
+  };
+
+  const dress = (content, item) => {
+    mendLinks(content, item.path);
+    linkFiles(content);
+    for (const table of content.querySelectorAll('table')) {
+      const box = element('div', { className: 'scroll table' });
+      table.replaceWith(box);
+      box.append(table);
+    }
+    for (const code of content.querySelectorAll('pre > code')) {
+      if (code.classList.contains('language-mermaid')) {
+        const figure = element('figure', { textContent: 'Drawing the diagram.' });
+        figure.dataset.source = code.textContent;
+        code.parentElement.replaceWith(figure);
+        continue;
+      }
+      const copy = element('button', { type: 'button', textContent: 'Copy' });
+      copy.addEventListener('click', async () => {
+        copy.textContent = await navigator.clipboard.writeText(code.textContent).then(() => 'Copied', () => 'Not allowed');
+      });
+      const box = element('div', { className: 'code' });
+      code.parentElement.replaceWith(box);
+      box.append(code.parentElement, copy);
+    }
+    const headings = [...content.querySelectorAll('h2')];
+    if (item !== START && headings.length > 2) {
+      const parts = headings.map((heading) => {
+        const button = element('button', { type: 'button', textContent: heading.textContent });
+        button.addEventListener('click', () => heading.scrollIntoView({ block: 'start' }));
+        return button;
+      });
+      content.querySelector('h1')?.after(element('div', { className: 'parts scroll' }, ...parts));
+    }
+    if (item === START) content.querySelector('h1')?.remove();
+    return content;
+  };
+
+  const show = async ({ keepPlace = false } = {}) => {
+    const turn = ++shown;
+    const item = chapters.find(({ slug }) => slug === location.hash.slice(1)) ?? START;
+    const index = chapters.indexOf(item);
+    $('hero').hidden = item !== START;
+    $('where').textContent = item === START ? '' : item.title;
+    $('menu').classList.remove('open');
+    $('menu-button').setAttribute('aria-expanded', 'false');
+    for (const link of $('menu').querySelectorAll('a')) {
+      if (link.hash === `#${item.slug}`) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    const neighbour = (other, word) => (other ? [element('a', { href: `#${other.slug}`, textContent: `${word}: ${other.title}` })] : []);
+    $('turn').replaceChildren(...neighbour(chapters[index - 1], 'Back'), ...neighbour(chapters[index + 1], 'Next'));
+    try {
+      const markdown = await read(item.path);
+      if (turn !== shown) return;
+      chapter.replaceChildren(dress(toHtml(markdown), item));
+    } catch {
+      if (turn !== shown) return;
+      chapter.replaceChildren(element('h1', { textContent: item.title }), element('p', { textContent: 'This chapter did not load. Check your connection, then open it again.' }));
+    }
+    if (!keepPlace) scrollTo(0, 0);
+    await drawDiagrams(turn).catch(() => {
+      for (const figure of chapter.querySelectorAll('figure[data-source]')) {
+        figure.replaceChildren(element('pre', { textContent: figure.dataset.source }));
+      }
+    });
+  };
+
+  $('menu-button').addEventListener('click', () => {
+    const isOpen = $('menu').classList.toggle('open');
+    $('menu-button').setAttribute('aria-expanded', String(isOpen));
+  });
+  addEventListener('hashchange', () => show());
+  const themeWatcher = new MutationObserver(() => show({ keepPlace: true }));
+  themeWatcher.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => show({ keepPlace: true }));
+
+  read(START.path)
+    .then((readme) => {
+      buildMenu(readme);
+      return show({ keepPlace: true });
+    })
+    .catch(() => {
+      chapter.replaceChildren(
+        element('p', { textContent: 'The chapters did not load. Check your connection, then load the page again. Or read the .md files beside this page on GitHub.' }),
+      );
+    });
+}
+</script>
+</body>
+</html>
