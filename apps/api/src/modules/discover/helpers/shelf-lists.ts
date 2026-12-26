@@ -7,7 +7,7 @@ import {
   indiaDay,
   type Language,
   maxOrganizerPriceFor,
-  NEW_MS,
+  nextWeekendOf,
   SETTING,
   SHELF_NAME,
   type ShelfName,
@@ -17,6 +17,7 @@ import {
 import { toTimestamptz } from '@/common/db/event-times.js';
 import { cheapestNow } from '@/common/db/on-sale-now.js';
 import { events } from '@/common/db/schema/index.js';
+import { NEW_MS } from '@/modules/discover/constants/shelves.js';
 import { currencyOf } from '@/modules/discover/helpers/cards.js';
 import { firstOnSaleAt } from '@/modules/discover/helpers/on-explore.js';
 import { isForChildren, isInCategory, isInSetting } from '@/modules/discover/helpers/visits.js';
@@ -27,7 +28,7 @@ export const listShelves = (now: Date, language: Language | null): ShelfList[] =
   const isToCome = gt(events.startsAt, now);
   const coming = (...fits: (SQL | undefined)[]) => and(isToCome, ...fits)!;
   const weekend = weekendOf(indiaDay(now));
-  const nextWeekend = weekendOf(indiaDay(startOfIndiaDay(weekend.at(-1)!, 1)));
+  const nextWeekend = nextWeekendOf(indiaDay(now));
   const lists: Record<ShelfName, SQL[]> = {
     [SHELF_NAME.WEEKEND]: weekend.map((day) => coming(startsOn(day))),
     // Also what runs already: an exhibition is worth an evening until its last

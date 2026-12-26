@@ -1,13 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  cityNamed,
-  countKinds,
-  findCities,
-  findMeantKinds,
-  MAX_SUGGESTIONS,
-  rankKinds,
+  fitSuggestions,
   readTypedWords,
-  selectGroupsIn,
+  suggestKinds,
   type Suggestions,
   type TypedWords,
 } from '@kataar/shared';
@@ -36,33 +31,18 @@ export class SuggestionsService {
   /** A city that is typed counts before `chosenCity`. */
   async suggest(q: string, chosenCity: string | undefined): Promise<Suggestions> {
     const typed = readTypedWords(q, chosenCity);
-    const { words, otherWords, city } = typed;
-    const groups = await this.overview.loadGroups();
-    const groupsInCity = city === undefined ? groups : selectGroupsIn(groups, city);
-    const kinds = countKinds(
-      groupsInCity,
-      words.length > 0 ? findMeantKinds(otherWords) : rankKinds(groupsInCity),
-    );
-    const cities = findCities(words, groups);
+    const { words, city } = typed;
     const named =
       words.length > 0
         ? await this.responseCache.getOrLoad({ suggest: words, city }, () => this.findByName(typed))
         : { events: [], performers: [], stores: [] };
-
-    const roomForPerformers = MAX_SUGGESTIONS - kinds.length - cities.length - named.events.length;
-    const performers = named.performers.slice(0, roomForPerformers);
-    const stores = named.stores.slice(0, roomForPerformers - performers.length);
-    return {
-      city: city === undefined ? null : (cityNamed(city)?.name ?? null),
-      kinds,
-      cities,
+    return fitSuggestions(suggestKinds(typed, await this.overview.loadGroups()), {
+      ...named,
       events: named.events.map((event) => ({
         ...event,
         poster: this.storage.toPicture(event.poster),
       })),
-      performers,
-      stores,
-    };
+    });
   }
 
   private findByName(typed: TypedWords) {

@@ -1,16 +1,18 @@
 import {
+  AFFORDABLE_CURRENCY,
   AFFORDABLE_MINOR,
   cityNamed,
+  composeShelves,
   ELSEWHERE,
   EVENT_CATEGORY,
   EVENTS_FOR_CHOICE,
   EVENTS_FOR_TOOLS,
-  fillShelves,
   indiaDay,
   isForChildren,
   type Json,
   LANGUAGE,
   type Language,
+  nextWeekendOf,
   PLACES_LEFT,
   SETTING,
   SHELF_NAME,
@@ -18,6 +20,7 @@ import {
   type ShelfName,
   SHELVES_OF_SMALL_CITY,
   type Shelves,
+  standsIn,
   startDay,
   startOfIndiaDay,
   TELLING_DESCRIPTION,
@@ -26,7 +29,7 @@ import {
 import { shownEvents } from '../recording.ts';
 import type { CardCandidate, ShownEvent } from '../types/explore.ts';
 import type { Answer } from '../types/question.ts';
-import { isInCategory, isInCity, isInSetting, isOnBetween } from './filters.ts';
+import { isInCity, isInSetting, isOnBetween } from './filters.ts';
 
 /** As many as went on sale in a week when all of this was recorded. */
 const NEW_EVENTS = 120;
@@ -68,15 +71,16 @@ const fitsOf = (
   language: Language | null,
 ): Record<ShelfName, (event: ShownEvent) => boolean> => {
   const weekend = weekendOf(indiaDay(now));
-  const nextWeekend = weekendOf(indiaDay(startOfIndiaDay(weekend.at(-1)!, 1)));
+  const nextWeekend = nextWeekendOf(indiaDay(now));
   return {
     [SHELF_NAME.WEEKEND]: (event) => weekend.includes(startDay(event)),
     [SHELF_NAME.PICKED]: ({ isPicked }) => isPicked,
-    [SHELF_NAME.AFFORDABLE]: ({ card }) => card.cheapest.priceMinor <= AFFORDABLE_MINOR,
+    [SHELF_NAME.AFFORDABLE]: ({ card: { cheapest } }) =>
+      cheapest.currency === AFFORDABLE_CURRENCY && cheapest.priceMinor <= AFFORDABLE_MINOR,
     [SHELF_NAME.FOR_CHILDREN]: ({ details }) => isForChildren(details),
     [SHELF_NAME.NEXT_WEEKEND]: (event) => nextWeekend.includes(startDay(event)),
     [SHELF_NAME.FRESH]: ({ newness }) => newness < NEW_EVENTS,
-    [SHELF_NAME.FESTIVALS]: (event) => isInCategory(event, EVENT_CATEGORY.FESTIVAL),
+    [SHELF_NAME.FESTIVALS]: (event) => standsIn(event.card, EVENT_CATEGORY.FESTIVAL),
     [SHELF_NAME.OUTDOORS]: (event) => isInSetting(event, SETTING.OUTDOORS),
     [SHELF_NAME.IN_LANGUAGE]: ({ details }) =>
       language !== null && details.languages.includes(language),
@@ -115,36 +119,18 @@ export const shelves: Answer = ({ query, now }): Json<Shelves> => {
   const language =
     city !== null && here.length >= EVENTS_FOR_CHOICE ? findLocalLanguage(here) : null;
 
-  const filled = fillShelves({
-    total: here.length,
-    isAllOfIndia: city === null,
-    candidates: listCandidates(here, elsewhere, language, now),
-  });
-  const toCards = (candidates: CardCandidate[]) => candidates.map(({ card }) => card);
-  const days = [...Map.groupBy(filled.weekend, startDay)];
   const weekend = weekendOf(indiaDay(now));
   const isAtWeekend = (event: ShownEvent) =>
     isOnBetween(event, startOfIndiaDay(weekend[0]!), startOfIndiaDay(weekend.at(-1)!, 1));
   return {
-    weekend:
-      days.length === 0
-        ? null
-        : {
-            days: days.map(([day, ofDay]) => ({ day, events: toCards(ofDay) })),
-            events: here.filter(isAtWeekend).length,
-          },
-    picked: toCards(filled.picked),
-    affordable: toCards(filled.affordable),
-    forChildren: toCards(filled.forChildren),
-    nextWeekend: toCards(filled.nextWeekend),
-    fresh: toCards(filled.fresh),
-    festivals: toCards(filled.festivals),
-    outdoors: toCards(filled.outdoors),
-    inLanguage:
-      language === null || filled.inLanguage.length === 0
-        ? null
-        : { language, events: toCards(filled.inLanguage) },
-    elsewhere: toCards(filled.elsewhere),
+    ...composeShelves({
+      total: here.length,
+      isAllOfIndia: city === null,
+      candidates: listCandidates(here, elsewhere, language, now),
+      language,
+      weekendTotal: here.filter(isAtWeekend).length,
+      toCards: (candidates) => candidates.map(({ card }) => card),
+    }),
     now: now.toISOString(),
   };
 };

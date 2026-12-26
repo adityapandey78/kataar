@@ -16,6 +16,10 @@ export class Refusal extends Error {
 export const notThere = () => new Refusal(404, DEMO_ERROR.NOT_FOUND, 'There is nothing here');
 export const needsServer = () => new Refusal(422, DEMO_ERROR.NEEDS_SERVER, NEEDS_SERVER);
 
+/** Not `values[key]` alone: that also finds `constructor`. */
+export const foundIn = <T>(values: Record<string, T>, key = ''): T =>
+  found(Object.hasOwn(values, key) ? values[key] : null);
+
 export const found = <T>(value: T | null | undefined): T => {
   if (value === null || value === undefined) {
     throw notThere();

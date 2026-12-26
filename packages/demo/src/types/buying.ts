@@ -1,4 +1,4 @@
-import type { Json, MyTickets, SeatMapRow } from '@kataar/shared';
+import type { Json, MyTickets } from '@kataar/shared';
 import type { DemoEvent } from './explore.ts';
 import type { DemoOrder } from './visit.ts';
 
@@ -12,11 +12,6 @@ export interface PlacedOrder {
 export interface OrderLine {
   section: DemoEvent['details']['sections'][number];
   seat: { row: string; number: number } | null;
-}
-
-export interface SectionRows {
-  id: string;
-  rows: SeatMapRow[];
 }
 
 export type Ticket = Json<MyTickets>['tickets'][number];

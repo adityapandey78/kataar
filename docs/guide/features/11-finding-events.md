@@ -119,7 +119,7 @@ Explore is busiest in the minute when a big sale starts, and it must not take a 
 
 ### 4. What "comedy navi mumbai" means
 
-`apps/api/src/modules/discover/domain/search-terms.ts` turns text into questions. It is plain code without a database.
+`packages/shared/src/helpers/search-terms.ts` turns text into questions. It is plain code without a database.
 
 1. Everything becomes lower case, and signs are cut away. "Don't" becomes "dont".
 2. Names of cities with several words are put together: "navi", "mumbai" is one place.
@@ -165,7 +165,7 @@ export const writeCursor = (
 - It holds the time of the first page. An event that begins while Asha reads does not jump to another place in her list.
 - It comes from a stranger, so `readCursor` checks its shape. A cursor of another order, or from the future, is refused with `discover.invalid_cursor`.
 
-An exhibition that has been open for three weeks would stand on top of every list if we sorted by its start. So whatever already runs stands at the end of today (`apps/api/src/modules/discover/domain/running.ts`).
+An exhibition that has been open for three weeks would stand on top of every list if we sorted by its start. So whatever already runs stands at the end of today (`packages/shared/src/helpers/running.ts`).
 
 A list by date stands under its days. The website asks for six events per day. Among those six, every organizer gets a place before one of them gets a third.
 
@@ -225,7 +225,7 @@ It keeps the **promise**, not the result. A thousand people may ask in the momen
 
 ### 9. Shelves that nobody can buy
 
-Explore opens with up to ten sections: this weekend, picked by Kataar, under ₹500, for children, by city or by kind, next weekend, new this week, festivals, under the open sky, and in a city the language of the place. They follow rules that anybody can read on `/explore/how`. The rules are one function, `selectForShelf` in `apps/api/src/modules/discover/domain/shelf.ts`:
+Explore opens with up to ten sections: this weekend, picked by Kataar, under ₹500, for children, by city or by kind, next weekend, new this week, festivals, under the open sky, and in a city the language of the place. They follow rules that anybody can read on `/explore/how`. The rules are one function, `selectForShelf` in `packages/shared/src/helpers/shelf.ts`:
 
 - It has places left, and it stands there once, however many dates it has. Two events of one organizer at most.
 - Complete ones first (poster, address, a description of 100 characters), then the soonest. With 50 events or more in a place, only complete ones.
@@ -343,11 +343,11 @@ First a table of its own for Explore, with one row for each event on sale. It is
 1. `apps/api/src/modules/discover/controllers/discover.controller.ts`: the four questions that can be asked.
 2. `apps/api/src/modules/discover/services/discover.service.ts`: one list from the question to the answer.
 3. `apps/api/src/modules/discover/helpers/on-explore.ts`: who may be shown, and how a word is compared.
-4. `apps/api/src/modules/discover/domain/search-terms.ts`: what the typed words mean.
+4. `packages/shared/src/helpers/search-terms.ts`: what the typed words mean.
 5. `apps/api/src/modules/discover/repositories/listed-events.ts`: the query, with one card for a series and six for a day.
 6. `apps/api/src/common/db/tenant-db.service.ts`: the public door beside the others.
 7. `apps/api/src/modules/discover/services/chosen-dates.service.ts`: the rounds for dates that are sold out.
-8. `apps/api/src/modules/discover/domain/shelf.ts`: the rules of a shelf, in one page.
+8. `packages/shared/src/helpers/shelf.ts`: the rules of a shelf, in one page.
 9. `apps/api/src/modules/trust/services/checks.service.ts`: Kataar's yes. Then `apps/api/src/operator/domain/command.ts`, every command of Kataar's own staff.
 
 Every file of these modules is in the [file map](../files/api-finding.md).

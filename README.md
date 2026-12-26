@@ -45,6 +45,7 @@ http://localhost:3100. An organizer's store is at `http://localhost:3100/<organi
 | `apps/web/src/app` | Routes only |
 | `packages/shared` | What the API and storefront must agree on: statuses, response types, formats |
 | `packages/sdk` | The TypeScript client for organizers' own software |
+| `packages/demo` | Answers the website from saved files, so that it can be shown without a server |
 | `scripts` | The rules for imports, tables and documents that `pnpm lint` checks |
 | `CLAUDE.md`, `.claude` | Working rules, reviewers and automatic checks for Claude Code |
 
@@ -57,6 +58,7 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 |---|---|
 | `pnpm dev` | Stack up, migrate, then API, worker, gate and storefront in watch mode |
 | `pnpm demo` | `pnpm dev` plus filled stores, more than 500 events all over India, a test payment window, and buyers who keep buying. http://localhost:3100 logs you in as a buyer or an organizer. The first start takes a minute or two longer. Stop `pnpm dev` first |
+| `pnpm --filter @kataar/web build:demo`, then `start:demo` | The website without any server, on http://localhost:3400: saved files answer it ([design](docs/decisions/phase-8.md)). `test:demo` clicks through it |
 | `pnpm operator` | What Kataar decides: which organizers Explore shows, which events it does not, what stands on "Picked by Kataar", whose sales are stopped, which poster, picture of somebody on stage, video or greeting is taken down, and the answers to reports. `pnpm operator list` shows who waits, open reports, and what is picked with its last change. `pnpm operator numbers` says how many tickets began on Explore, and what people looked for and did not find. Without words it lists its commands. Needs `pnpm build` |
 | `pnpm stack:up` / `pnpm stack:down` | Start or stop the local stack |
 | `pnpm typecheck` | TypeScript 7 type check |
@@ -72,6 +74,14 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 | `pnpm --filter @kataar/api db:generate --name <change>` | Create a migration from schema changes |
 | `pnpm --filter @kataar/api db:migrate` | Apply migrations (as `kataar_owner`). When a table is busy it stops after 2 seconds with "lock timeout" and changes nothing: run it again |
 | `pnpm --filter @kataar/api auth:schema` | Regenerate the auth tables after changing auth plugins |
+
+## Show it without a server
+
+The demo needs one free project at [Vercel](https://vercel.com/new) and nothing else:
+
+1. Import this repository, and choose `apps/web` as the root directory. The build command and the Node version come from the repository.
+2. Add the environment variable `ENABLE_EXPERIMENTAL_COREPACK` with the value `1`, so that Vercel takes the pnpm version of `package.json`.
+3. Deploy. `/demo/buyer` and `/demo/organizer` are the two doors to link to.
 
 ## How tenancy works
 

@@ -24,7 +24,7 @@ Explore: lists across all organizers, search, filters, shelves, suggestions, and
 | File | What it does |
 |---|---|
 | `filters.ts` | The names of the seven filters. Queries use them to leave out one filter while they count its choices |
-| `shelves.ts` | The numbers of the shelves: which ones a small city has, how long an event is new, and the currency of "Under ₹500" |
+| `shelves.ts` | How long an event is new |
 
 ### `apps/api/src/modules/discover/controllers/`
 
@@ -34,20 +34,16 @@ Explore: lists across all organizers, search, filters, shelves, suggestions, and
 
 ### `apps/api/src/modules/discover/domain/`
 
+The rules about words, shelves and counts are in `packages/shared/src/helpers`, because the demo without a server follows them too.
+
 | File | What it does |
 |---|---|
 | `card-availability.ts` | Works out what a card says about places and other dates, from the dates of its series and how many places each has |
 | `cursor.ts` | Writes and reads the note that says where the last page ended. Refuses one that was made up or belongs to another order |
-| `days.ts` | Groups the events of a page by day, with how many match on each day in all |
-| `filter-counts.ts` | Turns raw counts into what the page shows: one name per city, the fullest first, prices with the booking fee |
 | `places-left.ts` | Turns numbers into the word "many", "few" or "none", so that nobody outside learns how much was sold |
-| `running.ts` | Says where events stand that have begun already: at the end of the first day, not on top of the list |
 | `search-record.ts` | Decides whether a question was a search, and removes words that could say who somebody is before they are counted |
-| `search-terms.ts` | Gives typed words their meaning: a city, a type, a category or plain text. The heart of the search |
 | `series.ts` | Chooses the one date that stands for a series, and counts how many other days or times there are |
 | `shelf-place.ts` | Explains to an organizer on which shelf an event stands, or why it does not. Reads this from the shelves themselves |
-| `shelf.ts` | The rules of a shelf: places left, two of one organizer, complete ones first, and no shelf below four events. Fills all of a page in turn, so that no event stands on two |
-| `suggestions.ts` | Finds the kinds and cities that fit what was typed, and counts them from the shared list of groups |
 
 ### `apps/api/src/modules/discover/dto/`
 
@@ -99,9 +95,9 @@ Types stand apart from the code, in a file named after the folder that uses them
 
 | File | What it does |
 |---|---|
-| `domain.ts` | The shapes that the rules work with, such as a cursor, a search term, a shelf and the raw counts |
+| `domain.ts` | The shapes that the rules work with, such as a cursor and what decides on which shelf an event stands |
 | `helpers.ts` | One row of a card as it is read, and what is known about its places and other dates |
-| `repositories.ts` | What a query needs to read a page, an order of a list as SQL, and the typed words of a suggestion |
+| `repositories.ts` | What a query needs to read a page and an order of a list as SQL |
 | `services.ts` | The conditions of a search, an event with its number of places, and the figures for Kataar |
 
 ## Trust
@@ -343,6 +339,7 @@ Fixed words and numbers. Most files have a constant, its type, and the list of i
 | `preferences.ts` | What a person can choose for the screens: dark or light, the clock, the timezone |
 | `query.ts` | Fixed words in addresses, such as `true` and `coming` for all coming dates |
 | `reports.ts` | The timezone in which reports count their days: India |
+| `shelves.ts` | The numbers of Explore's shelves: which ones a small city has, and the currency of "Under ₹500" |
 | `shield.ts` | The header and the error code of the check for robots |
 | `store-slug.ts` | Why the address of a store is refused: wrong shape, or reserved for us |
 | `ticket.ts` | The two states of a ticket: valid and cancelled |
@@ -399,16 +396,23 @@ Small rules that both sides calculate, as plain functions.
 | `draw.ts` | The lottery of the waiting room: shuffles numbers so that anybody with the seed can check it afterwards |
 | `event-times.ts` | When an event ends, until when it sells, and to which day a long night belongs |
 | `event-types.ts` | The category of a type, and which types stand in a category as guests |
+| `filter-counts.ts` | Turns raw counts into what Explore shows: one name per city, the fullest first, prices with the booking fee |
 | `india-days.ts` | The day in India for a moment, the start of a day, and the days of this weekend |
+| `list-days.ts` | Groups the events of a page of Explore by day, with how many match on each day in all |
 | `listing-check.ts` | Says which parts of a listing are there and which are missing. An outing is asked other things than a concert |
 | `payouts.ts` | Whether an event may be paid out: not while Kataar has stopped it, except to take off what is owed |
 | `plural.ts` | "1 ticket" and "2 tickets" |
 | `reference.ts` | The short order number: the last 8 characters of an id, in capitals |
 | `room-keys.ts` | The names of all keys of a waiting room in Valkey, which the API and the gate both use |
+| `running.ts` | Says where events stand that have begun already: at the end of the first day, not on top of the list |
+| `search-terms.ts` | Gives typed words their meaning: a city, a type, a category or plain text. The heart of the search |
 | `seat-bits.ts` | Reads and changes the live map, where each seat is one bit |
+| `seat-map.ts` | Finds the section, row and number of a seat by its place on the live map |
 | `series.ts` | Finds the season pass that must be cancelled first, before the last date of a series is |
+| `shelf.ts` | The rules of a shelf: places left, two of one organizer, complete ones first, and no shelf below four events. Fills all of a page in turn, so that no event stands on two |
 | `signed-token.ts` | Makes and checks the signed passes of the waiting room, in Node and in browsers |
 | `store-slug.ts` | Checks the address of a store, suggests one from its name, and keeps our own pages free |
+| `suggestions.ts` | Finds the kinds and cities that fit what was typed, counts them from the shared list of groups, and says how many names have room below them |
 | `type-search.ts` | Compares typed words with the names of types, without accents, spaces and signs |
 | `values-of.ts` | Lists all values of a constant, for a check, a menu or a database type |
 | `visit.ts` | Works out what is usual for an event: an outing, for children, indoors, and which words for its level fit |
@@ -418,6 +422,7 @@ Small rules that both sides calculate, as plain functions.
 
 | File | What it does |
 |---|---|
+| `explore.ts` | What Explore's rules take and give: a candidate for a shelf, a group to count, the meaning of words |
 | `helpers.ts` | The types that the helpers work with, and `ValueOf`, which makes a type out of a constant |
 
 ## The SDK
@@ -448,3 +453,95 @@ Open `packages/sdk/README.md` first, then `packages/sdk/src/client.ts`.
 | `generated.ts` | All types and methods, such as `kataar.holds.place`. Made by the script, so never change it by hand |
 | `index.ts` | The entrance: says what users of the package can import |
 | `webhooks.ts` | Checks that a message really comes from Kataar and is not older than 5 minutes, then reads it |
+
+## The demo without a server
+
+The website can be shown without the API: this package answers it from saved files. The design is in `docs/decisions/phase-8.md`, D10. Open `packages/demo/src/answer.ts` first: it lists every question that the demo can answer.
+
+### `packages/demo/`
+
+| File | What it does |
+|---|---|
+| `package.json` | Names the package and its two entrances: the answers, and the pretend payment window |
+| `tsconfig.json` | TypeScript settings. Knows the browser's words, because the payment window runs there |
+
+### `packages/demo/src/`
+
+| File | What it does |
+|---|---|
+| `account.ts` | Who is signed in, their preferences, their sessions and the activity |
+| `answer.ts` | The table of all routes. Finds the one that fits, and turns what it gives into an answer or a refusal |
+| `enter.ts` | The two doors: signs a visitor in as Asha or Meera, and leads on |
+| `index.ts` | The entrance: `answer` and `enter` |
+| `payment-window.ts` | Stands in for Razorpay's payment window in the browser. `pnpm demo` uses it too |
+| `recording.ts` | Reads the saved answers, with all dates moved to today |
+
+### `packages/demo/src/buying/`
+
+| File | What it does |
+|---|---|
+| `live.ts` | Other people who buy seats while a visitor looks at the hall |
+| `orders.ts` | Holds seats, takes the pretend payment, and says what became of it |
+| `room.ts` | The waiting room, worked out from the clock |
+| `store.ts` | The page of a store, an event, its hall, and the other dates of a series |
+| `tickets.ts` | A visitor's tickets, new and saved ones, and their codes, which open no door |
+| `wishes.ts` | Saved events, and those somebody wants to hear about |
+
+### `packages/demo/src/constants/`
+
+| File | What it does |
+|---|---|
+| `demo.ts` | The two sides, the names of the cookies, the demo's own refusals, and how ids are made up |
+
+### `packages/demo/src/data/`
+
+Saved by `apps/web/demo/record.ts`. Never changed by hand.
+
+| File | What it does |
+|---|---|
+| `buyer.json` | What the API answered to Asha |
+| `events.json` | More than 600 events, each with its card, its page and its hall |
+| `organizer.json` | What the API answered to Meera |
+| `places.json` | Stores, series and halls that several events share, and the moment all of this was saved |
+
+### `packages/demo/src/explore/`
+
+| File | What it does |
+|---|---|
+| `counts.ts` | Counts how many events each filter would leave |
+| `discover.ts` | The list of Explore: finds, sorts, and gives out one page |
+| `filters.ts` | One small rule for each filter |
+| `question.ts` | Reads what was asked from the address |
+| `shelves.ts` | Finds the candidates for each shelf. The shared rules choose among them |
+| `suggestions.ts` | What fits while somebody types, and the overview for our sitemap |
+
+### `packages/demo/src/helpers/`
+
+| File | What it does |
+|---|---|
+| `made-up-ids.ts` | Makes ids for seats and orders that are always the same for the same thing |
+| `move-dates.ts` | Moves the future by whole weeks and the past with the clock |
+| `refusal.ts` | A no in the way the API says it |
+| `visit.ts` | Reads and writes the cookie that keeps what a visitor did |
+
+### `packages/demo/src/organizer/`
+
+| File | What it does |
+|---|---|
+| `answers.ts` | Events, money, payouts, the report and the door, as they were saved and less what was refunded |
+| `orders.ts` | The list of orders with its search, and one order |
+| `recorded.ts` | Gives out what Meera was answered, and only to her |
+| `refunds.ts` | Refunds an order, and takes it off everywhere: the event, the money, the payout and the report |
+
+### `packages/demo/src/types/`
+
+| File | What it does |
+|---|---|
+| `account.ts` | A person of the demo |
+| `buying.ts` | An order beside its event, and one ticket of it |
+| `explore.ts` | An event as the demo keeps it, and what Explore can be asked |
+| `organizer.ts` | An order and an event as the organizer's pages read them |
+| `payment.ts` | What our checkout hands to the payment window |
+| `question.ts` | What every answer gets: the address, who asks, the time and what they did |
+| `recording.ts` | The shape of the saved files |
+| `visit.ts` | What the cookie holds |

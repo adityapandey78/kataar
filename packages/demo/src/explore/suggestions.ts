@@ -1,17 +1,12 @@
 import {
-  cityNamed,
-  countKinds,
-  findCities,
-  findMeantKinds,
   isUnderOutdoors,
   type Json,
-  MAX_SUGGESTIONS,
   MOST_OF_EACH,
   type OnSaleGroup,
   type OnSaleOverview,
-  rankKinds,
+  fitSuggestions,
   readTypedWords,
-  selectGroupsIn,
+  suggestKinds,
   singular,
   type Suggestions,
   type TypedWords,
@@ -107,25 +102,11 @@ const findPerformers = (events: ShownEvent[], typed: TypedWords): Suggestions['p
 
 export const suggestions: Answer = ({ query, now }): Json<Suggestions> => {
   const typed = readTypedWords(query.get('q') ?? '', query.get('city')?.trim() || undefined);
-  const { words, otherWords, city } = typed;
   const events = shownEvents(now);
-  const groups = groupEvents(events);
-  const inCity = city === undefined ? groups : selectGroupsIn(groups, city);
-  const kinds = countKinds(
-    inCity,
-    words.length > 0 ? findMeantKinds(otherWords) : rankKinds(inCity),
-  );
-  const cities = findCities(words, groups);
-  const isTyping = words.length > 0;
-  const named = isTyping ? findEvents(events, typed) : [];
-  const room = MAX_SUGGESTIONS - kinds.length - cities.length - named.length;
-  const performers = isTyping ? findPerformers(events, typed).slice(0, room) : [];
-  return {
-    city: city === undefined ? null : (cityNamed(city)?.name ?? null),
-    kinds,
-    cities,
-    events: named,
-    performers,
-    stores: isTyping ? findStores(events, typed).slice(0, room - performers.length) : [],
-  };
+  const isTyping = typed.words.length > 0;
+  return fitSuggestions(suggestKinds(typed, groupEvents(events)), {
+    events: isTyping ? findEvents(events, typed) : [],
+    performers: isTyping ? findPerformers(events, typed) : [],
+    stores: isTyping ? findStores(events, typed) : [],
+  });
 };

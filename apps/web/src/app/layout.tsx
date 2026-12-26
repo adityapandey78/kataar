@@ -49,7 +49,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
         {/* Before the page, so that the keyboard finds them first */}
         <QueryProvider>
           <Everywhere />
-          {IS_DEMO && <Notice />}
+          <Notice />
           {children}
           <NavigationIndicator />
         </QueryProvider>
@@ -58,11 +58,14 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
   );
 };
 
-/** Fetched only where it is shown, so no other build has it. */
 const Notice = async () => {
-  const { DemoNotice } = await import('@/modules/demo/components/demo-notice');
-  const { readNotice } = await import('@/modules/demo/helpers/read-notice');
-  return <DemoNotice {...readNotice(await cookies())} />;
+  // Not `IS_DEMO`: only this way the bundler knows that no other build needs them
+  if (process.env.DEMO === '1') {
+    const { DemoNotice } = await import('@/modules/demo/components/demo-notice');
+    const { readNotice } = await import('@/modules/demo/helpers/read-notice');
+    return <DemoNotice {...readNotice(await cookies())} />;
+  }
+  return null;
 };
 
 export default RootLayout;

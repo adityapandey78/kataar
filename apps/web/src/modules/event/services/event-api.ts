@@ -1,13 +1,13 @@
 import {
   ADMISSION_HEADER,
   CHECK_HEADER,
+  findSeat,
   type HoldView,
   type Json,
   type RoomPass,
 } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { EventDetails, SeatMap, SeriesDates } from '@/common/types/event';
-import { findSeat } from '@/modules/event/helpers/selection';
 import type { Report } from '@/modules/event/types/helpers';
 import type { HoldRequest, SectionSeats } from '@/modules/event/types/services';
 

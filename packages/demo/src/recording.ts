@@ -73,8 +73,8 @@ export const findEvent = (id: string | undefined, now: Date): DemoEvent =>
   found(eventsAt(now).get(id ?? ''));
 
 /** By its place in the recording. */
-export const eventAtPlace = (place: number, now: Date): DemoEvent =>
-  findEvent(EVENT_IDS[place], now);
+export const eventAtPlace = (place: number, now: Date): DemoEvent | undefined =>
+  eventsAt(now).get(EVENT_IDS[place] ?? '');
 
 export const placeOf = (id: string | undefined, now: Date): number => findEvent(id, now).place;
 

@@ -4,21 +4,21 @@ import {
   HOLD_ERROR,
   HOLD_STATUS,
   type CheckoutView,
+  findSeat,
   type HoldStatus,
   type HoldView,
   isFreeAt,
   type Json,
   PAYMENT_PROVIDER,
-  REFUND_REASON,
-  REFUND_STATUS,
   VISIBLE_CHECKOUT_STATUS,
   type VisibleCheckoutStatus,
 } from '@kataar/shared';
 import { HOLD_SECONDS, MADE_UP } from '../constants/demo.ts';
 import { idFor, seatId, seatIndexOf } from '../helpers/made-up-ids.ts';
 import { found, Refusal } from '../helpers/refusal.ts';
+import { ticketsIn } from '../helpers/visit.ts';
 import { eventAtPlace, findEvent } from '../recording.ts';
-import type { OrderLine, PlacedOrder, SectionRows } from '../types/buying.ts';
+import type { OrderLine, PlacedOrder } from '../types/buying.ts';
 import type { DemoEvent } from '../types/explore.ts';
 import type { Answer, Question } from '../types/question.ts';
 import type { DemoOrder, Visit } from '../types/visit.ts';
@@ -33,31 +33,24 @@ export const statusOf = ({ heldAt, paidAt }: DemoOrder, now: Date): HoldStatus =
   return toSeconds(now) < heldAt + HOLD_SECONDS ? HOLD_STATUS.ACTIVE : HOLD_STATUS.EXPIRED;
 };
 
+/** Without those for a place that is not there: a cookie can say anything. */
 export const listOrders = ({ visit, now }: Pick<Question, 'visit' | 'now'>): PlacedOrder[] =>
-  visit.orders.map((order) => ({ order, event: eventAtPlace(order.event, now) }));
+  visit.orders.flatMap((order) => {
+    const event = eventAtPlace(order.event, now);
+    const isThere = order.standing.every(([place]) => event?.details.sections[place]);
+    return event && isThere ? [{ order, event }] : [];
+  });
 
 const findOrder = (kind: typeof MADE_UP.HOLD | typeof MADE_UP.CHECKOUT, question: Question) =>
   found(listOrders(question).find(({ order }) => idFor(kind, order.n) === question.params.id));
-
-const seatsOf = (sections: SectionRows[], index: number) => {
-  for (const { id, rows } of sections) {
-    const row = rows.find(
-      ({ firstIndex, seats }) => index >= firstIndex && index < firstIndex + seats,
-    );
-    if (row) {
-      return { sectionId: id, seat: { row: row.label, number: index - row.firstIndex + 1 } };
-    }
-  }
-  return null;
-};
 
 /** One for each ticket, in the order they were chosen. */
 export const linesOf = ({ order, event }: PlacedOrder): OrderLine[] => {
   const { sections } = event.details;
   const seated = order.seats.flatMap((index) => {
-    const place = seatsOf(event.seatMap?.sections ?? [], index);
-    const section = sections.find(({ id }) => id === place?.sectionId);
-    return place && section ? { section, seat: place.seat } : [];
+    const seat = event.seatMap && findSeat(event.seatMap, index);
+    const section = sections.find(({ id }) => id === seat?.sectionId);
+    return seat && section ? { section, seat: { row: seat.row, number: seat.number } } : [];
   });
   const standing = order.standing.flatMap(([place, quantity]) => {
     const section = sections[place];
@@ -98,9 +91,6 @@ const toHoldView = (placed: PlacedOrder, now: Date): Json<HoldView> => {
 };
 
 const checkoutStatusOf = (order: DemoOrder, now: Date): VisibleCheckoutStatus => {
-  if (order.returned) {
-    return CHECKOUT_STATUS.REFUNDED;
-  }
   switch (statusOf(order, now)) {
     case HOLD_STATUS.CONFIRMED:
       return CHECKOUT_STATUS.COMPLETED;
@@ -128,16 +118,7 @@ const toCheckoutView = (placed: PlacedOrder, now: Date): Json<CheckoutView> => {
     failureReason: null,
     createdAt: toMoment(order.heldAt),
     expiresAt: toMoment(order.heldAt + HOLD_SECONDS),
-    refunds: order.returned
-      ? [
-          {
-            id: idFor(MADE_UP.REFUND, order.n),
-            reason: REFUND_REASON.ORGANIZER_REQUEST,
-            status: REFUND_STATUS.SUCCEEDED,
-            amountMinor,
-          },
-        ]
-      : [],
+    refunds: [],
   };
 };
 
@@ -149,10 +130,7 @@ export const changeOrder = (visit: Visit, n: number, change: Partial<DemoOrder>)
 /** Only this visitor sees them taken, because nobody else is told. */
 export const standingOrders = (visit: Visit, event: DemoEvent, now: Date): PlacedOrder[] =>
   listOrders({ visit, now }).filter(
-    ({ order }) =>
-      order.event === event.place &&
-      !order.returned &&
-      statusOf(order, now) !== HOLD_STATUS.EXPIRED,
+    ({ order }) => order.event === event.place && statusOf(order, now) !== HOLD_STATUS.EXPIRED,
   );
 
 const wantedOf = ({ body }: Question, event: DemoEvent) => {
@@ -162,9 +140,9 @@ const wantedOf = ({ body }: Question, event: DemoEvent) => {
   };
   const seats = (Array.isArray(seatIds) ? seatIds : []).map((id) => seatIndexOf(MADE_UP.SEAT, id));
   const standing = (Array.isArray(generalAdmission) ? generalAdmission : []).map(
-    (line: { sectionId?: unknown; quantity?: unknown }): [number, number] => [
-      event.details.sections.findIndex(({ id }) => id === line.sectionId),
-      Number(line.quantity),
+    (line: { sectionId?: unknown; quantity?: unknown } | null): [number, number] => [
+      event.details.sections.findIndex(({ id }) => id === line?.sectionId),
+      Number(line?.quantity),
     ],
   );
   const isKnown =
@@ -179,9 +157,9 @@ const wantedOf = ({ body }: Question, event: DemoEvent) => {
 const refuseHold = (
   question: Question,
   event: DemoEvent,
-  { seats, standing }: Pick<DemoOrder, 'seats' | 'standing'>,
+  wanted: Pick<DemoOrder, 'seats' | 'standing'>,
 ): void => {
-  const count = seats.length + standing.reduce((sum, [, quantity]) => sum + quantity, 0);
+  const count = ticketsIn(wanted);
   const { status, salesOpenAt, maxTicketsPerHold } = event.details;
   if (status !== EVENT_STATUS.ON_SALE || salesOpenAt !== null) {
     throw new Refusal(409, HOLD_ERROR.EVENT_NOT_ON_SALE, 'This event is not on sale');
@@ -200,7 +178,7 @@ const refuseHold = (
   const theirs = standingOrders(question.visit, event, question.now).flatMap(
     ({ order }) => order.seats,
   );
-  if (seats.some((index) => !isFreeAt(free, index) || theirs.includes(index))) {
+  if (wanted.seats.some((index) => !isFreeAt(free, index) || theirs.includes(index))) {
     throw new Refusal(
       409,
       HOLD_ERROR.SEATS_UNAVAILABLE,
@@ -221,7 +199,6 @@ export const placeHold: Answer = (question) => {
     heldAt: toSeconds(now),
     hasCheckout: false,
     paidAt: null,
-    returned: false,
   };
   // Whoever changes their mind gets new seats for the same event, and not a second order
   const kept = visit.orders.filter(

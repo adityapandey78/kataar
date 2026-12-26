@@ -14,3 +14,6 @@ export const weekendOf = (today: string): string[] => {
     new Date(Date.parse(`${today}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
   return untilSunday === 0 ? [today] : [at(untilSunday - 1), at(untilSunday)];
 };
+
+export const nextWeekendOf = (today: string): string[] =>
+  weekendOf(indiaDay(startOfIndiaDay(weekendOf(today).at(-1)!, 1)));

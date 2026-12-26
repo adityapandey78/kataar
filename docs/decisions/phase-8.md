@@ -36,6 +36,8 @@ The owner chose on 2026-12-26 to begin with steps 1 to 4. The order of the rest,
 | 26 | A way to check a ticket at the door: a scanner, or our public key published | the owner, who set the scanner aside | must | |
 | 27 | Somebody who takes a picture down within hours | the owner | must | |
 
+| 28 | A demo without any server, for whoever wants to look at the product now (D10) | an account at Vercel, for free | should | built |
+
 Steps 24 to 27 come from earlier phases, which left them for "before the first real sale". Step 17 also chooses the language setting of the production database, which decides how names are sorted.
 
 `PLAN.md` counts 16 and 22 as part of this phase. If the owner agrees that they wait, the plan changes with it.
@@ -162,6 +164,21 @@ load balancer adds, and is never reached.
 - **Decision:** the tab remembers it for this hold and says "Confirming your payment. Do not pay again". It is no proof: the tickets still come from the signed webhook alone, and what the API says goes first.
 - **Not kept for longer than the tab,** and not on another device. The hold ends after 8 minutes, or after an hour at most if the event says so, and then the page says what became of the money.
 
+### D10. A demo that answers itself from saved files
+- **Problem:** the owner wants to show the product now, to people who follow a link from the landing page. A real one needs Postgres, Valkey, Kafka and four services, which nobody has paid for yet.
+- **Decision:** the same website, built with `DEMO=1`, asks a package in its own process (`packages/demo`) instead of the API. That package answers from saved JSON, so one free project at Vercel is all it needs. There is no second website that could drift apart:
+  every page, button and message is the real one.
+- **This is an exception to "no demos" in `CLAUDE.md`,** asked for by the owner on 2026-12-26. It stays outside of the product: a package of its own, routes that end in `.demo.ts` and are no routes in any other build, and four places in the website that ask for `DEMO`. CI searches the real build for the demo's words and fails when it finds one.
+- **What was saved** are the API's own answers. `apps/web/demo/record.ts` asks a running `pnpm demo` what the pages ask, once as Asha, who buys, and once as Meera, who sells. When an answer changes its shape, the typecheck of `packages/demo` says so, or its tests do, and somebody records again.
+- **Two doors.** `/demo/buyer` and `/demo/organizer` sign a visitor in as Asha or Meera, with `?next=` for a page of ours. Nobody types a password. A door opens for somebody who goes there, and not for a browser that only looks ahead at a link.
+- **It says what it is.** The first page of each side opens with a popup, once: "Our servers are still in the queue". After that a strip at the top says "Demo: made-up events, no real money". Whoever closes it is rid of it until they close the browser, and the next visit says it again. Search engines are told to stay away (`X-Robots-Tag`).
+- **What a visitor does is kept in a cookie of theirs:** seats held and paid, refunds, saved events. No database, and nobody sees what another did. It ends after a week. It is not signed, so anybody can write their own. What makes no sense in it is thrown away, and the size of everything it asks for is limited, or one cookie with a hundred million tickets would stop the server for everybody.
+- **Time moves on.** An event of next Saturday would be over a week after it was recorded. So what is still to come moves by whole weeks, which keeps a Saturday a Saturday, and what has happened moves with the clock.
+- **What it cannot do it says.** Buying, the waiting room, tickets, refunds and saving work. Everything else that would change something answers "That needs a real server, and ours are still in the queue. Nothing has changed."
+- **Explore follows the same rules as the real one,** because they are shared: search words, suggestions, shelves, days and counts moved from the API to `packages/shared`, together with how the answers are put together. What the database does there (finding, sorting, counting) the demo does with plain loops over 600 events.
+- **Alternatives:** screenshots or a film (nobody can click them). Answering in the browser with a service worker (pages that are drawn on the server would have nothing to ask). A small server with everything on it (costs money each month, needs care, and would be a production that is none). Written by hand, invented answers (they would never fit together: an order, its event and the money have to agree).
+- **Cost:** 2.2 MB of saved answers in the repository, and rules of buying that the demo follows in its own few lines. It proves nothing about selling: not that nothing is oversold, nor how fast it is. The API's own tests do.
+
 ## 5. Hosting: a proposal
 
 The owner decides (`PLAN.md`, section 8, decision 5). Looked up on 2026-12-26. **The amounts are my rough estimates and no quotes:** a small production setup that survives the loss of one machine, before traffic and taxes. Check them in the calculator of the company before deciding.
@@ -199,6 +216,10 @@ The owner decides (`PLAN.md`, section 8, decision 5). Looked up on 2026-12-26. *
 | The images start, answer, reach each other and stop | `pnpm images:try`, in CI for every pull request |
 | Without Valkey: signed-in people go on and can hold tickets, a session gets more time, nobody signs in, a sign-out that did not happen is not claimed, and the API says "ready", which it does not without Postgres | `apps/api/test/without-valkey.e2e.test.ts` |
 | A bot that makes its own questions to Cloudflare fail opens the check to nobody | `apps/api/src/modules/shield/services/__test__/bot-check.spec.ts` |
+| The demo: both doors, the popup once for each side, the strip and its way out, a ticket bought through the waiting room, a refund that changes the money, and a no in our words | `apps/web/e2e/without-server.demo.ts`, on a phone and a desktop |
+| The demo's answers have the shape of the API's, stay in the future, and fit together | `packages/demo/src/__test__`, and the typecheck |
+| A cookie or an address that somebody made up gets a clean answer | `packages/demo/src/__test__/answer.spec.ts`, `packages/demo/src/helpers/__test__/visit.spec.ts` |
+| Nothing of the demo is in the real website | the job `check` in `.github/workflows/ci.yml` |
 | Somebody who has paid and loads the page again is not asked to pay again | `apps/web/e2e/states.spec.ts` |
 | The checks for agents run | `scripts/check-hook.test.ts` |
 | Together, with a limit of 3: one visitor got 3 pages of the website and then none, the next visitor got theirs, and a made up address in front changed nothing | tried by hand on 2026-12-26 with the four images |
@@ -210,6 +231,9 @@ The owner decides (`PLAN.md`, section 8, decision 5). Looked up on 2026-12-26. *
 - `pnpm images:try` has no Kafka, mail server or picture storage. It shows that the worker starts and has its tools, not that a mail goes out. The API's own tests do that.
 - On a network that reaches Google only through a proxy, the website's image needs `HTTPS_PROXY`, because Next fetches our fonts while it builds.
 - The images are not scanned for faults in Debian's own packages. That comes with the registry in step 17.
+- The demo was built and started as Vercel does it, on a laptop. The first deploy there is the owner's.
+- Nothing in the demo counts how often somebody asks. A page of an event keeps a connection open for 50 seconds, and a free project at Vercel stops when its month is used up. If that happens, a rule of Vercel's firewall limits it.
+- The demo has no posters, because the pictures of `pnpm demo` are drawn by a script and were not saved. Events show the letterforms that any event without a picture has.
 - Scans find what is known. GitHub's own secret scanning, which refuses a key before it is pushed, is switched on in the settings of the repository, by the owner.
 
 ## 8. References

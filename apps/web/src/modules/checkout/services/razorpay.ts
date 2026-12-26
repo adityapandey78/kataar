@@ -3,7 +3,7 @@ import { logFailure } from '@/common/helpers/log-failure';
 import { NetworkError } from '@/common/services/api';
 import type { RazorpayOptions } from '@/modules/checkout/types/services';
 
-/** Only `pnpm demo` sets the variable, to open its own test window instead. */
+/** Only the demos set the variable, to open a test window instead. */
 const SCRIPT_URL =
   process.env.NEXT_PUBLIC_RAZORPAY_SCRIPT_URL ?? 'https://checkout.razorpay.com/v1/checkout.js';
 

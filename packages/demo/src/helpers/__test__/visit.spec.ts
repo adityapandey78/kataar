@@ -12,8 +12,10 @@ const order = (n: number): DemoOrder => ({
   heldAt: 1_798_286_400,
   paidAt: 1_798_286_460,
   hasCheckout: true,
-  returned: false,
 });
+
+const withOrder = (change: Partial<DemoOrder>) =>
+  writeVisit({ ...START, orders: [{ ...order(1), ...change }] });
 
 describe('what a visitor did', () => {
   it('is read again as it was written', () => {
@@ -26,6 +28,13 @@ describe('what a visitor did', () => {
     ['nothing', null],
     ['no JSON', 'kataar-demo=%%%'],
     ['another shape', `kataar-demo=${btoa('{"recording":"2026-12-26T12:00:00.000Z","orders":4}')}`],
+    ['nothing in it', `kataar-demo=${btoa('null')}`],
+    ['a hundred million tickets', withOrder({ standing: [[0, 100_000_000]] })],
+    ['a moment that no date can hold', withOrder({ heldAt: 1e15 })],
+    ['an order without a time', withOrder({ heldAt: undefined })],
+    ['half a ticket', withOrder({ standing: [[0, 0.5]] })],
+    ['seats that are words', withOrder({ seats: ['A1' as never] })],
+    ['no order where one should be', writeVisit({ ...START, orders: [null as never] })],
     ['another recording', writeVisit({ ...START, recording: 'older', saved: [9] })],
   ])('begins anew with %s', (_, cookie) => {
     expect(readVisit(cookie, START)).toEqual(START);

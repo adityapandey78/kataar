@@ -1,4 +1,4 @@
-import type { ValueOf } from '../types/helpers.ts';
+import type { ValueOf } from '@kataar/shared';
 
 export const SIDE = { BUYER: 'buyer', ORGANIZER: 'organizer' } as const;
 export type Side = ValueOf<typeof SIDE>;
@@ -30,5 +30,3 @@ export type MadeUp = ValueOf<typeof MADE_UP>;
 
 /** As long as in the API. */
 export const HOLD_SECONDS = 8 * 60;
-/** The store that Meera runs. */
-export const HER_STORE = 'rang-bhavan';

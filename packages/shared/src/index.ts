@@ -81,6 +81,7 @@ export * from './helpers/room-keys.ts';
 export * from './helpers/running.ts';
 export * from './helpers/search-terms.ts';
 export * from './helpers/seat-bits.ts';
+export * from './helpers/seat-map.ts';
 export * from './helpers/series.ts';
 export * from './helpers/shelf.ts';
 export * from './helpers/signed-token.ts';

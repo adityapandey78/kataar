@@ -3,6 +3,7 @@ import type { EventCategory } from '../constants/event.ts';
 import type { ShelfName } from '../constants/explore.ts';
 import type { Language } from '../constants/languages.ts';
 import type { ELSEWHERE } from '../constants/shelves.ts';
+import type { Suggestions } from '../contracts/discover.ts';
 
 export interface RunningPosition {
   startedBefore: Date;
@@ -79,9 +80,24 @@ export interface ShelvesToFill<T> {
   candidates: T[];
 }
 
+export interface ShelvesToCompose<T, Card> extends ShelvesToFill<T> {
+  /** The one that most events of the city name. Null: no shelf for it. */
+  language: Language | null;
+  /** What is on over the weekend, also what stands on no shelf. */
+  weekendTotal: number;
+  toCards: (candidates: T[]) => Card[];
+}
+
 export interface TypedWords {
   words: string[];
   typedCity: string | undefined;
   otherWords: string[];
   city: string | undefined;
+}
+
+export type KindSuggestions = Pick<Suggestions, 'city' | 'kinds' | 'cities'>;
+
+/** What bears the name that is being typed. */
+export interface NamedSuggestions<Event> extends Pick<Suggestions, 'performers' | 'stores'> {
+  events: Event[];
 }

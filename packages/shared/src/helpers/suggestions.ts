@@ -6,12 +6,12 @@ import { alsoShownIn } from './event-types.ts';
 import { findKinds, significantWords } from './search-terms.ts';
 import { wordsOf } from './type-search.ts';
 import { isListOfOutings } from './visit.ts';
-import type { Kind, TypedWords } from '../types/explore.ts';
+import type { Kind, KindSuggestions, NamedSuggestions, TypedWords } from '../types/explore.ts';
 
 export const MOST_OF_EACH = 3;
 
 /** More than this nobody reads while typing, and a phone has no room for it. */
-export const MAX_SUGGESTIONS = 9;
+const MAX_SUGGESTIONS = 9;
 
 export const citySpellings = (city: string): string[] =>
   cityNamed(city)?.names.map((name) => name.toLowerCase()) ?? [city.toLowerCase()];
@@ -114,4 +114,27 @@ export const readTypedWords = (q: string, chosenCity: string | undefined): Typed
 export const selectGroupsIn = (groups: OnSaleGroup[], city: string): OnSaleGroup[] => {
   const spellings = citySpellings(city);
   return groups.filter((group) => group.city && spellings.includes(group.city.toLowerCase()));
+};
+
+/** What the shared list of groups knows without asking for a name. */
+export const suggestKinds = (
+  { words, otherWords, city }: TypedWords,
+  groups: OnSaleGroup[],
+): KindSuggestions => {
+  const inCity = city === undefined ? groups : selectGroupsIn(groups, city);
+  return {
+    city: city === undefined ? null : (cityNamed(city)?.name ?? null),
+    kinds: countKinds(inCity, words.length > 0 ? findMeantKinds(otherWords) : rankKinds(inCity)),
+    cities: findCities(words, groups),
+  };
+};
+
+/** Events before people, and people before stores, as far as there is room. */
+export const fitSuggestions = <Event>(
+  found: KindSuggestions,
+  { events, performers, stores }: NamedSuggestions<Event>,
+) => {
+  const room = MAX_SUGGESTIONS - found.kinds.length - found.cities.length - events.length;
+  const chosen = performers.slice(0, room);
+  return { ...found, events, performers: chosen, stores: stores.slice(0, room - chosen.length) };
 };

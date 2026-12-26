@@ -91,7 +91,7 @@ export const FirstPage = ({ demo }: { demo: DemoPeople | null }) => {
 
 const getBuyerLink = (account: Account | null): ContinueLink => {
   if (IS_DEMO) {
-    return { href: DEMO_DOOR.BUYER, label: 'Enter as Asha, who buys' };
+    return { href: DEMO_DOOR.BUYER, label: 'Enter as Asha, demo buyer' };
   }
   if (!account) {
     return { href: signInPath(null, ROUTE.EXPLORE), label: 'Continue as a buyer' };
@@ -101,7 +101,7 @@ const getBuyerLink = (account: Account | null): ContinueLink => {
 
 const getOrganizerLink = (account: Account | null): ContinueLink => {
   if (IS_DEMO) {
-    return { href: DEMO_DOOR.ORGANIZER, label: 'Enter as Meera, who sells' };
+    return { href: DEMO_DOOR.ORGANIZER, label: 'Enter as Meera, demo organizer' };
   }
   if (!account) {
     return { href: loginPath(ROUTE.DASHBOARD), label: 'Continue as an organizer' };

@@ -1,24 +1,20 @@
 import {
   type AskedSetting,
   citySpellings,
-  type EventCategory,
-  EVENT_CATEGORY,
   HOUR_MS,
   isForChildren,
   isListOfOutings,
   isUnderOutdoors,
   NIGHT_ENDS_HOUR,
+  outingLevelOf,
   PLACES_LEFT,
-  SECOND_CATEGORY,
   type SearchTerm,
   searchTerms,
   SETTING,
   settingOf,
+  standsIn,
 } from '@kataar/shared';
 import type { DiscoverQuestion, Filters, ShownEvent } from '../types/explore.ts';
-
-export const isInCategory = ({ card }: ShownEvent, category: EventCategory): boolean =>
-  card.category === category || (card.type !== null && SECOND_CATEGORY[card.type] === category);
 
 export const isInSetting = ({ details }: ShownEvent, asked: AskedSetting): boolean => {
   const setting = settingOf(details);
@@ -75,15 +71,13 @@ export const toFilters = (question: DiscoverQuestion): Filters => {
   return {
     inCity: (event) => city === null || isInCity(event, city),
     ofKind: (event) =>
-      (category === null || isInCategory(event, category)) &&
+      (category === null || standsIn(event.card, category)) &&
       (type === null || event.card.type === type) &&
       (!isOfOutings || isUnderOutdoors(event.details)),
     inLanguage: ({ details }) => language === null || details.languages.includes(language),
     inSetting: (event) => setting === null || isInSetting(event, setting),
     forTheYoung: ({ details }) => !question.isForChildren || isForChildren(details),
-    ofLevel: (event) =>
-      level === null ||
-      (event.details.level === level && isInCategory(event, EVENT_CATEGORY.OUTDOORS)),
+    ofLevel: (event) => level === null || outingLevelOf(event.details) === level,
     forPrice: ({ card }) => maxPriceMinor === null || card.cheapest.priceMinor <= maxPriceMinor,
   };
 };

@@ -3,21 +3,21 @@ import { eventAtPlace, placeOf } from '../recording.ts';
 import type { Answer } from '../types/question.ts';
 
 export const myWishes: Answer = ({ visit, now }): Wishes => ({
-  saved: visit.saved.map((place) => eventAtPlace(place, now).id),
-  waits: visit.waits.map((place) => eventAtPlace(place, now).id),
+  saved: visit.saved.flatMap((place) => eventAtPlace(place, now)?.id ?? []),
+  waits: visit.waits.flatMap((place) => eventAtPlace(place, now)?.id ?? []),
 });
 
 export const wishedEvents: Answer = ({ visit, now }): Json<WishedEvents> => ({
   now: now.toISOString(),
   events: [...new Set([...visit.saved, ...visit.waits])].flatMap((place) => {
-    const { card, details } = eventAtPlace(place, now);
-    return card
+    const event = eventAtPlace(place, now);
+    return event?.card
       ? {
-          ...card,
+          ...event.card,
           series: null,
           saved: visit.saved.includes(place),
           waits: visit.waits.includes(place),
-          cancelled: details.cancelled,
+          cancelled: event.details.cancelled,
         }
       : [];
   }),

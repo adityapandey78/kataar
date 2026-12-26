@@ -51,7 +51,7 @@ const toTickets = (placed: PlacedOrder): Ticket[] => {
   return linesOf(placed).map(({ section, seat }, item) => ({
     id: idFor(MADE_UP.TICKET, order.n, item),
     bookingId: idFor(MADE_UP.BOOKING, order.n),
-    status: order.returned ? TICKET_STATUS.CANCELLED : TICKET_STATUS.VALID,
+    status: TICKET_STATUS.VALID,
     ticketType: section.ticketType,
     section: section.name,
     seat,
@@ -78,7 +78,7 @@ const toOpenHold = (placed: PlacedOrder): Json<MyTickets>['holds'][number] => {
 
 /** Asha's own, which were recorded, after what the visitor bought. Meera has bought nothing before. */
 const ticketsOf = (question: Question): Ticket[] => {
-  const recorded = answerTo('buyer', '/v1/account/tickets') as Json<MyTickets>;
+  const recorded = answerTo(SIDE.BUYER, '/v1/account/tickets') as Json<MyTickets>;
   const paid = listOrders(question).filter(({ order }) => order.paidAt !== null);
   return [
     ...paid.toReversed().flatMap(toTickets),
@@ -88,7 +88,7 @@ const ticketsOf = (question: Question): Ticket[] => {
 
 export const myTickets: Answer = (question): Json<MyTickets> => {
   const { now, side } = question;
-  const recorded = answerTo('buyer', '/v1/account/tickets') as Json<MyTickets>;
+  const recorded = answerTo(SIDE.BUYER, '/v1/account/tickets') as Json<MyTickets>;
   return {
     now: now.toISOString(),
     holds: listOrders(question)

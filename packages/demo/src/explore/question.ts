@@ -12,14 +12,16 @@ import type { DiscoverQuestion } from '../types/explore.ts';
 
 const EVENTS_ON_PAGE = 24;
 const MOST_ON_PAGE = 100;
+/** The last day that a date can hold has no day after it. */
+const LAST_MOMENT = Date.UTC(3000, 0);
 
 /** What makes no sense is passed over: the page that asks has checked it already. */
 export const readQuestion = (query: URLSearchParams): DiscoverQuestion => {
   const oneOf = <T extends string>(name: string, known: readonly T[]): T | null =>
     known.find((value) => value === query.get(name)) ?? null;
   const momentOf = (name: string): Date | null => {
-    const at = new Date(query.get(name) ?? NaN);
-    return Number.isNaN(at.getTime()) ? null : at;
+    const at = Date.parse(query.get(name) ?? '');
+    return at > 0 && at < LAST_MOMENT ? new Date(at) : null;
   };
   const numberOf = (name: string): number | null => {
     const value = Number(query.get(name) ?? NaN);

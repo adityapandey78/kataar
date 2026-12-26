@@ -1,5 +1,6 @@
+import { MAX_TICKETS_PER_HOLD } from '@kataar/shared';
 import { COOKIE_SECONDS, VISIT_COOKIE } from '../constants/demo.ts';
-import type { Visit } from '../types/visit.ts';
+import type { DemoOrder, Visit } from '../types/visit.ts';
 
 const MAX_ORDERS = 15;
 
@@ -37,11 +38,33 @@ export const readCookie = (cookies: string | null, name: string): string | undef
     .find((cookie) => cookie.startsWith(`${name}=`))
     ?.slice(name.length + 1);
 
-/** Whoever changes it by hand only spoils their own visit. This is so that they get a new one, and no error on every page. */
+/** Wide enough for every place and moment here, and small enough for a date. */
+const isNumber = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) < 2 ** 32;
+const areNumbers = (values: unknown): values is number[] =>
+  Array.isArray(values) && values.every(isNumber);
+
+const isOrder = (value: unknown): value is DemoOrder => {
+  const order = value as DemoOrder | null;
+  return (
+    areNumbers([order?.n, order?.event, order?.heldAt, order?.paidAt ?? 0]) &&
+    areNumbers(order!.seats) &&
+    Array.isArray(order!.standing) &&
+    order!.standing.every((line) => areNumbers(line) && line.length === 2) &&
+    ticketsIn(order!) <= MAX_TICKETS_PER_HOLD
+  );
+};
+
+export const ticketsIn = ({ seats, standing }: Pick<DemoOrder, 'seats' | 'standing'>): number =>
+  seats.length + standing.reduce((sum, [, quantity]) => sum + quantity, 0);
+
+/** Anybody can write their own cookie, and one with a hundred million tickets in it would stop the server for everybody. */
 const isVisit = (value: unknown): value is Visit => {
   const visit = value as Visit | null;
   return (
-    [visit?.orders, visit?.saved, visit?.waits, visit?.refunded].every(Array.isArray) &&
-    visit!.orders.every((order) => Array.isArray(order.seats) && Array.isArray(order.standing))
+    [visit?.saved, visit?.waits, visit?.refunded].every(areNumbers) &&
+    Array.isArray(visit!.orders) &&
+    visit!.orders.length <= MAX_ORDERS &&
+    visit!.orders.every(isOrder)
   );
 };

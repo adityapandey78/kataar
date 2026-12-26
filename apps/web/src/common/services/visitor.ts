@@ -18,6 +18,10 @@ export const getForVisitor = async <Answer>(path: string): Promise<Answer> => {
 
 /** The demo answers in the same process, so nothing goes over the network. */
 const askDemo: typeof fetch = async (input, init) => {
-  const { answer } = await import('@kataar/demo');
-  return answer(new Request(input, init));
+  // Not `IS_DEMO`: only this way the bundler knows that no other build needs the package
+  if (process.env.DEMO === '1') {
+    const { answer } = await import('@kataar/demo');
+    return answer(new Request(input, init));
+  }
+  return fetch(input, init);
 };

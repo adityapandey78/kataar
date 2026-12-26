@@ -1,7 +1,4 @@
-/**
- * The website without a server of ours: `@kataar/demo` answers it from saved files. `next.config.ts` puts the value in when the website
- * is built, so nothing of the demo is in any other build.
- */
+/** The website without a server of ours: `@kataar/demo` answers it from saved files. `next.config.ts` sets it when the website is built. */
 export const IS_DEMO = process.env.DEMO === '1';
 
 /** Nobody has a password in the demo. Each signs in as a person of that side. */

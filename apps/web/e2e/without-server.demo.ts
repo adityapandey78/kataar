@@ -9,7 +9,9 @@ const enter = async (page: Page, side: 'buyer' | 'organizer', next = '') => {
 test('a visitor is told once for each side that nothing is real, and can read it again', async ({
   page,
 }) => {
-  await page.goto('/demo/buyer');
+  const response = await page.goto('/demo/buyer');
+  // Made-up events have no place in a search engine
+  expect(response?.headers()['x-robots-tag']).toBe('noindex');
   await expect(page).toHaveURL('/explore');
   const popup = page.getByRole('dialog', { name: 'Our servers are still in the queue' });
   await expect(popup.getByRole('button', { name: 'Look around' })).toBeFocused();
@@ -18,7 +20,7 @@ test('a visitor is told once for each side that nothing is real, and can read it
 
   await page.reload();
   await expect(page.getByRole('complementary', { name: 'Demo' })).toContainText('no real money');
-  await expect(page.getByRole('heading', { name: 'This weekend' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(popup).toBeHidden();
   await page.getByRole('button', { name: 'About' }).click();
   await expect(popup).toBeVisible();
@@ -53,10 +55,10 @@ test('the first page has a door for each side, and only a press opens it', async
     'kataar-demo-side',
   );
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('link', { name: 'Enter as Meera, who sells' }).click();
+  await page.getByRole('link', { name: 'Enter as Meera, demo organizer' }).click();
   await expect(page).toHaveURL('/dashboard');
   await page.goto('/');
-  await page.getByRole('link', { name: 'Enter as Asha, who buys' }).click();
+  await page.getByRole('link', { name: 'Enter as Asha, demo buyer' }).click();
   await expect(page).toHaveURL('/explore');
 });
 

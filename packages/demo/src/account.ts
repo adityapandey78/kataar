@@ -2,10 +2,12 @@ import {
   AUDIT_ACTIONS,
   AUDIT_KIND,
   type AuditLog,
-  type AuditKind,
   DAY_MS,
+  DEFAULT_PREFERENCES,
+  HOUR_CYCLES,
   type Json,
   NOT_SALES,
+  THEMES,
 } from '@kataar/shared';
 import { DEMO_ERROR, type Side, SIDE_COOKIE } from './constants/demo.ts';
 import { Refusal } from './helpers/refusal.ts';
@@ -13,6 +15,15 @@ import { recorded } from './organizer/recorded.ts';
 import { answerTo } from './recording.ts';
 import type { Person } from './types/account.ts';
 import type { Answer, Question } from './types/question.ts';
+
+/** Not from a list: browsers write some of them differently, such as Kolkata and Calcutta. */
+const isTimeZone = (value: unknown): value is string => {
+  try {
+    return typeof value === 'string' && Boolean(new Intl.DateTimeFormat('en', { timeZone: value }));
+  } catch {
+    return false;
+  }
+};
 
 const personOn = (side: Side) => answerTo(side, '/v1/account') as Person;
 
@@ -31,7 +42,15 @@ export const account: Answer = (question) => {
 
 export const savePreferences: Answer = (question) => {
   assertSignedIn(question);
-  question.visit = { ...question.visit, preferences: question.body as object };
+  const { theme, hourCycle, timezone } = (question.body ?? {}) as Record<string, unknown>;
+  question.visit = {
+    ...question.visit,
+    preferences: {
+      theme: THEMES.find((known) => known === theme) ?? DEFAULT_PREFERENCES.theme,
+      hourCycle: HOUR_CYCLES.find((known) => known === hourCycle) ?? DEFAULT_PREFERENCES.hourCycle,
+      timezone: isTimeZone(timezone) ? timezone : null,
+    },
+  };
 };
 
 const sessionOf = (side: Side, now: Date) => {
@@ -61,15 +80,13 @@ export const activity: Answer = (question): Json<AuditLog> => {
   const { data } = recorded<Json<AuditLog>>(question, '/v1/audit-events');
   const kind = query.get('kind');
   const actor = query.get('actor');
-  const isOfKind = (action: string, of: AuditKind) =>
-    AUDIT_ACTIONS[of].some((known) => known === action);
+  const kindOf = (action: string) =>
+    Object.values(AUDIT_KIND).find((of) => AUDIT_ACTIONS[of].some((known) => known === action));
   const isAsked = (action: string) => {
     if (kind === null) {
       return true;
     }
-    return kind === NOT_SALES
-      ? !isOfKind(action, AUDIT_KIND.SALES)
-      : isOfKind(action, kind as AuditKind);
+    return kind === NOT_SALES ? kindOf(action) !== AUDIT_KIND.SALES : kindOf(action) === kind;
   };
   return {
     data: data.filter(

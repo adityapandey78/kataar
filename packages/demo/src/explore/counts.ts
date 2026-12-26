@@ -1,4 +1,7 @@
 import {
+  DAY_MS,
+  HOUR_MS,
+  NIGHT_ENDS_HOUR,
   type ChoiceCounts,
   type DiscoveryCounts,
   EVENT_CATEGORY,
@@ -55,11 +58,28 @@ const toRange = (events: ShownEvent[]): ChoiceCounts['prices'] => {
   return { lowestMinor: Math.min(...prices), highestMinor: Math.max(...prices) };
 };
 
-/** One over the end of a month is in both. */
-const monthsOf = ({ startsAt, details: { endsAt } }: ShownEvent, now: Date): string[] => {
-  const first = indiaDay(startsAt > now ? startsAt : now).slice(0, 7);
-  const last = indiaDay(endsAt ?? startsAt).slice(0, 7);
-  return last > first ? [first, last] : [first];
+const monthOf = (at: number) => indiaDay(at).slice(0, 7);
+
+/** All that it touches. Its last night is over when the next morning comes, so one until 2 am on the 1st is not in that month. */
+export const monthsOf = (
+  {
+    startsAt,
+    details: { endsAt },
+  }: Pick<ShownEvent, 'startsAt'> & {
+    details: Pick<ShownEvent['details'], 'endsAt'>;
+  },
+  now: Date,
+): string[] => {
+  const start = startsAt.getTime();
+  const last = Math.max(
+    start,
+    endsAt === null ? 0 : Date.parse(endsAt) - NIGHT_ENDS_HOUR * HOUR_MS,
+  );
+  const months = new Set<string>();
+  for (let day = Math.max(start, now.getTime()); day < last; day += DAY_MS) {
+    months.add(monthOf(day));
+  }
+  return [...months.add(monthOf(Math.max(last, now.getTime())))];
 };
 
 const countMonths = (events: ShownEvent[], now: Date): DiscoveryCounts['months'] =>

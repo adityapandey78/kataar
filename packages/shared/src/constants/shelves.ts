@@ -1,7 +1,5 @@
-import { DAY_MS } from './durations.ts';
 import { SHELF_NAME } from './explore.ts';
 
-export const NEW_MS = 7 * DAY_MS;
 /** Of `AFFORDABLE_MINOR`: 48,000 yen are no ₹480. */
 export const AFFORDABLE_CURRENCY = 'INR';
 

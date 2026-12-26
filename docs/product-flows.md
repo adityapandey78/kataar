@@ -137,6 +137,8 @@ and changes in place when `GET /v1/account` answers, so `/sign-in` and `/login` 
 **In the demo** (only when `pnpm demo` sets the `NEXT_PUBLIC_DEMO_*` values) the one button of each choice is the demo entry, and the button of
 the table above becomes an underlined link below it. Signed out, that link reads "Use my own email".
 
+**In the demo without a server** (`DEMO=1`) each choice has that one button and nothing below it: nobody has an email address of their own there.
+
 | | Button | Leads to | Small text under it |
 |---|---|---|---|
 | Buyer | Enter as Asha, demo buyer | `/explore` | Tickets, a refund and seats on hold are already there. |

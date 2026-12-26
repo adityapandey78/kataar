@@ -2,13 +2,13 @@ import type { Json, SeriesDates, StoreHome } from '@kataar/shared';
 import { EVENT_STATUS } from '@kataar/shared';
 import { MADE_UP } from '../constants/demo.ts';
 import { seatId } from '../helpers/made-up-ids.ts';
-import { found } from '../helpers/refusal.ts';
+import { found, foundIn } from '../helpers/refusal.ts';
 import { asOfNow, findEvent, PLACES } from '../recording.ts';
 import type { Answer } from '../types/question.ts';
 
 export const storeHome: Answer = ({ params, now }): Json<StoreHome> => {
   const slug = params.store ?? '';
-  const { name, events } = found(PLACES.stores[slug]);
+  const { name, events } = foundIn(PLACES.stores, slug);
   const cards = events.flatMap((id) => findEvent(id, now).card ?? []);
   return {
     name,
@@ -34,7 +34,7 @@ export const seatsOfSection: Answer = ({ params, now }) => {
 };
 
 export const seriesDates: Answer = ({ params, now }): Json<SeriesDates> => {
-  const series = asOfNow(found(PLACES.series[params.id ?? '']), now);
+  const series = asOfNow(foundIn(PLACES.series, params.id), now);
   return {
     ...series,
     dates: series.dates.filter(({ startsAt }) => Date.parse(startsAt) > now.getTime()),

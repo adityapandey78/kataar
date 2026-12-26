@@ -8,12 +8,14 @@ import {
 import { ELSEWHERE } from '../constants/shelves.ts';
 import { cityNamed } from './cities.ts';
 import { indiaDay } from './india-days.ts';
+import type { ShelvesOf } from '../contracts/discover.ts';
 import type {
   Candidate,
   Shelf,
   ShelfCandidate,
   ShelfToFill,
   ShelvesToFill,
+  ShelvesToCompose,
 } from '../types/explore.ts';
 
 const MAX_OF_DAY = 4;
@@ -103,3 +105,35 @@ export const startDay = ({ startsAt }: Pick<Candidate, 'startsAt'>): string => i
 
 const cityOf = ({ venue: { city } }: Pick<ShelfCandidate, 'venue'>): string =>
   cityNamed(city ?? '')?.name ?? city ?? '';
+
+/** `toCards` adds what a card says and no rule asks for. */
+export const composeShelves = <T extends ShelfCandidate, Card>({
+  language,
+  weekendTotal,
+  toCards,
+  ...toFill
+}: ShelvesToCompose<T, Card>): ShelvesOf<Card> => {
+  const { weekend, inLanguage, ...lists } = fillShelves(toFill);
+  const days = [...Map.groupBy(weekend, startDay)];
+  return {
+    weekend:
+      days.length === 0
+        ? null
+        : {
+            days: days.map(([day, events]) => ({ day, events: toCards(events) })),
+            events: weekendTotal,
+          },
+    picked: toCards(lists.picked),
+    affordable: toCards(lists.affordable),
+    forChildren: toCards(lists.forChildren),
+    nextWeekend: toCards(lists.nextWeekend),
+    fresh: toCards(lists.fresh),
+    festivals: toCards(lists.festivals),
+    outdoors: toCards(lists.outdoors),
+    inLanguage:
+      language === null || inLanguage.length === 0
+        ? null
+        : { language, events: toCards(inLanguage) },
+    elsewhere: toCards(lists.elsewhere),
+  };
+};

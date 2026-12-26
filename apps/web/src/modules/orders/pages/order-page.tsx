@@ -5,7 +5,6 @@ import { Missing } from '@/common/components/missing';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { LoadError, LoadingOrError } from '@/common/components/waiting';
-import { IS_DEMO } from '@/common/constants/demo';
 import { ROUTE } from '@/common/constants/routes';
 import { useAccount } from '@/common/hooks/use-account';
 import { useApiQuery } from '@/common/hooks/use-api-query';
@@ -91,7 +90,7 @@ const LoadedOrder = ({ orderId }: { orderId: string }) => {
           <div className="grid gap-14 max-lg:order-last lg:mt-16">
             <PaymentPanel order={order} />
             {order.refunds.length > 0 && <RefundsPanel refunds={order.refunds} />}
-            {IS_DEMO && order.refunds.length > 0 && <BehindTheDemo />}
+            {order.refunds.length > 0 && <BehindTheDemo />}
           </div>
         </div>
         {order.lines.length > 0 && <OrderTicket order={order} />}

@@ -14,7 +14,6 @@ export interface DemoOrder {
   hasCheckout: boolean;
   /** Null until then. Free tickets are paid when they are claimed. */
   paidAt: number | null;
-  returned: boolean;
 }
 
 export interface Visit {

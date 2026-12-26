@@ -51,7 +51,7 @@ const Page = async ({ params }: Props) => {
 };
 ```
 
-`StorePage` lives in a **module**: a folder for one part of the business. The website has 15 of them, such as `store`, `event`, `checkout`, `orders` and `team`. Each has the same folders inside: `pages`, `components`, `helpers`, `hooks`, `services`, `constants` and `types`, as far as it needs them.
+`StorePage` lives in a **module**: a folder for one part of the business. The website has 16 of them, such as `store`, `event`, `checkout`, `orders` and `team`. Each has the same folders inside: `pages`, `components`, `helpers`, `hooks`, `services`, `constants` and `types`, as far as it needs them.
 
 A module may import `apps/web/src/common/` and nothing from another module. What two modules need moves to `common`. `pnpm lint` refuses the rest (`scripts/boundaries.ts`), so one can change checkout without reading team.
 
@@ -80,9 +80,14 @@ The API lets one address ask 1,200 times a minute. When our web server draws pag
 ```ts
 export const getForVisitor = async <Answer>(path: string): Promise<Answer> => {
   const visitor = (await headers()).get(FORWARDED_FOR);
-  return api.get<Answer>(path, { headers: visitor ? { [FORWARDED_FOR]: visitor } : {} });
+  return api.get<Answer>(path, {
+    headers: visitor ? { [FORWARDED_FOR]: visitor } : {},
+    env: IS_DEMO ? { fetch: askDemo } : undefined,
+  });
 };
 ```
+
+The last line is for the demo without a server: there our own package answers, and nothing goes over the network ([D10 in `phase-8.md`](../../decisions/phase-8.md)).
 
 The API believes this only from servers that it was told about ([Bots and limits](09-bots-and-limits.md)). Nobody can forget the function: lint refuses `api` itself inside `app/`.
 

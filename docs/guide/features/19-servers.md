@@ -141,7 +141,10 @@ The website is a visitor of the API too: it asks while it draws a page for Asha.
 ```ts
 export const getForVisitor = async <Answer>(path: string): Promise<Answer> => {
   const visitor = (await headers()).get(FORWARDED_FOR);
-  return api.get<Answer>(path, { headers: visitor ? { [FORWARDED_FOR]: visitor } : {} });
+  return api.get<Answer>(path, {
+    headers: visitor ? { [FORWARDED_FOR]: visitor } : {},
+    env: IS_DEMO ? { fetch: askDemo } : undefined,
+  });
 };
 ```
 
