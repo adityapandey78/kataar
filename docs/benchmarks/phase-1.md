@@ -94,6 +94,8 @@ pnpm --filter @kataar/api db:migrate && pnpm --filter @kataar/api build
 cd apps/api && RATE_LIMIT_PER_MINUTE=0 NODE_ENV=production node --env-file=../../.env dist/main.js
 ```
 
+In production the API now refuses the keys of `.env.example` (`docs/decisions/phase-8.md`, D6): put keys of your own, a `SUPPORT_EMAIL` and `TRUSTED_PROXIES=none` into `.env` first.
+
 In another terminal:
 
 ```bash

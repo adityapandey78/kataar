@@ -62,11 +62,12 @@ Unit tests sit in a `__test__` folder beside the code. The full layout, what may
 | `pnpm test` | Tests of those rules, unit and property tests, then integration and e2e tests against real Postgres, Valkey and Kafka containers |
 | `pnpm test:e2e` | Builds, then buys tickets in Chrome as a phone and a desktop against a throwaway stack (own ports, fake payment provider) |
 | `pnpm --filter @kataar/web test:speed` | Frame rate of the 50,000-seat map; needs a real graphics card and a build ([results](docs/benchmarks/phase-3.md)) |
+| `pnpm images:try` | Builds the container images, runs them together as production does, and stops them ([design](docs/decisions/phase-8.md)) |
 | `pnpm load:contention` / `pnpm load:throughput` | k6 load tests against a running API ([results](docs/benchmarks/phase-1.md)). `BATCH=500` sells the first 500 tickets cheaper ([results](docs/benchmarks/phase-5.5.md)) |
 | `node load/viewers.mjs` | Live seat map viewers against a running API ([results](docs/benchmarks/phase-3.md)) |
 | `pnpm load:checkout` | k6 checkout load test against a running API and the fake payment provider ([results](docs/benchmarks/phase-2.md)) |
 | `pnpm --filter @kataar/api db:generate --name <change>` | Create a migration from schema changes |
-| `pnpm --filter @kataar/api db:migrate` | Apply migrations (as `kataar_owner`). Stops after 2 seconds with code 1 and changes nothing when a table is busy: run it again |
+| `pnpm --filter @kataar/api db:migrate` | Apply migrations (as `kataar_owner`). When a table is busy it stops after 2 seconds with "lock timeout" and changes nothing: run it again |
 | `pnpm --filter @kataar/api auth:schema` | Regenerate the auth tables after changing auth plugins |
 
 ## How tenancy works
@@ -157,7 +158,7 @@ Pictures are off until the `MEDIA_*` settings of `.env.example` are in `.env`, a
 Cloudflare R2, or anything else that speaks S3, with two buckets. `uploads` is private, lets `WEB_URL` send files with `PUT` (a CORS rule), and deletes what is older than two
 days (a lifecycle rule). `media` is public, on a domain of its own without cookies, which is `MEDIA_PUBLIC_URL`.
 
-Videos use the same storage, and need `ffmpeg` and `ffprobe` (tried with 6.0; it needs `libx264` and `zscale`, which the usual packages have) where the worker runs. In development they come with `pnpm install`. In production install them in the worker's image, and set `FFMPEG_PATH` and
+Videos use the same storage, and need `ffmpeg` and `ffprobe` (tried with 6.0; it needs `libx264` and `zscale`, which the usual packages have) where the worker runs. In development they come with `pnpm install`. The worker's image has them. Elsewhere set `FFMPEG_PATH` and
 `FFPROBE_PATH` if they are not in `PATH`. The worker needs about 1 GB of memory and 500 MB of disk for one video. Without them videos are switched off, and everything else works.
 
 Explore shows an organizer's events only after somebody at Kataar has said yes once: `pnpm operator approve <store>`, for each organizer who is there already as well. They have to have filled in

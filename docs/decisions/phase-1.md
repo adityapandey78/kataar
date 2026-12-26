@@ -547,8 +547,8 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
   traffic through.
 - **Alternatives considered:** `@fastify/helmet` and `@fastify/rate-limit` (two dependencies for about 40 lines with
   the exact behavior we want); failing closed (a cache outage would take the API down).
-- **Consequences:** behind a load balancer, Fastify's `trustProxy` must be set or every client shares the balancer's
-  address. A limit for each API key came in Phase 5 (`phase-5.md`, D28).
+- **Consequences:** behind a load balancer, `TRUSTED_PROXIES` must name it or every client shares its
+  address (`phase-8.md`, D1). A limit for each API key came in Phase 5 (`phase-5.md`, D28).
 - **Revisit when:** the API sits behind a proxy.
 
 ### D16. The auth library sees the client address only through a header the bridge controls
@@ -561,8 +561,8 @@ Every mutating route also accepts `Idempotency-Key` (Phase 0).
   the test environment.
 - **Alternatives considered:** setting `X-Forwarded-For` ourselves (ambiguous with proxies that append to it);
   `trustedProxies` (needs a proxy in front, which local and the current setup do not have).
-- **Consequences:** sign-in limits are per real client. Correct behind a proxy only once `trustProxy` is configured
-  (same note as D15).
+- **Consequences:** sign-in limits are per real client, behind a proxy as well since `TRUSTED_PROXIES`
+  (`phase-8.md`, D1).
 - **Revisit when:** the API runs behind a load balancer.
 
 ### D17. API keys are verified from a short in-process cache, without a write per request
@@ -781,7 +781,7 @@ inspector). Postgres idle in `ClientRead` with sub-millisecond statements means 
 | `apps/api/src/modules/inventory/services/bookings.service.ts` | Confirm sells without payment | Phase 2: only the checkout workflow confirms, after the payment webhook |
 | `apps/api/src/modules/inventory/services/holds.service.ts` | Drizzle builds SQL per call, about 40% of busy API CPU on the hold path | Hand-written SQL once API CPU, not Postgres, limits a shard |
 | `apps/api/src/modules/inventory/services/inventory.service.ts` | Availability counted in Postgres per call; GA counts include expired holds until a reclaim | Valkey bitsets (PLAN.md 3.3) before on-sale traffic hits this endpoint |
-| `apps/api/src/common/http/http-protections.ts` | One fixed 60 s window per client address | Edge Gate (Phase 4); set `trustProxy` behind a load balancer |
+| `apps/api/src/common/http/http-protections.ts` | One fixed 60 s window per client address | Edge Gate (Phase 4) |
 | `apps/api/src/modules/auth/services/api-key-verifier.ts` | A revoked key works up to 10 s on other instances | Valkey pub/sub revocation once more than one API instance runs |
 | `apps/api/src/modules/auth/helpers/permissions.ts` | Every org API key has full rights | Scoped keys when an organizer hands a key to a third party |
 | `apps/api/src/modules/catalog/services/venues.service.ts` | A venue written in one transaction (up to 200k seats) | Background import for bigger venues |

@@ -546,7 +546,6 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 - The gate writes no traces yet, and does not limit requests by address. What it answers without a signed note comes from memory and is
   meant for a CDN. A request it refuses for its speed still costs the check of its note, a small part of a millisecond.
 - The gate keeps the ids of the accounts that asked in the last seconds in its memory, to count them, and forgets them with the next one. They are written nowhere.
-- Pages that our own web server renders share one address, and with it 1,200 requests a minute for everybody. That has to change before a real sale (`phase-4.md`, section 6).
 - There are no refunds for a part of an order. If they come, the count of D26 has to know them: it takes the whole order.
 - We know the seed before opening. The published hash shows that it did not change, not that nobody of ours looked at it.
 - On Explore the row with a buyer's next ticket comes after the events, and pushes them down by 76 px (138 px on a phone). Whether there is one is only known once the API has answered.

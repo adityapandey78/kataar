@@ -325,7 +325,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Dependencies, for development and tests only:** `ffmpeg-static` (GPL-3.0-or-later, ffmpeg 6.0, which its install script downloads from GitHub and compares with nothing) and `@ffprobe-installer/ffprobe` (LGPL-2.1, in the package, so the lockfile covers it). We compare the SHA-256 of the first before it runs (`apps/api/src/worker/helpers/video-tools.ts`), on macOS arm64 and Linux x64. Another file, or another machine, means the `ffmpeg` in `PATH`. In production they are not there: the worker's image installs `ffmpeg` from its distribution, and `FFMPEG_PATH` and `FFPROBE_PATH` say where it is if not in `PATH`. We start it as a program of its own and ship no copy of it.
 - **Considered:** a service such as Cloudflare Stream (costs per minute, and a second place where files are; when videos wait longer than ten minutes). Making it in the browser (no phone does it well). Several sizes that adapt (one minute at 720p is at most 20 MB). One queue for both kinds (a picture would wait two minutes behind a 4K video). A mail to the organizer when a greeting is there (they see it on the page; the first one who misses one brings it back).
 - **Limits:** a finished greeting needs no sign-in at its address before the organizer said yes, as the poster of a draft does. Nobody can guess that address, and only the organizer is told it. An organizer who passes it on publishes it. On an iPhone full screen has Apple's controls, because Safari there gives it to nothing but the video. A connection that is lost while a file is sent means sending it again from the start, as with a picture. We do not look at what is in a video. There is one `ffmpeg` for all organizers, in turns: each can have three in the queue, so forty organizers at the same moment fill half an hour.
-  The sender's address is the one of the connection, as for every limit of ours, until `trustProxy` is set for the load balancer (phase 1, before launch).
+  The sender's address is found as for every limit of ours (`phase-8.md`, D1).
 - **To do before launch: videos in a worker of their own.** `ffmpeg` opens files of strangers. Its limits and lists of allowed formats make a hole in it less likely, and do not make it harmless: it runs as the user of the worker, who on Linux can read the worker's own settings in `/proc`, with the keys of the database and the storage, and it reaches the network.
   So: a second container from the same image that runs only the video queue. A user of its own, a read-only disk but for one temporary folder of 500 MB, 1 GB of memory and two processors as limits of the container, no privileges to gain, and the usual list of allowed system calls. Its database user may read and write `video_queue` and `media_files` and read `events.video_id` and `event_greetings.file_id`. Its storage key may read and delete in `uploads`, and write and delete in `media`. Its network reaches the database, Valkey and the storage, and nothing else.
   `ffmpeg` in it runs as yet another user, so that it reads neither `/proc` of the worker nor its files. The other worker then needs no `ffmpeg`.
@@ -351,7 +351,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **The search** in "What is it?" runs in the browser over the 62 names and their other words. It compares how words begin, so "rap" finds hip-hop and not photography, and spaces and hyphens do not count: "standup" finds "Stand-up".
 - **Limits:** a new type needs no migration, a new category does. A page that was opened before its release calls such an event "Event" and goes on working.
   An old API that changes a draft while a release rolls out can leave a type with another category; setting the type again puts it right. A misspelt word finds nothing, only "Something else". Nobody at Kataar has a page to read the words organizers send in: it is a query.
-- **Migrations never block a sale:** they wait 2 seconds for a busy table, then change nothing and end with code 1, without a reason on the screen (`apps/api/drizzle.config.ts`). Tried with 0025 while somebody was reading `events`: nothing changed. Run again after that, it went through.
+- **Migrations never block a sale:** they wait 2 seconds for a busy table, then change nothing and end with "lock timeout" (`apps/api/scripts/migrate.ts`). Tried with 0025 while somebody was reading `events`: nothing changed. Run again after that, it went through.
 - **Alternative:** two or three types for each event. Organizers would tick the busiest ones, and buyers would meet the same event everywhere.
 
 ### D12. What repeats is a series of events
@@ -752,8 +752,8 @@ the end of a page of results, written five times, once; one hook for "after a pa
 | Search on the organizer's events | A second page of events |
 | Prices that follow demand | Never. `docs/product-proposal.md` says why |
 
-**Before the first real sale, whatever the phase:** the seller's details; a person who takes a picture down within hours; the visitor's address passed on by our web server, which is one visitor for the
-API today; the language setting of the production database.
+**Before the first real sale, whatever the phase:** the seller's details; a person who takes a picture down within hours; the language setting of the production database (steps 17 and 27 in
+`phase-8.md`).
 
 ## 7. Questions for the owner
 

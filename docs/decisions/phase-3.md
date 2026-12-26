@@ -355,8 +355,8 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
   API does not send yet.
 - Shared types stop the API and storefront drifting apart in the code, not across a release: a page opened before a deploy still
   runs the old storefront. Fields are removed in two releases.
-- `packages/shared` is TypeScript that Node runs as it is, which it refuses inside `node_modules`. A container image must keep
-  the workspace layout, or build the package first (Phase 8).
+- `packages/shared` is TypeScript that Node runs as it is, which it refuses inside `node_modules`. So the container images keep
+  the workspace layout (`phase-8.md`, D2).
 - The Content-Security-Policy blocks framing and foreign form targets but does not restrict scripts yet; that needs a
   nonce per request (Phase 8).
 - Checked in Chrome only. Safari, a screen reader and a real gate scanner are still to be tried by hand.
@@ -364,6 +364,6 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 - 200 checkouts/s per process has not been shown again since Phase 3's additions; side by side at 100/s the old and new
   code cost the same (`docs/benchmarks/phase-3.md`).
 - One client address may open any number of live maps, up to the process limit. The edge gate of Phase 4 handles that.
-- Behind a load balancer the API needs Fastify's `trustProxy`, or all buyers share one sign-in limit (Phase 8).
+- Behind a load balancer the API needs `TRUSTED_PROXIES`, or all buyers share one sign-in limit (`phase-8.md`, D1).
 - `processed_events` is never swept (marked `ponytail:`).
 - The topic is created with one replica, for the single local broker.
