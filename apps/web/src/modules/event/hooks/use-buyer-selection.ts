@@ -29,6 +29,7 @@ export const useBuyerSelection = ({
   sales,
   carried,
   isHolding,
+  mayHoldTickets,
   onNotice,
 }: UseBuyerSelectionOptions) => {
   const { event, availability, room, waitingRoom } = sales;
@@ -98,7 +99,12 @@ export const useBuyerSelection = ({
     }
   }
 
-  const price = useSeenPrice({ sales, seats, isPaused, onPriceIncrease: onNotice });
+  const price = useSeenPrice({
+    sales,
+    seats,
+    isPaused: isHolding || mayHoldTickets || pickedBefore !== null,
+    onPriceIncrease: onNotice,
+  });
   const { batchIds, setSeenPrice } = price;
 
   useEffect(() => {

@@ -77,6 +77,7 @@ const EventDatePage = ({
     sales,
     carried,
     isHolding,
+    mayHoldTickets: ownTickets.mayHoldTickets,
     onNotice: setError,
   });
   const { seats } = buyerSelection;

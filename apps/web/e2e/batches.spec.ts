@@ -15,6 +15,8 @@ import {
   type Show,
   createShowOnSale,
   takeSeats,
+  loseAnswerOnce,
+  HOLDS,
   pressHoldForSeat,
   signInWithCode,
 } from '@e2e/support';
@@ -124,6 +126,45 @@ test('a page that stands open says when a batch sells out while something is pic
       `1 ticket is ${REGULAR_IN_FULL} now, not ${EARLY_IN_FULL}. Nothing is held yet.`,
     ),
   ).toBeVisible();
+});
+
+test('a higher price is also announced after a hold that got no answer', async ({ page }) => {
+  const show = await createShowOnSale({ batches: [{ ...EARLY, quantity: 3 }, REGULAR] });
+  await openEventSignedIn(page, show);
+  await page.route(HOLDS, (route) => route.abort(), { times: 1 });
+  await pressHoldForSeat(page, 'B', 10);
+  await expect(page.locator('.toast')).toContainText('We could not tell if your tickets are held');
+  await takeSeats(show, 0, 3);
+  await expect(
+    page.getByText(
+      `1 ticket is ${REGULAR_IN_FULL} now, not ${EARLY_IN_FULL}. Nothing is held yet.`,
+    ),
+  ).toBeVisible();
+});
+
+test('whoever holds the last ticket of a batch is not told that nothing is held, also when the answer got lost', async ({
+  page,
+}) => {
+  const show = await createShowOnSale({
+    venue: {
+      sections: [
+        {
+          name: 'Stalls',
+          kind: 'general_admission',
+          priceMinor: REGULAR.priceMinor,
+          capacity: 20,
+        },
+      ],
+    },
+    batches: [{ ...EARLY, quantity: 1 }, REGULAR],
+  });
+  await openEventSignedIn(page, show);
+  await loseAnswerOnce(page, HOLDS);
+  await page.getByRole('button', { name: 'One more' }).click();
+  await page.getByRole('button', { name: 'Hold 1 ticket' }).click();
+  await expect(page.getByText(/^They stay held until /)).toBeVisible();
+  await expect(page.getByText('Only 19 left')).toBeVisible();
+  await expect(page.getByText(/Nothing is held yet/)).toHaveCount(0);
 });
 
 test('whoever signs in to hold a ticket hears that its batch sold out meanwhile', async ({

@@ -282,6 +282,8 @@ export const refuseOnce = async (
   return () => requestCount;
 };
 
+export const HOLDS = '**/v1/store/*/events/*/holds';
+
 /** The API does what it is asked, and nobody hears of it: the connection breaks, or a gateway in between answers with `gatewayStatus`. */
 export const loseAnswerOnce = async (
   page: Page,

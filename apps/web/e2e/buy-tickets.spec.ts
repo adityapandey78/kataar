@@ -25,6 +25,7 @@ import {
   takeSeats,
   holdBackRequests,
   loseAnswerOnce,
+  HOLDS,
 } from '@e2e/support';
 
 test('a buyer goes from browsing to a ticket with a changing QR code', async ({ page }) => {
@@ -399,8 +400,6 @@ test('a check that fails or is blocked is said, and the seats stay picked for an
   await holdTicket.click();
   await page.waitForURL('**/checkout/**');
 });
-
-const HOLDS = '**/v1/store/*/events/*/holds';
 
 const openInsideRoom = async (page: Page, show: Show): Promise<void> => {
   await openSigningIn(page, show, 'Sign in to join');

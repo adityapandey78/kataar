@@ -64,7 +64,7 @@ export const holdFailureHandler = ({
       endTurn();
     }
     if (problem.hasReachedPersonLimit || isOutcomeUnknown(failure)) {
-      void ownTickets.reload();
+      void ownTickets.recheck();
     }
     announceFailed(toastSubject, holdMessages(event, 0), failure);
     setError(problem);
@@ -96,6 +96,6 @@ export const holdFailureHandler = ({
       return handleRefusal(failure);
     }
     ownTickets.setHoldRefusal(messageOf(failure));
-    void ownTickets.reload();
+    void ownTickets.recheck();
   };
 };

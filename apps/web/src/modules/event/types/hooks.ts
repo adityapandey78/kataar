@@ -88,6 +88,7 @@ export interface UseBuyerSelectionOptions {
   sales: EventSales;
   carried: CarriedSelection;
   isHolding: boolean;
+  mayHoldTickets: boolean;
   /** Null when they choose something else, and what was said is no longer true. */
   onNotice(notice: NoticeContent | null): void;
 }
