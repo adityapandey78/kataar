@@ -20,8 +20,8 @@ export class FakeTurnstile {
   readonly asked: string[] = [];
   /** How the next questions go wrong. */
   trouble: Trouble | null = null;
-  /** Only the question about this token goes wrong. */
-  troubleFor: string | null = null;
+  /** Only the questions about these tokens go wrong. */
+  troubleFor: string[] | null = null;
 
   private readonly server: Server = createServer(
     (request, response) => void this.answer(request, response),
@@ -66,7 +66,7 @@ export class FakeTurnstile {
       void response
         .writeHead(200, { 'content-type': 'application/json' })
         .end(JSON.stringify(answer));
-    const trouble = this.troubleFor === null || this.troubleFor === token ? this.trouble : null;
+    const trouble = (this.troubleFor?.includes(token ?? '') ?? true) ? this.trouble : null;
     if (typeof trouble === 'object' && trouble) {
       return send({ success: false, ...trouble });
     }

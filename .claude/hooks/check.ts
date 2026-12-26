@@ -7,16 +7,6 @@ import { readFileSync } from 'node:fs';
 process.chdir(new URL('../..', import.meta.url).pathname);
 const event = JSON.parse(readFileSync(0, 'utf8')) as { stop_hook_active?: boolean };
 
-const commands = commandsFor(process.argv[2]);
-for (const command of commands) {
-  const { status, stdout, stderr } = spawnSync(command, { shell: true, encoding: 'utf8' });
-  if (status === 0) {
-    continue;
-  }
-  process.stderr.write(`${command} failed:\n${`${stdout}${stderr}`.slice(-4000)}`);
-  process.exit(2);
-}
-
 const commandsFor = (moment: string | undefined): string[] => {
   switch (moment) {
     case 'edit':
@@ -30,3 +20,15 @@ const commandsFor = (moment: string | undefined): string[] => {
       throw new Error('Usage: check.ts edit|stop');
   }
 };
+
+const commands = commandsFor(process.argv[2]);
+for (const command of commands) {
+  const { status, stdout, stderr } = spawnSync(command, { shell: true, encoding: 'utf8' });
+  if (status === 0) {
+    continue;
+  }
+  // Lint has many warnings, and they would push the error out of what is sent back
+  const errors = `${stdout}${stderr}`.replaceAll(/^.*: warning .*\n/gm, '');
+  process.stderr.write(`${command} failed:\n${errors.slice(-4000)}`);
+  process.exit(2);
+}

@@ -287,7 +287,7 @@ What the auth library changes (a new member, a changed role) is saved by the lib
 | The same request comes twice at the same moment | One runs, the other gets 409 and can ask again | `apps/api/src/common/idempotency/idempotency.service.ts` |
 | Two people change the same thing, and Postgres stops one | 409 `busy.retry`: nothing was changed, try again | `apps/api/src/common/db/tenant-db.service.ts` |
 | Explore is crowded | Its 4 connections are full, and it answers 503. The 20 for selling stay free | `apps/api/src/common/db/db.module.ts` |
-| Valkey is down | Our limits let everybody through, and API keys go on working. Requests with a session wait some seconds and then fail, because the library asks Valkey first | `apps/api/src/common/http/rate-limit.ts` |
+| Valkey is down | Our limits let everybody through, and API keys go on working. Sessions are read from Postgres, so whoever is signed in stays signed in. Signing in and out, and every change of an account, answers 503 "try again" | `createValkeyStorage` in `apps/api/src/modules/auth/services/auth.ts`, `apps/api/src/modules/auth/auth.module.ts` |
 
 ## Why this way, and not the popular other way
 
@@ -332,7 +332,7 @@ An **ORM** lets you write queries in TypeScript. Prisma has a friendly language 
 
 - **A revoked key can live 10 seconds more** on the other API processes, because each has its own cache. Planned: tell the others through Valkey when more than one process runs. Marked `ponytail:` in the code, our word for a deliberate shortcut.
 - **All API keys can do the same.** A key that may only read, or only for one event, does not exist yet.
-- **Requests with a session need Valkey,** although the sessions are in Postgres too. The library reads Valkey first and does not go on when it fails. We found this by reading the code, and have no test for it.
+- **Nobody can sign in or out while Valkey is down.** Codes and limits are only there. And a session that ends in Postgres alone would work again once Valkey is back with its old copy, so we say "try again" and not "you are signed out" (`docs/decisions/phase-8.md`, D8).
 - **Two transactions for idempotency.** The change is saved first and its answer after it. If the process dies between the two, a repeat after 60 seconds runs the work again. Where that would hurt, the tables stop it: one hold can only become one booking.
 - **Refusals by a business rule are not stored.** "Seat B12 is taken" (409) frees the key, so a repeat asks again. Nothing was changed by the first try, so nothing happens twice.
 - **Old idempotency keys** are deleted only when the same key comes back.

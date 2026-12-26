@@ -137,6 +137,8 @@ describe('the check for bots', () => {
     ['does not know our key', { 'error-codes': ['invalid-input-secret'] }],
   ] as const)('lets buyers in and counts them when Cloudflare %s', async (_what, trouble) => {
     turnstile.trouble = trouble;
+    expect(await ask('asha', solvedCheck())).toBe('shield.check_busy');
+    clock.advance(11);
     expect(await ask('asha', solvedCheck())).toBe('in');
     expect(await check.loadFigures('event')).toEqual({ asked: 1, through: 1, unchecked: 1 });
     // It counts for this once
@@ -155,7 +157,7 @@ describe('the check for bots', () => {
   it('opens to nobody because of one question that went wrong, but does once Cloudflare has been silent for ten seconds', async () => {
     const strange = solvedCheck();
     turnstile.trouble = 'broken';
-    turnstile.troubleFor = strange;
+    turnstile.troubleFor = [strange];
     expect(await ask('asha', solvedCheck())).toBe('in');
     await expect(check.requirePassed('event', 'bot', strange)).rejects.toBeInstanceOf(
       UnavailableError,
@@ -168,6 +170,51 @@ describe('the check for bots', () => {
     clock.advance(2);
     expect(await ask('ravi', solvedCheck())).toBe('in');
   });
+
+  it('opens to nobody because of one question that went wrong after a quiet hour', async () => {
+    expect(await ask('asha', solvedCheck())).toBe('in');
+    clock.advance(3600);
+    turnstile.trouble = 'broken';
+    expect(await ask('ravi', solvedCheck())).toBe('shield.check_busy');
+  });
+
+  it('opens to no bot that knows how to make its own questions go wrong, however long it does', async () => {
+    const strange = Array.from({ length: 10 }, solvedCheck);
+    turnstile.trouble = 'broken';
+    turnstile.troubleFor = strange;
+    for (const [i, token] of strange.entries()) {
+      expect(await ask(`bot-${i}`, token)).toBe('shield.check_busy');
+      clock.advance(11);
+    }
+    expect(await ask('asha', solvedCheck())).toBe('in');
+  });
+
+  it('stays open for as long as Cloudflare is down', async () => {
+    turnstile.trouble = 'broken';
+    const answers: string[] = [];
+    for (let i = 0; i < 13; i++) {
+      answers.push(await ask(`buyer-${i}`, solvedCheck()));
+      clock.advance(10);
+    }
+    expect(answers).toEqual(['shield.check_busy', ...Array.from({ length: 12 }, () => 'in')]);
+  });
+
+  it.each([
+    ['yes', solvedCheck, 'in'],
+    ['no', () => 'made up', 'shield.check_failed'],
+  ])(
+    'starts to count again once Cloudflare has said %s to somebody',
+    async (_what, token, said) => {
+      turnstile.trouble = 'broken';
+      expect(await ask('asha', solvedCheck())).toBe('shield.check_busy');
+      clock.advance(8);
+      turnstile.trouble = null;
+      expect(await ask('ravi', token())).toBe(said);
+      clock.advance(8);
+      turnstile.trouble = 'broken';
+      expect(await ask('asha', solvedCheck())).toBe('shield.check_busy');
+    },
+  );
 
   it('asks Cloudflare about 100 at once, and whoever is too many keeps their solved check', async () => {
     turnstile.trouble = 'silent';
@@ -193,7 +240,7 @@ describe('the check for bots', () => {
   it('waits two seconds for Cloudflare and no longer', async () => {
     turnstile.trouble = 'silent';
     const since = performance.now();
-    expect(await ask('asha', solvedCheck())).toBe('in');
+    expect(await ask('asha', solvedCheck())).toBe('shield.check_busy');
     expect(performance.now() - since).toBeGreaterThan(1_500);
     expect(performance.now() - since).toBeLessThan(4_000);
   });

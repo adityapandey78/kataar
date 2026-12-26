@@ -15,7 +15,7 @@ The owner chose on 2026-12-26 to begin with steps 1 to 4. The order of the rest,
 | 5 | The website runs only our own scripts and those we allow | nothing | must | |
 | 6 | Backups, and a restore that is practised on a laptop | nothing | must | |
 | 7 | SLOs, alarms, dashboards, and a runbook for every alarm | nothing | must | |
-| 8 | Valkey: a memory limit that refuses writes, an alarm before it, time limits for its clients | nothing | must | |
+| 8 | Valkey: a memory limit that refuses writes, an alarm before it, time limits for its clients, and no ended session that comes back after a crash (D8) | nothing | must | |
 | 9 | Export and delete what we know about a person or an organization (DPDP) | nothing | must | |
 | 10 | Privacy notice and terms | a lawyer for the words | must | |
 | 11 | GST invoices, TCS and TDS | a tax adviser for the rules | must | |
@@ -147,6 +147,21 @@ load balancer adds, and is never reached.
 - **Decision:** the commit, with the version beside it. CI may read the repository and nothing else. An update is a change that somebody sees.
 - **Moderate faults do not fail the scan.** There are four today, in tools that come with other packages, and none where something from a visitor arrives. Failing on them would teach everybody to look away.
 
+### D8. Without Valkey, whoever is signed in stays signed in
+- **Problem:** the auth library looks for a session in Valkey first and fails when Valkey does, although Postgres has every session. So a cache that was away took the whole shop with it. `/readyz` made it worse: every copy of the API said "not ready", and a load balancer would have sent nobody to any of them.
+- **Decision:** when Valkey does not answer a question about a session, we say "not here", and the library asks Postgres. `/readyz` answers `503` only without Postgres, and still tells that Valkey is missing.
+- **All other routes under `/v1/auth/` answer `503` with `auth.unavailable`,** at once and before the library runs. Codes and the limits against guessing are only in Valkey. And a session that ends or changes while its copy cannot be reached would be back as it was once Valkey is. "You are signed out" has to be true.
+- **Asking who is signed in is not limited by the library any more,** because that limit is counted in Valkey too. Our own limit for each address counts it already.
+- **Alternatives:** no copy of sessions in Valkey (one more read of Postgres for every request of everybody). Letting sign-ins through without limits (then an outage is the time to guess passwords).
+- **Cost:** in an outage Postgres answers for every session. It is one read by a unique key.
+- **Limit:** this works when the connection is closed, as when Valkey stops or is replaced. A Valkey that hangs with an open connection still makes requests wait, because our client has no time limit yet. That belongs to the limits of Valkey, step 8.
+- **Limit, older than this decision:** Valkey saves a picture of its memory from time to time. When it crashes and comes back with an older picture, somebody who signed out in between is signed in again, because nobody asks Postgres. Step 8 decides how: write down every change, or keep sessions where nothing is saved, so that a restart asks Postgres.
+
+### D9. A checkout that was paid stays paid in this tab
+- **Problem:** between Razorpay's "paid" and its webhook, a page that was loaded again offered "Pay" once more. The API gives a second payment back, but it frightens the buyer.
+- **Decision:** the tab remembers it for this hold and says "Confirming your payment. Do not pay again". It is no proof: the tickets still come from the signed webhook alone, and what the API says goes first.
+- **Not kept for longer than the tab,** and not on another device. The hold ends after 8 minutes, or after an hour at most if the event says so, and then the page says what became of the money.
+
 ## 5. Hosting: a proposal
 
 The owner decides (`PLAN.md`, section 8, decision 5). Looked up on 2026-12-26. **The amounts are my rough estimates and no quotes:** a small production setup that survives the loss of one machine, before traffic and taxes. Check them in the calculator of the company before deciding.
@@ -182,6 +197,10 @@ The owner decides (`PLAN.md`, section 8, decision 5). Looked up on 2026-12-26. *
 | The website does not start without its three addresses | `apps/web/src/common/helpers/__test__/missing-addresses.spec.ts`, `pnpm images:try` |
 | A migration gives up when a table is busy, and can be run again | `apps/api/test/migrate.test.ts` |
 | The images start, answer, reach each other and stop | `pnpm images:try`, in CI for every pull request |
+| Without Valkey: signed-in people go on and can hold tickets, a session gets more time, nobody signs in, a sign-out that did not happen is not claimed, and the API says "ready", which it does not without Postgres | `apps/api/test/without-valkey.e2e.test.ts` |
+| A bot that makes its own questions to Cloudflare fail opens the check to nobody | `apps/api/src/modules/shield/services/__test__/bot-check.spec.ts` |
+| Somebody who has paid and loads the page again is not asked to pay again | `apps/web/e2e/states.spec.ts` |
+| The checks for agents run | `scripts/check-hook.test.ts` |
 | Together, with a limit of 3: one visitor got 3 pages of the website and then none, the next visitor got theirs, and a made up address in front changed nothing | tried by hand on 2026-12-26 with the four images |
 
 ## 7. Known limits

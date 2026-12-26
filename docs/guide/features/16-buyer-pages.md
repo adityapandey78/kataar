@@ -238,7 +238,7 @@ The window gives three answers. **None is proof:**
 | Closed | "No payment has reached us. If money left your account, wait here and do not pay again." |
 | Did not open | "Nothing was charged", but only if no window was open before |
 
-`getCheckoutState` in `apps/web/src/modules/checkout/helpers/checkout-state.ts` decides what to show. It looks at the API's answer first, and at the window last. A page that has expired still asks, because a late payment can arrive and is then refunded.
+`getCheckoutState` in `apps/web/src/modules/checkout/helpers/checkout-state.ts` decides what to show. It looks at the API's answer first, and at the window last. "Paid" is kept in the tab, so the page still says "do not pay again" when Asha loads it again before the webhook has come (`apps/web/src/modules/checkout/helpers/paid-storage.ts`). A page that has expired still asks, because a late payment can arrive and is then refunded.
 
 **A lost answer is not a "no".** If Asha presses "Hold" in a tunnel, the seat may be hers although the page heard nothing. So the code knows three results: it worked, it was refused, and **we could not tell** (`isOutcomeUnknown` in `apps/web/src/common/services/api.ts`). In the third case her seats stay picked, nobody tells her that somebody else took them, and the page asks which tickets she is holding.
 
@@ -266,6 +266,7 @@ The website has no database. This is what the browser keeps:
 | Place in the queue, with the email and the draw's fingerprint | `localStorage`, `kataar:place:<event>` | Until the turn is over, or signing out | It must survive a closed tab |
 | Admission to buy | Memory | Until a reload | It can be asked for again, and is the same |
 | Picked seats, before signing in | `sessionStorage`, `kataar:picked` | 15 minutes, read once | Only this tab, and not in the address |
+| "Razorpay said that it was paid" | `sessionStorage`, `kataar:paid:<hold>` | Until the tab is closed, or signing out | A page that is loaded again must not ask for the money twice |
 | Filters of Explore | The address | For ever | To share and to go back |
 | Entry codes | Memory | 5 minutes each time | They are worth nothing later |
 | Who is signed in | A cookie that our code cannot read | See [accounts](./01-accounts-and-organizations.md) | A script on the page cannot steal it |
@@ -309,7 +310,7 @@ The reasons are in `docs/decisions/phase-3.md` (D16 to D29), `docs/decisions/pha
 
 - **Checked in Chrome only,** and never with a real crowd. Safari, a real screen reader and a real scanner at the door are still to be tried by hand (`docs/decisions/phase-3.md`).
 - **The map** was not measured on a weak graphics card, and it cannot draw a row with a gap or an uneven bend.
-- **"Paid" is only in the page's memory.** If Asha loads the checkout page again after paying, and before the webhook has come, she sees "Pay" again for a moment. A second payment would be refunded by the API.
+- **Only this tab knows about "paid".** On another device, or if she loads the page while Razorpay's window is still open, Asha sees "Pay" until the webhook has come. A second payment would be refunded by the API.
 - **Only Razorpay's window can be opened.** The API can use Stripe, the website cannot yet.
 - **A stricter rule for scripts** (one that forbids `eval`) needs a special import of PixiJS first.
 

@@ -41,6 +41,8 @@ const MAX_ASKING = 100;
 const GIVE_UP_MS = 2_000;
 /** For so long nobody may have had an answer before buyers go on without. One question that goes wrong may be the bot's own doing. */
 const OUTAGE_MS = 10_000;
+/** Nobody has solved this one, so Cloudflare says no to it, if it says anything. */
+const OUR_OWN_TOKEN = 'does-anybody-answer';
 const FIGURES_KEPT_SECONDS = 90 * DAY_SECONDS;
 /** Until somebody has solved it. Before a hold the event was not looked up yet, so anyone could ask about made-up ones. */
 const QUESTION_KEPT_SECONDS = HOUR_SECONDS;
@@ -72,9 +74,10 @@ export class BotCheck implements OnModuleInit {
   private readonly logger = new Logger('BotCheck');
   /** Null when it is off. */
   private readonly service: TurnstileService | null;
-  /** How many questions are on their way, and when Cloudflare last said yes or no to one. */
+  /** How many questions are on their way. */
   private asking = 0;
-  private answeredAt = 0;
+  /** When a question first went wrong since Cloudflare last said yes or no to one. */
+  private troubleSince: number | null = null;
 
   constructor(
     @Inject(ENV) private readonly env: Env,
@@ -163,7 +166,7 @@ export class BotCheck implements OnModuleInit {
       const isNew = await this.markUsed(token);
       return isNew ? await this.askTurnstile(service, token) : BOT_CHECK_VERDICT.REFUSED;
     } catch (error) {
-      return this.judgeWithoutAnswer(describeError(error));
+      return await this.judgeWithoutAnswer(service, describeError(error));
     } finally {
       this.asking--;
     }
@@ -199,21 +202,34 @@ export class BotCheck implements OnModuleInit {
     if (trouble.length > 0) {
       throw new Error(trouble.join(', '));
     }
-    this.answeredAt = this.clock.now().getTime();
+    this.troubleSince = null;
     return answer.success ? BOT_CHECK_VERDICT.SOLVED : BOT_CHECK_VERDICT.REFUSED;
   }
 
   /** One question without an answer is asked again. Only when nobody gets one, the buyer goes on without. */
-  private judgeWithoutAnswer(trouble: string): BotCheckVerdict {
-    const isOutage = this.clock.now().getTime() - this.answeredAt >= OUTAGE_MS;
-    if (!isOutage) {
-      this.logger.warn(
-        `Turnstile did not answer one question, so a buyer has to try again: ${trouble}`,
-      );
-      throw checkBusyError();
+  private async judgeWithoutAnswer(
+    service: TurnstileService,
+    reason: string,
+  ): Promise<BotCheckVerdict> {
+    const now = this.clock.now().getTime();
+    this.troubleSince ??= now;
+    const mayBeOutage = now - this.troubleSince >= OUTAGE_MS;
+    if (mayBeOutage && !(await this.isAnswering(service))) {
+      this.logger.error(`Turnstile does not answer, so a buyer goes on unchecked: ${reason}`);
+      return BOT_CHECK_VERDICT.NO_ANSWER;
     }
-    this.logger.error(`Turnstile does not answer, so a buyer goes on unchecked: ${trouble}`);
-    return BOT_CHECK_VERDICT.NO_ANSWER;
+    this.logger.warn(
+      `Turnstile did not answer one question, so a buyer has to try again: ${reason}`,
+    );
+    throw checkBusyError();
+  }
+
+  /** Asked about a token of ours, because a bot may know one that makes every question of its own go wrong. */
+  private isAnswering(service: TurnstileService): Promise<boolean> {
+    return this.askTurnstile(service, OUR_OWN_TOKEN).then(
+      () => true,
+      () => false,
+    );
   }
 
   /**

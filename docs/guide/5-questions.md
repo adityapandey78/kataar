@@ -176,7 +176,7 @@ Take one that you can explain. Two from the documents: the first load test misse
 Three honest ones: shared types from the first day and not after the third phase, named constants and small functions from the first day and not as a big clean-up, and hosting earlier, because a system that runs nowhere has not met its real problems.
 
 **44. What is the weakest point today?**
-It is not in production. No backups have been restored, there are no alerts, and the crowd has not been tested at full size. In the code: without Valkey, signed-in people get errors, because a session is looked up there first, although Postgres has it too.
+It is not in production. No backups have been restored, there are no alerts, and the crowd has not been tested at full size. In the code: a Valkey that says goodbye is no problem, but one that hangs without closing the connection still makes requests wait, because we set no time limit for a question to it yet.
 
 **45. What comes next?**
 Hosting, backups with a practised restore, alerts, privacy and invoices, a test with real payment keys, and then the load test on real machines.

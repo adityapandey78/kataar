@@ -188,9 +188,11 @@ These are two questions, with two addresses in the API and in the gate:
 | Address | Question | What it checks | What a server does with "no" |
 |---|---|---|---|
 | `/healthz` | Is the program alive? | nothing but itself | starts it again |
-| `/readyz` | Can it work now? | API: Postgres and Valkey. Gate: Valkey | sends no visitors for a while |
+| `/readyz` | Can it work now? | API: Postgres. It also tells whether Valkey answers. Gate: Valkey | sends no visitors for a while |
 
 With one address for both, a short break of Postgres would restart every healthy copy of the API, and make a small problem big.
+
+Why does a missing Valkey not count for the API? All copies miss it at the same moment. If each said "no", the load balancer would send nobody to any of them, although most of the API works without it. The gate can do nothing without Valkey, so there it counts.
 
 ### 11. Following one request
 
@@ -226,7 +228,7 @@ The website holds no key and no database address. Whoever breaks into it finds n
 | A setting is missing or wrong | does not start, and names all of them | `apps/api/src/config/env.ts`, `apps/web/src/instrumentation.ts`, `apps/gate/src/config.ts` |
 | Somebody copies `.env.example` to a server | the API and the worker refuse to start | `apps/api/src/config/env.ts` |
 | A robot invents addresses | they are never read | `apps/api/src/app.setup.ts` |
-| Valkey is down | the limits let everybody through. But `/readyz` says no in every copy, so a load balancer that asks it sends nobody | `apps/api/src/common/http/rate-limit.ts`, `apps/api/src/modules/health/controllers/health.controller.ts` |
+| Valkey is down | the limits let everybody through, and whoever is signed in stays signed in. `/readyz` still says yes, and names what is missing | `apps/api/src/common/http/rate-limit.ts`, `apps/api/src/modules/health/controllers/health.controller.ts` |
 | A table is busy during a migration | gives up after 2 seconds, nothing has changed, run it again | `apps/api/scripts/migrate.ts` |
 | A program is killed in the middle of a refund | the next one with the same name goes on where it was | `apps/api/src/common/workflows/workflows.module.ts` |
 | An image builds and does not start | CI fails | `scripts/try-images.ts` |

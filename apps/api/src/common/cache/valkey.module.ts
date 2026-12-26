@@ -6,9 +6,11 @@ export const VALKEY = Symbol('VALKEY');
 
 const CONNECTED: Redis['status'] = 'ready';
 
+export const isConnected = (client: Redis): boolean => client.status === CONNECTED;
+
 /** While it reconnects, the client would hold every request for up to 15 seconds before it gives up. For whoever can do without. */
 export const assertConnected = (client: Redis): void => {
-  if (client.status !== CONNECTED) {
+  if (!isConnected(client)) {
     throw new Error('Valkey is not connected');
   }
 };

@@ -150,7 +150,12 @@ describe('the check for bots', () => {
   it('lets buyers in while Cloudflare is down, and tells the organizer how many', async () => {
     const show = await club(10);
     turnstile.trouble = 'broken';
-    t.clock.advance(11); // until then it may be one question that went wrong
+    // Until ten seconds are over it may be one question that went wrong
+    expect((await hold(buyer, show, { headers: solved() })).json()).toMatchObject({
+      statusCode: 503,
+      code: 'shield.check_busy',
+    });
+    t.clock.advance(11);
     expect((await hold(buyer, show, { headers: solved() })).statusCode).toBe(201);
     expect((await fairness(show)).check).toEqual({ asked: 1, through: 1, unchecked: 1 });
   });

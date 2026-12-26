@@ -3,7 +3,13 @@ import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { standingClub } from '@test/fixtures.js';
-import { createOrganizer, createTestApp, type Organizer, type TestApp } from '@test/support.js';
+import {
+  createOrganizer,
+  createTestApp,
+  type Organizer,
+  type TestApp,
+  whileValkeyIsAway,
+} from '@test/support.js';
 
 /** A different documentation-range address for each use: every test counts from zero (Valkey is fresh per run). */
 let addressesUsed = 0;
@@ -179,20 +185,12 @@ describe('HTTP protections (e2e)', () => {
   it('lets everyone through, without a wait, while Valkey cannot be reached', async () => {
     const { apiKey } = await createOrganizer(fromAnywhere);
     const remoteAddress = clientAddress();
-    const valkey = testApp.app.get<Redis>(VALKEY);
-    const { port } = valkey.options;
-    valkey.options.port = 1; // nothing listens there, so the client keeps trying to reconnect, as in an outage
-    valkey.disconnect(true);
-    try {
+    await whileValkeyIsAway(testApp, async () => {
       for (let i = 0; i < 6; i++) {
         expect((await askWithKey(apiKey, remoteAddress)).statusCode).toBe(200);
       }
-    } finally {
-      valkey.options.port = port;
-      valkey.disconnect();
-      await valkey.connect();
-    }
-    // Waiting for a reconnect at every check would take far longer than this: 13 to 15 seconds each
+    });
+    // Whoever waits for Valkey waits for longer than this
   }, 30_000);
 
   const statusesOf = async (requests: { remoteAddress: string; forwardedFor: string }[]) => {

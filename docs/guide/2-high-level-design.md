@@ -216,7 +216,7 @@ flowchart LR
 | Kafka | The same | Nothing |
 | The mail server | The mail comes later. The ticket is on the website | Nothing |
 | Razorpay | "We could not open the payment", and the seats are free again | Nothing. Refunds wait and try again |
-| Valkey | No live seats, no rate limits, and the waiting room stands still. **Signed-in people get errors too,** because a session is looked up there first, and the health check says "not ready". So today this is an outage, although Postgres has everything. Known, and not fixed yet | If its memory is gone: places in a queue |
+| Valkey | No live seats, no rate limits, and the waiting room stands still. Nobody can sign in or out, and the page says "try again". **Whoever is signed in stays signed in and can buy,** because every session is in Postgres too. The health check says that Valkey is missing, and still "ready" | If its memory is gone: places in a queue |
 | The gate | Events with a waiting room cannot be entered. All others sell on | Nothing |
 | The API | Nobody is let in. The queue stands still | Nothing |
 | Postgres | Nothing can be sold | Nothing that was saved, once there are backups |

@@ -1,14 +1,16 @@
 import { apiKey } from '@better-auth/api-key';
 import { passkey } from '@better-auth/passkey';
+import { Logger } from '@nestjs/common';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { and, asc, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import { MIN_PASSWORD_LENGTH, SIGN_IN_CODE_LENGTH } from '@kataar/shared';
-import { incrementWithExpiry } from '@/common/cache/valkey.module.js';
+import { assertConnected, incrementWithExpiry } from '@/common/cache/valkey.module.js';
 import { ENVIRONMENT } from '@/common/constants/environment.js';
 import * as schema from '@/common/db/schema/index.js';
+import { describeError } from '@/common/errors/describe-error.js';
 import type { Db } from '@/common/types/db.js';
 import { CLIENT_IP_HEADER } from '@/modules/auth/helpers/fastify-bridge.js';
 import {
@@ -16,6 +18,7 @@ import {
   resetPasswordMail,
   signInCodeMail,
 } from '@/modules/auth/helpers/mails.js';
+import { GET_SESSION_PATH } from '@/modules/auth/helpers/open-routes.js';
 import { afterRequest, beforeRequest } from '@/modules/auth/services/auth-hooks.js';
 import { organizationPlugin } from '@/modules/auth/services/organization-plugin.js';
 import type { AuthDeps } from '@/modules/auth/types/services.js';
@@ -24,8 +27,25 @@ export const AUTH = Symbol('AUTH');
 
 export const API_KEY_PREFIX = 'kt_';
 
+const logger = new Logger('Auth');
+
+/** The library keeps a session under its token alone, and everything else under a key with a name in front. */
+const SESSION_TOKEN = /^[A-Za-z0-9]{32}$/;
+
 export const createValkeyStorage = (client: Redis): AuthDeps['storage'] => ({
-  get: (key) => client.get(key),
+  get: async (key) => {
+    try {
+      assertConnected(client);
+      return await client.get(key);
+    } catch (error) {
+      if (!SESSION_TOKEN.test(key)) {
+        throw error;
+      }
+      // Without an answer the library asks Postgres, which has every session. It has nothing else that is kept here.
+      logger.warn(`Session not looked up in Valkey: ${describeError(error)}`);
+      return null;
+    }
+  },
   getAndDelete: (key) => client.getdel(key),
   increment: (key, ttl) => incrementWithExpiry(client, key, ttl),
   set: async (key, value, ttl) => {
@@ -52,7 +72,12 @@ export const createAuth = ({ env, db, storage, sendMail, recordAudit, onRenamed 
     // Valkey is a cache; Postgres stays the source of truth so sessions survive a cache flush and can be audited.
     session: { storeSessionInDatabase: true },
     // Sign-in and sign-up attempts are throttled per client; off in tests, which sign up many users from one address.
-    rateLimit: { enabled: env.NODE_ENV !== ENVIRONMENT.TEST, storage: 'secondary-storage' },
+    rateLimit: {
+      enabled: env.NODE_ENV !== ENVIRONMENT.TEST,
+      storage: 'secondary-storage',
+      // It counts in Valkey and fails without. Asking who is signed in must not, and our own limit counts it already.
+      customRules: { [GET_SESSION_PATH]: false },
+    },
     advanced: {
       database: { generateId: 'uuid' },
       ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
