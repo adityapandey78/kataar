@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import {
-  asksForChildren,
-  hasFilters,
-  isSmall,
-  isStrolling,
+  hasChildrenChoice,
   languageChoices,
   priceChoices,
   settingChoices,
   typeChoices,
-  viewOf,
-} from '@/modules/explore/helpers/page';
+} from '@/modules/explore/helpers/filter-choices';
+import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import type { Counts, Filters } from '@/modules/explore/types/explore';
 
 const counts = (more: Partial<Counts> = {}): Counts => ({
@@ -26,35 +22,6 @@ const counts = (more: Partial<Counts> = {}): Counts => ({
   ...more,
 });
 const filters = (more: Partial<Filters>): Filters => ({ ...NO_FILTERS, ...more });
-
-describe('a page of Explore', () => {
-  it('is for strolling while nothing but a city is chosen', () => {
-    expect(isStrolling(filters({ city: 'Pune' }))).toBe(true);
-    for (const more of [
-      { q: 'raga' },
-      { when: 'weekend' },
-      { sort: 'new' },
-      { price: 'free' },
-      { language: 'hi' },
-    ] as const) {
-      expect(isStrolling(filters(more))).toBe(false);
-    }
-  });
-
-  it('has no search in a city with up to seven events, and filters from twelve', () => {
-    expect([1, 7, 8].map((total) => isSmall(filters({ city: 'Pune' }), counts({ total })))).toEqual(
-      [true, true, false],
-    );
-    for (const more of [{}, { city: 'Pune', category: 'comedy' }] as const) {
-      expect(isSmall(filters(more), counts({ total: 2 }))).toBe(false);
-    }
-    expect([11, 12].map((total) => hasFilters(NO_FILTERS, counts({ total })))).toEqual([
-      false,
-      true,
-    ]);
-    expect(hasFilters(filters({ price: 'free' }), counts({ total: 1 }))).toBe(true);
-  });
-});
 
 describe('what can be chosen', () => {
   it('leaves out a price that every event stays under, or none', () => {
@@ -92,9 +59,9 @@ describe('what can be chosen', () => {
 
   it('leaves out children and places where every event is the same, unless they are chosen', () => {
     expect(
-      [0, 1, 50].map((forChildren) => asksForChildren(counts({ forChildren }), false)),
+      [0, 1, 50].map((forChildren) => hasChildrenChoice(counts({ forChildren }), false)),
     ).toEqual([false, true, false]);
-    expect(asksForChildren(counts({ total: 2, forChildren: 2 }), true)).toBe(true);
+    expect(hasChildrenChoice(counts({ total: 2, forChildren: 2 }), true)).toBe(true);
     const held = (indoors: number, outdoors: number) =>
       counts({
         settings: [
@@ -112,24 +79,6 @@ describe('what can be chosen', () => {
     ).toEqual(['outdoors']);
     expect(settingChoices(counts(), 'indoors')).toEqual(['indoors']);
     expect(settingChoices(null, null)).toEqual([]);
-  });
-
-  it('lays outings out by weekend and festivals by month, once there are enough', () => {
-    const months = [{ month: '2027-01', events: 6 }];
-    expect(viewOf(filters({ category: 'outdoors', city: 'Pune' }), counts())).toBe('weekends');
-    expect(viewOf(filters({ type: 'treks' }), counts())).toBe('weekends');
-    expect(viewOf(filters({ category: 'outdoors', sort: 'price' }), counts())).toBe('rows');
-    expect(viewOf(filters({ category: 'festival' }), counts({ months }))).toBe('months');
-    expect(viewOf(filters({ category: 'festival' }), null)).toBe('months');
-    expect(viewOf(filters({ category: 'festival' }), counts())).toBe('days');
-    expect(viewOf(filters({ category: 'festival', sort: 'price' }), counts({ months }))).toBe(
-      'posters',
-    );
-    expect(viewOf(filters({ category: 'music' }), null)).toBe('days');
-    expect(hasFilters(filters({ category: 'festival' }), counts({ months }))).toBe(false);
-    expect(hasFilters(filters({ category: 'festival', price: 'free' }), counts({ months }))).toBe(
-      true,
-    );
   });
 
   it('has the types of a category once two of them have three events, those of a second category too', () => {

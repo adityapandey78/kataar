@@ -1,181 +1,184 @@
-import { STROKE_FOOT, type StrokeFoot } from '@/modules/explore/constants/page';
-import type { Drawing, DrawnCategory, Pieces, Stroke, Turn } from '@/modules/explore/types/helpers';
+import { STROKE_ORIGIN, type StrokeOrigin } from '@/modules/explore/constants/page';
+import type {
+  Drawing,
+  DrawnCategory,
+  StartTime,
+  Stroke,
+  StrokePieces,
+} from '@/modules/explore/types/helpers';
 
-export const FIELD = 40;
-const standing = (height: number): Pieces => [[FIELD - height, height]];
-export const STROKES = { phone: 56, wide: 130 };
-/** So that no drawing ends in the middle of its pattern: 2 times 28, or 5 times 26. */
-const pace = (n: number) => (n === STROKES.phone ? 28 : 26);
-const chatter = (i: number) => 6 + Math.abs(Math.sin(i * 1.7) * 13);
+export const FIELD_HEIGHT = 40;
+export const STROKE_WIDTH = 3;
+export const STROKE_COUNT = { phone: 56, wide: 130 };
+const STROKE_SPACING = 6;
+/** From the first stroke's start to the last one's. Each takes 480 ms, so all of them stand within a second. */
+const START_SPREAD_MS = 420;
+
+export const getDrawingWidth = (strokeCount: number): number =>
+  strokeCount * STROKE_SPACING - (STROKE_SPACING - STROKE_WIDTH);
+
+// No drawing ends in the middle of its pattern, on a phone or on a wide screen: 56 strokes are 2 times 28, or 7 frames of 8
+
+const patternLength = (count: number) => (count === STROKE_COUNT.phone ? 28 : 26);
+const frameLength = (count: number) => (count === STROKE_COUNT.phone ? 8 : 10);
+
+const standing = (height: number): StrokePieces => [[FIELD_HEIGHT - height, height]];
+const speechHeight = (index: number) => 6 + Math.abs(Math.sin(index * 1.7) * 13);
+/** From -1 for the first stroke to 1 for the last. */
+const fromMiddle = (index: number, count: number) => (2 * index) / (count - 1) - 1;
 /** 1 in the middle, 0 at both ends. */
-const arch = (i: number, n: number) => 1 - ((2 * i) / (n - 1) - 1) ** 2;
+const arch = (index: number, count: number) => 1 - fromMiddle(index, count) ** 2;
 
-const across: Turn = (i, n) => i / (n - 1);
+const fromLeftToRight: StartTime = (index, count) => index / (count - 1);
+const fromMiddleOutwards: StartTime = (index, count) => Math.abs(fromMiddle(index, count));
 const inGroupsOf =
-  (size: number): Turn =>
-  (i, n) =>
-    Math.floor(i / size) / Math.floor((n - 1) / size);
-const fromTheMiddle: Turn = (i, n) => Math.abs((2 * i) / (n - 1) - 1);
-/** A frame on the wall with the gap behind it, so that a phone ends in a whole one as well. */
-const frame = (n: number) => (n === STROKES.phone ? 8 : 10);
+  (size: number): StartTime =>
+  (index, count) =>
+    Math.floor(index / size) / Math.floor((count - 1) / size);
 
-/** It rises when the bowls are there. */
-const STEAM: Pieces[number] = [3, 11];
+const BUILDING_HEIGHTS = [12, 22, 16, 36, 20, 28, 14, 40, 18, 26];
+const STEAM: StrokePieces[number] = [3, 11];
 
 const DRAWINGS: Readonly<Record<DrawnCategory, Drawing>> = {
-  /** A sound level that swells */
   music: {
-    foot: STROKE_FOOT.MIDDLE,
-    turn: across,
-    shape: (i) => {
-      const height = 7 + 33 * Math.abs(Math.sin(i * 0.9) * Math.cos(i * 0.31));
-      return [[(FIELD - height) / 2, height]];
+    growsFrom: STROKE_ORIGIN.MIDDLE,
+    startTime: fromLeftToRight,
+    shape: (index) => {
+      const height = 7 + 33 * Math.abs(Math.sin(index * 0.9) * Math.cos(index * 0.31));
+      return [[(FIELD_HEIGHT - height) / 2, height]];
     },
   },
-  /** A skyline, one building after another */
   nightlife: {
-    foot: STROKE_FOOT.FLOOR,
-    turn: inGroupsOf(4),
-    shape: (i) => standing([12, 22, 16, 36, 20, 28, 14, 40, 18, 26][Math.floor(i / 4) % 10]!),
+    growsFrom: STROKE_ORIGIN.FLOOR,
+    startTime: inGroupsOf(4),
+    shape: (index) => standing(BUILDING_HEIGHTS[Math.floor(index / 4) % 10]!),
   },
-  /** A smile that spreads */
   comedy: {
-    foot: STROKE_FOOT.FLOOR,
-    turn: across,
-    shape: (i, n) => [[3 + 7 * arch(i, n), 4 + 26 * arch(i, n)]],
+    growsFrom: STROKE_ORIGIN.FLOOR,
+    startTime: fromLeftToRight,
+    shape: (index, count) => [[3 + 7 * arch(index, count), 4 + 26 * arch(index, count)]],
   },
-  /** A closed curtain that opens */
   theatre: {
-    foot: STROKE_FOOT.CEILING,
-    turn: fromTheMiddle,
-    before: FIELD,
-    shape: (i, n) => [[0, 7 + 33 * fromTheMiddle(i, n) ** 1.6]],
+    growsFrom: STROKE_ORIGIN.CEILING,
+    startTime: fromMiddleOutwards,
+    initialHeight: FIELD_HEIGHT,
+    shape: (index, count) => [[0, 7 + 33 * fromMiddleOutwards(index, count) ** 1.6]],
   },
-  /** People who step out into a wave */
   dance: {
-    foot: STROKE_FOOT.MIDDLE,
-    turn: across,
-    shape: (i) => [[13 + 13 * Math.sin(i * 0.31), 14]],
+    growsFrom: STROKE_ORIGIN.MIDDLE,
+    startTime: fromLeftToRight,
+    shape: (index) => [[13 + 13 * Math.sin(index * 0.31), 14]],
   },
-  /** A garland with flags, being hung */
   festival: {
-    foot: STROKE_FOOT.CEILING,
-    turn: across,
-    shape: (i) => {
-      const along = (i % 10) / 9;
-      return [[56 * along * (1 - along), i % 2 ? 7 : 19]];
+    growsFrom: STROKE_ORIGIN.CEILING,
+    startTime: fromLeftToRight,
+    shape: (index) => {
+      const alongGarland = (index % 10) / 9;
+      const isFlag = index % 2 === 0;
+      return [[56 * alongGarland * (1 - alongGarland), isFlag ? 19 : 7]];
     },
   },
-  /** A crowd that sits until the wave gets it up */
   sports: {
-    foot: STROKE_FOOT.FLOOR,
-    turn: across,
-    before: 9,
-    shape: (i) => standing(9 + 31 * Math.exp(-((((i % 40) - 26) / 4.5) ** 2))),
+    growsFrom: STROKE_ORIGIN.FLOOR,
+    startTime: fromLeftToRight,
+    initialHeight: 9,
+    shape: (index) => standing(9 + 31 * Math.exp(-((((index % 40) - 26) / 4.5) ** 2))),
   },
-  /** A ridge, walked along */
   outdoors: {
-    foot: STROKE_FOOT.FLOOR,
-    turn: across,
-    shape: (i) =>
-      standing(
-        5 +
-          17 * (1 - Math.abs(Math.sin(i * 0.105 + 1.05))) +
-          13 * (1 - Math.abs(Math.sin(i * 0.23 + 0.35))) +
-          5 * (1 - Math.abs(Math.sin(i * 0.61))),
-      ),
+    growsFrom: STROKE_ORIGIN.FLOOR,
+    startTime: fromLeftToRight,
+    shape: (index) => {
+      const mountains = 17 * (1 - Math.abs(Math.sin(index * 0.105 + 1.05)));
+      const hills = 13 * (1 - Math.abs(Math.sin(index * 0.23 + 0.35)));
+      const rocks = 5 * (1 - Math.abs(Math.sin(index * 0.61)));
+      return standing(5 + mountains + hills + rocks);
+    },
   },
-  /** A weave, its threads from above and below in turn */
   workshop: {
-    foot: STROKE_FOOT.EDGE,
-    turn: across,
-    shape: (i) => (Math.floor(i / 2) % 2 ? [[0, 27]] : [[13, 27]]),
+    growsFrom: STROKE_ORIGIN.EDGE,
+    startTime: fromLeftToRight,
+    shape: (index) => (Math.floor(index / 2) % 2 ? [[0, 27]] : [[13, 27]]),
   },
-  /** Bowls, and then the steam over them */
   food: {
-    foot: STROKE_FOOT.FLOOR,
-    turn: across,
-    shape: (i, n) => {
-      const along = i % pace(n);
-      const wide = (along - (pace(n) - 1) / 2) / (pace(n) * 0.36);
-      const bowl: Pieces =
-        Math.abs(wide) < 1 ? [[20, Math.max(3, 20 * Math.sqrt(1 - wide * wide))]] : [[37, 3]];
-      const steams = [-1, 0, 1].some(
-        (side) => along === Math.round(pace(n) / 2 + side * pace(n) * 0.13),
+    growsFrom: STROKE_ORIGIN.FLOOR,
+    startTime: fromLeftToRight,
+    shape: (index, count) => {
+      const length = patternLength(count);
+      const place = index % length;
+      const fromBowlMiddle = (place - (length - 1) / 2) / (length * 0.36);
+      const isInBowl = Math.abs(fromBowlMiddle) < 1;
+      const bowl: StrokePieces = isInBowl
+        ? [[20, Math.max(3, 20 * Math.sqrt(1 - fromBowlMiddle * fromBowlMiddle))]]
+        : [[37, 3]];
+      const hasSteam = [-1, 0, 1].some(
+        (side) => place === Math.round(length / 2 + side * length * 0.13),
       );
-      return steams ? [...bowl, STEAM] : bowl;
+      return hasSteam ? [...bowl, STEAM] : bowl;
     },
   },
-  /** Two people who talk in turn */
   talk: {
-    foot: STROKE_FOOT.EDGE,
-    turn: across,
-    shape: (i, n) => {
-      const along = (i % pace(n)) / pace(n);
-      if (along < 0.45) {
-        return [[0, chatter(i)]];
+    growsFrom: STROKE_ORIGIN.EDGE,
+    startTime: fromLeftToRight,
+    shape: (index, count) => {
+      const alongTurn = (index % patternLength(count)) / patternLength(count);
+      if (alongTurn < 0.45) {
+        return [[0, speechHeight(index)]];
       }
-      return along > 0.52 ? standing(chatter(i)) : [[18, 4]];
+      return alongTurn > 0.52 ? standing(speechHeight(index)) : [[18, 4]];
     },
   },
-  /** Frames on a wall, one after another */
   exhibition: {
-    foot: STROKE_FOOT.MIDDLE,
-    turn: (i, n) => inGroupsOf(frame(n))(i, n),
-    shape: (i, n) => {
-      const along = i % frame(n);
-      const side = frame(n) - 3;
-      if (along === 0 || along === side) {
+    growsFrom: STROKE_ORIGIN.MIDDLE,
+    startTime: (index, count) => inGroupsOf(frameLength(count))(index, count),
+    shape: (index, count) => {
+      const place = index % frameLength(count);
+      const rightSide = frameLength(count) - 3;
+      if (place === 0 || place === rightSide) {
         return [[2, 36]];
       }
-      return along < side
-        ? [
-            [2, 3],
-            [35, 3],
-          ]
-        : [];
+      const topAndBottom: StrokePieces = [
+        [2, 3],
+        [35, 3],
+      ];
+      return place < rightSide ? topAndBottom : [];
     },
   },
 };
 
-const APART = 6;
-export const STROKE = 3;
-export const widthOf = (strokes: number): number => strokes * APART - STROKE;
-
-/** From the first stroke's start to the last one's, in ms. Each takes 480 ms, so all of them stand within a second. */
-const SPREAD = 420;
-
-export const strokesOf = (category: DrawnCategory, count: number): Stroke[] => {
-  const { shape, foot, turn, before } = DRAWINGS[category];
-  return Array.from({ length: count }, (_, i) =>
-    shape(i, count).map((piece): Stroke => {
+export const buildStrokes = (category: DrawnCategory, count: number): Stroke[] => {
+  const { shape, growsFrom, startTime, initialHeight } = DRAWINGS[category];
+  return Array.from({ length: count }, (_, index) =>
+    shape(index, count).map((piece): Stroke => {
       const [top, height] = piece;
       return {
-        x: i * APART,
-        top: round(top),
-        height: round(height),
-        origin: originOf(foot, top, height),
-        delay: Math.round(SPREAD * (piece === STEAM ? 1 : turn(i, count))),
-        ...(before !== undefined && { from: round(before / height, 1000) }),
+        x: index * STROKE_SPACING,
+        top: roundDown(top),
+        height: roundDown(height),
+        originY: findOriginY(growsFrom, top, height),
+        delayMs: Math.round(START_SPREAD_MS * (piece === STEAM ? 1 : startTime(index, count))),
+        ...(initialHeight !== undefined && {
+          initialScale: roundDown(initialHeight / height, 1000),
+        }),
       };
     }),
   ).flat();
 };
 
-const round = (value: number, steps = 10) => Math.floor(value * steps) / steps;
+const roundDown = (value: number, stepsPerUnit = 10) =>
+  Math.floor(value * stepsPerUnit) / stepsPerUnit;
 
-const originOf = (foot: StrokeFoot, top: number, height: number): number => {
-  switch (foot) {
-    case STROKE_FOOT.FLOOR:
-      return FIELD;
-    case STROKE_FOOT.MIDDLE:
-      return FIELD / 2;
-    case STROKE_FOOT.CEILING:
+const findOriginY = (growsFrom: StrokeOrigin, top: number, height: number): number => {
+  switch (growsFrom) {
+    case STROKE_ORIGIN.FLOOR:
+      return FIELD_HEIGHT;
+    case STROKE_ORIGIN.MIDDLE:
+      return FIELD_HEIGHT / 2;
+    case STROKE_ORIGIN.CEILING:
       return 0;
-    case STROKE_FOOT.EDGE:
+    case STROKE_ORIGIN.EDGE:
       if (top === 0) {
         return 0;
       }
-      return top + height > FIELD - 1 ? FIELD : FIELD / 2;
+      return top + height > FIELD_HEIGHT - 1 ? FIELD_HEIGHT : FIELD_HEIGHT / 2;
   }
 };

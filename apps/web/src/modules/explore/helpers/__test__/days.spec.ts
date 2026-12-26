@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { dayGroups, dayTitle, onlyDay, whenOnDay } from '@/modules/explore/helpers/days';
+import {
+  groupByDay,
+  buildDayTitle,
+  filterByDay,
+  dateTextOnDay,
+} from '@/modules/explore/helpers/days';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import type { Results } from '@/modules/explore/types/explore';
 import type { DayGroup } from '@/modules/explore/types/helpers';
@@ -35,7 +40,11 @@ const page = (ids: string, days: Results['days'], nextCursor: string | null = nu
   now: NOW,
 });
 const ids = (groups: DayGroup[]) =>
-  groups.map(({ day, events, all }) => [day, events.map(({ id }) => id).join(''), all]);
+  groups.map(({ day, events, totalCount }) => [
+    day,
+    events.map(({ id }) => id).join(''),
+    totalCount,
+  ]);
 
 describe('the days of a list', () => {
   it('go on over the pages, and no event stands twice', () => {
@@ -47,34 +56,36 @@ describe('the days of a list', () => {
       { day: '2026-12-27', shown: 2, events: 3 },
       { day: '2026-12-28', shown: 1, events: 1 },
     ]);
-    expect(ids(dayGroups([first, second], true))).toEqual([
+    expect(ids(groupByDay([first, second], true))).toEqual([
       ['2026-12-26', 'ab', null],
       ['2026-12-27', 'cd', 3],
       ['2026-12-28', 'e', null],
     ]);
     // Everything of its last day stood on the page before
     expect(
-      ids(dayGroups([first, page('c', [{ day: '2026-12-29', shown: 1, events: 1 }])], true)),
+      ids(groupByDay([first, page('c', [{ day: '2026-12-29', shown: 1, events: 1 }])], true)),
     ).toHaveLength(2);
-    expect(dayGroups([page('abc', null)], true)).toEqual([]);
+    expect(groupByDay([page('abc', null)], true)).toEqual([]);
   });
 
   it('say how many there are when not all of them stand here, and not while the next page has the rest', () => {
     expect(
-      ids(dayGroups([page('abcdef', [{ day: '2026-12-26', shown: 6, events: 8 }])], true)),
+      ids(groupByDay([page('abcdef', [{ day: '2026-12-26', shown: 6, events: 8 }])], true)),
     ).toEqual([['2026-12-26', 'abcdef', 8]]);
     expect(
-      ids(dayGroups([page('abcdef', [{ day: '2026-12-26', shown: 6, events: 6 }])], true)),
+      ids(groupByDay([page('abcdef', [{ day: '2026-12-26', shown: 6, events: 6 }])], true)),
     ).toEqual([['2026-12-26', 'abcdef', null]]);
     const few = page('abcd', [{ day: '2026-12-26', shown: 4, events: 8 }], 'next');
-    expect(ids(dayGroups([few], true))).toEqual([['2026-12-26', 'abcd', null]]);
+    expect(ids(groupByDay([few], true))).toEqual([['2026-12-26', 'abcd', null]]);
     expect(
-      ids(dayGroups([few, page('ef', [{ day: '2026-12-26', shown: 2, events: 8 }], 'next')], true)),
+      ids(
+        groupByDay([few, page('ef', [{ day: '2026-12-26', shown: 2, events: 8 }], 'next')], true),
+      ),
     ).toEqual([['2026-12-26', 'abcdef', 8]]);
     // Something earlier went on sale between the two, so the sixth is the seventh now
     expect(
       ids(
-        dayGroups(
+        groupByDay(
           [
             few,
             page(
@@ -95,31 +106,31 @@ describe('the days of a list', () => {
     ]);
     // A list of one day has all of them, and turns its pages
     expect(
-      ids(dayGroups([page('abcdefg', [{ day: '2026-12-26', shown: 7, events: 30 }])], false)),
+      ids(groupByDay([page('abcdefg', [{ day: '2026-12-26', shown: 7, events: 30 }])], false)),
     ).toEqual([['2026-12-26', 'abcdefg', null]]);
   });
 
   it.each([
-    ['2026-12-24', { number: '24', name: 'Today', more: 'Thursday, December' }],
-    ['2026-12-25', { number: '25', name: 'Tomorrow', more: 'Friday, December' }],
-    ['2027-01-02', { number: '2', name: 'Saturday', more: 'January' }],
-    ['2027-12-25', { number: '25', name: 'Saturday', more: 'December 2027' }],
+    ['2026-12-24', { number: '24', name: 'Today', detail: 'Thursday, December' }],
+    ['2026-12-25', { number: '25', name: 'Tomorrow', detail: 'Friday, December' }],
+    ['2027-01-02', { number: '2', name: 'Saturday', detail: 'January' }],
+    ['2027-12-25', { number: '25', name: 'Saturday', detail: 'December 2027' }],
   ])('are called by what people say: %s', (day, title) => {
-    expect(dayTitle({ day, events: [], all: null }, NOW)).toEqual(title);
+    expect(buildDayTitle({ day, events: [], totalCount: null }, NOW)).toEqual(title);
   });
 
   it('have a place of its own for what runs already, today or on the day the list begins', () => {
     const began = (startsAt: string) =>
-      dayTitle({ day: null, events: [event('a', { startsAt })], all: null }, NOW).name;
+      buildDayTitle({ day: null, events: [event('a', { startsAt })], totalCount: null }, NOW).name;
     expect(began('2026-12-20T04:00:00.000Z')).toBe('On now');
     expect(began('2026-12-30T04:00:00.000Z')).toBe('Already on by then');
   });
 
   it('lead to a list of their own, with what was chosen before', () => {
     const comedy = { ...NO_FILTERS, category: 'comedy' as const, city: 'Pune' };
-    expect(onlyDay(comedy, '2026-12-24', NOW)).toEqual({ ...comedy, when: 'today' });
-    expect(onlyDay(comedy, '2026-12-25', NOW).when).toBe('tomorrow');
-    expect(onlyDay(comedy, '2026-12-26', NOW).when).toEqual({
+    expect(filterByDay(comedy, '2026-12-24', NOW)).toEqual({ ...comedy, when: 'today' });
+    expect(filterByDay(comedy, '2026-12-25', NOW).when).toBe('tomorrow');
+    expect(filterByDay(comedy, '2026-12-26', NOW).when).toEqual({
       from: '2026-12-26',
       to: '2026-12-26',
     });
@@ -127,13 +138,13 @@ describe('the days of a list', () => {
 
   it('leave only the time to say, or until when it goes on', () => {
     const fair = event('fair', { endsAt: '2026-12-29T13:30:00.000Z' });
-    expect(whenOnDay(event('a'), '2026-12-26', NOW)).toBe('7:00 pm');
-    expect(whenOnDay(fair, '2026-12-26', NOW)).toBe('7:00 pm, to Tue 29 Dec');
+    expect(dateTextOnDay(event('a'), '2026-12-26', NOW)).toBe('7:00 pm');
+    expect(dateTextOnDay(fair, '2026-12-26', NOW)).toBe('7:00 pm, to Tue 29 Dec');
     // A party until two in the morning belongs to its evening
-    expect(whenOnDay(event('b', { endsAt: '2026-12-26T20:30:00.000Z' }), '2026-12-26', NOW)).toBe(
-      '7:00 pm',
-    );
-    expect(whenOnDay({ ...fair, startsAt: '2026-12-20T13:30:00.000Z' }, null, NOW)).toBe(
+    expect(
+      dateTextOnDay(event('b', { endsAt: '2026-12-26T20:30:00.000Z' }), '2026-12-26', NOW),
+    ).toBe('7:00 pm');
+    expect(dateTextOnDay({ ...fair, startsAt: '2026-12-20T13:30:00.000Z' }, null, NOW)).toBe(
       'Until Tue 29 Dec',
     );
   });

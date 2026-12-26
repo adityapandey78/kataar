@@ -1,4 +1,3 @@
-/** The part of OpenAPI that Kataar's own description uses. */
 export interface Schema {
   $ref?: string;
   type?: string;
@@ -8,9 +7,7 @@ export interface Schema {
   anyOf?: Schema[];
   items?: Schema;
   properties?: Record<string, Schema>;
-  additionalProperties?: Schema;
   required?: string[];
-  minLength?: number;
   maxLength?: number;
   minimum?: number;
   maximum?: number;
@@ -18,7 +15,6 @@ export interface Schema {
 }
 
 export interface Parameter {
-  $ref?: string;
   name: string;
   in: string;
   required: boolean;

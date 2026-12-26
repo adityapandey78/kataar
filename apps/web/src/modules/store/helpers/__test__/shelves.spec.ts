@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedEvent } from '@/common/types/event';
-import { shelvesOf } from '@/modules/store/helpers/shelves';
+import { arrangeShelves } from '@/modules/store/helpers/shelves';
 
 const event = (id: string, more: Partial<ListedEvent> = {}): ListedEvent => ({
   id,
@@ -29,12 +29,16 @@ describe('a store page', () => {
       event('next', { left: 'few' }),
       event('closed', { status: 'closed' }),
     ];
-    expect(shelvesOf([gone, closed, next])).toEqual({ lead: next, more: [gone], closed: [closed] });
+    expect(arrangeShelves([gone, closed, next])).toEqual({
+      lead: next,
+      more: [gone],
+      closed: [closed],
+    });
   });
 
   it('leads with a sold-out event only when there is nothing else', () => {
     const gone = event('gone', { left: 'none' });
-    expect(shelvesOf([gone])).toEqual({ lead: gone, more: [], closed: [] });
-    expect(shelvesOf([]).lead).toBeUndefined();
+    expect(arrangeShelves([gone])).toEqual({ lead: gone, more: [], closed: [] });
+    expect(arrangeShelves([]).lead).toBeUndefined();
   });
 });

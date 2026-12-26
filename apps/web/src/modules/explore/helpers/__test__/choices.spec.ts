@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   categoryChoices,
-  categoryRow,
+  sortedCategoryChoices,
   cityChoices,
-  ofCategory,
+  chooseCategory,
 } from '@/modules/explore/helpers/choices';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import type { Counts } from '@/modules/explore/types/explore';
@@ -54,12 +54,12 @@ describe('what to do', () => {
       level: 'easy' as const,
       forChildren: true,
     };
-    expect(ofCategory(treks, 'music')).toEqual({
+    expect(chooseCategory(treks, 'music')).toEqual({
       ...NO_FILTERS,
       category: 'music',
       forChildren: true,
     });
-    expect(ofCategory({ ...NO_FILTERS, language: 'hi', price: 'free' }, 'outdoors')).toEqual({
+    expect(chooseCategory({ ...NO_FILTERS, language: 'hi', price: 'free' }, 'outdoors')).toEqual({
       ...NO_FILTERS,
       category: 'outdoors',
       price: 'free',
@@ -73,9 +73,9 @@ describe('what to do', () => {
 
 describe('the row of kinds', () => {
   const row = (
-    chosen: Parameters<typeof categoryRow>[1],
+    chosen: Parameters<typeof sortedCategoryChoices>[1],
     events: Counts['categories'] = counts.categories,
-  ) => categoryRow({ ...counts, categories: events }, chosen).map(({ label }) => label);
+  ) => sortedCategoryChoices({ ...counts, categories: events }, chosen).map(({ label }) => label);
 
   it('has the same order on every list, whatever is the fullest', () => {
     const [music, comedy, food] = [

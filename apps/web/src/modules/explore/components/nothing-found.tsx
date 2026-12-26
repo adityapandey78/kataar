@@ -1,34 +1,43 @@
 import { Button } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { EMPTY_REASON, EMPTY_SIZE } from '@/common/constants/looks';
-import { answerPress } from '@/common/helpers/early-press';
-import { SetChips } from '@/modules/explore/components/set-chips';
-import { setFilters } from '@/modules/explore/helpers/filters';
-import { whyNothing } from '@/modules/explore/helpers/nothing';
+import { replayEarlyPress } from '@/common/helpers/early-press';
+import { ActiveFilterChips } from '@/modules/explore/components/active-filter-chips';
+import { explainEmptyResult } from '@/modules/explore/helpers/empty-result';
+import { listActiveFilters } from '@/modules/explore/helpers/filters';
 import type { NothingFoundProps } from '@/modules/explore/types/components';
 
-/** Why there is nothing, and the ways out. */
 export const NothingFound = ({ filters, city, counts, now, onChange }: NothingFoundProps) => {
-  const { title, text, ways, pickOne } = whyNothing(filters, city, counts, Date.parse(now));
+  const { title, text, nextSteps, canRemoveFilters } = explainEmptyResult(
+    filters,
+    city,
+    counts,
+    Date.parse(now),
+  );
+  const hasNextSteps = nextSteps.length > 0;
   return (
     <div className="pt-6 pb-10 lg:pt-10">
       <Empty
         title={title}
-        line={ways.length > 0 ? EMPTY_REASON.NO_MATCH : EMPTY_REASON.NOTHING_YET}
+        reason={hasNextSteps ? EMPTY_REASON.NO_MATCH : EMPTY_REASON.NOTHING_YET}
         size={EMPTY_SIZE.PART}
       >
         {text}
       </Empty>
-      {pickOne && (
+      {canRemoveFilters && (
         <div className="mt-5">
-          <SetChips set={setFilters(filters)} onChange={onChange} />
+          <ActiveFilterChips activeFilters={listActiveFilters(filters)} onChange={onChange} />
         </div>
       )}
-      {ways.length > 0 && (
+      {hasNextSteps && (
         <div className="mt-8 flex flex-wrap gap-3.5">
-          {ways.map(({ label, next }) => (
-            <Button key={label} ref={answerPress} onClick={() => onChange(next)}>
-              {label}
+          {nextSteps.map((nextStep) => (
+            <Button
+              key={nextStep.label}
+              ref={replayEarlyPress}
+              onClick={() => onChange(nextStep.filters)}
+            >
+              {nextStep.label}
             </Button>
           ))}
         </div>

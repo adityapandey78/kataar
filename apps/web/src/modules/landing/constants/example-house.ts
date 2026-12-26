@@ -1,12 +1,10 @@
 import { STAGE_SHAPE } from '@kataar/shared';
+import { CURRENCY } from '@/common/constants/currency';
 import type { SeatMap } from '@/common/types/event';
-
-// The example sale: a made-up house of 98 seats
 
 /** Real sales give minutes; nobody waits minutes on a landing page. */
 export const HOLD_SECONDS = 20;
-export const MOST_SEATS = 4;
-const CURRENCY = 'INR';
+export const MAX_SEATS = 4;
 
 export const SECTIONS = [
   { id: 'stalls', name: 'Stalls', priceMinor: 250_000, currency: CURRENCY },

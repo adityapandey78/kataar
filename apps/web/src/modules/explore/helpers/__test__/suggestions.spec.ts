@@ -13,7 +13,7 @@ const NOTHING: Json<Suggestions> = {
 };
 const filters = { ...NO_FILTERS, city: 'Mumbai', price: 'free' as const, sort: 'price' as const };
 const groups = (typed: string, found: Partial<Json<Suggestions>>, city: string | null = 'Mumbai') =>
-  suggestionGroups(typed, { to: typed, found: { ...NOTHING, ...found } }, filters, city);
+  suggestionGroups(typed, { query: typed, suggestions: { ...NOTHING, ...found } }, filters, city);
 
 describe('what stands under the search box', () => {
   it('leads to a page each, in this order, and to the search last', () => {
@@ -73,8 +73,8 @@ describe('what stands under the search box', () => {
     ).toMatchObject([{ title: 'Try', options: [{ label: 'Treks and hikes' }] }]);
     expect(groups('', {})).toEqual([]);
     // The first answer is still on its way
-    expect(suggestionGroups('trek', { to: '', found: NOTHING }, filters, null)).toMatchObject([
-      { options: [{ label: 'Search for "trek"' }] },
-    ]);
+    expect(
+      suggestionGroups('trek', { query: '', suggestions: NOTHING }, filters, null),
+    ).toMatchObject([{ options: [{ label: 'Search for "trek"' }] }]);
   });
 });

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { explainEmptyResult } from '@/modules/explore/helpers/empty-result';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
-import { whyNothing } from '@/modules/explore/helpers/nothing';
 import type { Filters } from '@/modules/explore/types/explore';
 
 const WEDNESDAY = Date.parse('2026-12-23T12:00:00+05:30');
 const why = (filters: Partial<Filters>, city: string | null = null, elsewhere = 0) =>
-  whyNothing(
+  explainEmptyResult(
     { ...NO_FILTERS, ...filters },
     city,
     { cities: elsewhere ? [{ name: 'Goa', events: elsewhere }] : [] },
@@ -92,19 +92,19 @@ describe('an empty list says why', () => {
       'Nothing with these filters',
       ['See everything'],
     ],
-  ])('when %s', (_, { title, ways }, expected, labels) => {
+  ])('when %s', (_, { title, nextSteps }, expected, labels) => {
     expect(title).toBe(expected);
-    expect(ways.map(({ label }) => label)).toEqual(labels);
+    expect(nextSteps.map(({ label }) => label)).toEqual(labels);
   });
 
   it('counts what is on elsewhere, and leads there with the same word', () => {
-    const { text, ways } = why({ q: 'raga', city: 'Pune' }, 'Pune', 3);
+    const { text, nextSteps } = why({ q: 'raga', city: 'Pune' }, 'Pune', 3);
     expect(text).toBe('But 3 events in other cities.');
-    expect(ways[0]!.next).toEqual({ ...NO_FILTERS, q: 'raga' });
+    expect(nextSteps[0]!.filters).toEqual({ ...NO_FILTERS, q: 'raga' });
   });
 
   it('lets one filter be taken off only where there are several things in the way', () => {
-    expect(why({ category: 'food' }).pickOne).toBeUndefined();
-    expect(why({ category: 'food', when: 'today' }).pickOne).toBe(true);
+    expect(why({ category: 'food' }).canRemoveFilters).toBeUndefined();
+    expect(why({ category: 'food', when: 'today' }).canRemoveFilters).toBe(true);
   });
 });

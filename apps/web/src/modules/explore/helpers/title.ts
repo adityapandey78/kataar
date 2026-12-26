@@ -5,84 +5,91 @@ import {
   isListOfOutings,
   TYPE_NAMES,
 } from '@kataar/shared';
+import { INDIA_TIME_ZONE } from '@/common/constants/time';
 import { dayInWords, todayIn } from '@/common/helpers/calendar';
 import { formatCount } from '@/common/helpers/format';
-import type { DayRange } from '@/common/types/helpers';
 import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
 import { TITLE_PART } from '@/modules/explore/constants/page';
-import { daysOf, whenName } from '@/modules/explore/helpers/filters';
-import { monthInWords, monthOf } from '@/modules/explore/helpers/months';
+import { describeDays, toDayRange } from '@/modules/explore/helpers/day-range';
+import { findWholeMonth, formatMonth } from '@/modules/explore/helpers/months';
 import type { Counts, Filters } from '@/modules/explore/types/explore';
-import type { TitlePart } from '@/modules/explore/types/helpers';
+import type { TitleFilters, TitlePart } from '@/modules/explore/types/helpers';
 
-/**
- * The list as a sentence, and each part of it can be pressed: "Comedy in Pune, any day". What was not chosen stands last.
- * `city` is the name we know for it. Null: none was chosen, or nobody knows it, and then we do not repeat what an address says.
- * `now`: the server's, or a phone with a wrong clock names the wrong year. `byMonth`: nobody asks on which day a festival is before asking in which month.
- */
-export const titleParts = (
-  { category, type, city: asked, when }: Pick<Filters, 'category' | 'type' | 'city' | 'when'>,
-  city: string | null,
+/** What was not chosen stands last. `cityName` is null when no city was chosen, and when nobody knows it: then we do not repeat what an address says. `now` is the server's, or a phone with a wrong clock names the wrong year. `isByMonth`: nobody asks on which day a festival is before asking in which month. */
+export const buildTitleParts = (
+  filters: TitleFilters,
+  cityName: string | null,
   now: number,
-  byMonth = false,
+  isByMonth = false,
 ): TitlePart[] => {
-  const what = type ? TYPE_NAMES[type].many : category && CATEGORY_TEXTS[category].title;
-  const month = category === EVENT_CATEGORY.FESTIVAL ? monthOf(when) : null;
-  const day = month ? `in ${monthInWords(month, todayIn('Asia/Kolkata', now))}` : whenName(when);
-  const where: TitlePart = city
-    ? {
-        part: TITLE_PART.WHERE,
-        before: isListOfOutings({ category, type }) ? ' near ' : ' in ',
-        words: city,
-        set: true,
-      }
-    : {
-        part: TITLE_PART.WHERE,
-        before: ' ',
-        words: asked ? 'somewhere' : 'across India',
-        set: asked !== null,
-      };
-  if (!what && day) {
+  const subject = describeSubject(filters);
+  const days = describeTitleDays(filters, now);
+  const place = buildPlacePart(filters, cityName);
+  if (!subject && days) {
     return [
-      { part: TITLE_PART.WHEN, before: '', words: day, set: true },
-      where,
-      { part: TITLE_PART.WHAT, before: ', ', words: 'all events', set: false },
+      { part: TITLE_PART.WHEN, connector: '', text: days, isChosen: true },
+      place,
+      { part: TITLE_PART.WHAT, connector: ', ', text: 'all events', isChosen: false },
     ];
   }
+  const anyDays = isByMonth ? 'any month' : 'any day';
   return [
-    { part: TITLE_PART.WHAT, before: '', words: what ?? "What's on", set: true },
-    where,
+    { part: TITLE_PART.WHAT, connector: '', text: subject ?? "What's on", isChosen: true },
+    place,
     {
       part: TITLE_PART.WHEN,
-      before: ', ',
-      words: day
-        ? day.replace(/^[TN]/, (letter) => letter.toLowerCase())
-        : `any ${byMonth ? 'month' : 'day'}`,
-      set: day !== null,
+      connector: ', ',
+      text: days ? withoutCapital(days) : anyDays,
+      isChosen: days !== null,
     },
   ];
 };
 
-/** For the browser's tab and for search engines, which need no "any day". */
-export const titleText = (parts: TitlePart[]): string =>
-  parts.map(({ before, words, set }) => (set ? before + words : '')).join('');
+const describeSubject = ({ category, type }: TitleFilters): string | null => {
+  if (type) {
+    return TYPE_NAMES[type].many;
+  }
+  return category && CATEGORY_TEXTS[category].title;
+};
 
-export const PICKED_ABOUT = 'Chosen by a person. Nobody paid for it.';
+const describeTitleDays = ({ category, when }: TitleFilters, now: number): string | null => {
+  const month = category === EVENT_CATEGORY.FESTIVAL ? findWholeMonth(when) : null;
+  return month ? `in ${formatMonth(month, todayIn(INDIA_TIME_ZONE, now))}` : describeDays(when);
+};
 
-/** Which days are meant by "this weekend", or what a category is about. */
-export const aboutList = (
+const buildPlacePart = (filters: TitleFilters, cityName: string | null): TitlePart => {
+  const part = TITLE_PART.WHERE;
+  if (cityName) {
+    const connector = isListOfOutings(filters) ? ' near ' : ' in ';
+    return { part, connector, text: cityName, isChosen: true };
+  }
+  const isUnknownCity = filters.city !== null;
+  const text = isUnknownCity ? 'somewhere' : 'across India';
+  return { part, connector: ' ', text, isChosen: isUnknownCity };
+};
+
+/** "This weekend", "Today" and "Next 7 days", in the middle of a sentence. */
+const withoutCapital = (days: string) =>
+  days.replace(/^[TN]/, (firstLetter) => firstLetter.toLowerCase());
+
+export const joinTitleParts = (parts: TitlePart[]): string =>
+  parts.map(({ connector, text, isChosen }) => (isChosen ? connector + text : '')).join('');
+
+export const PICKED_DESCRIPTION = 'Chosen by a person. Nobody paid for it.';
+
+export const describeList = (
   {
     category,
     when,
     picked = false,
   }: Pick<Filters, 'category' | 'when'> & Partial<Pick<Filters, 'picked'>>,
   now: number,
-  byMonth = false,
+  isByMonth = false,
 ): string | null => {
   if (picked) {
-    return PICKED_ABOUT;
+    return PICKED_DESCRIPTION;
   }
-  if (byMonth) {
+  if (isByMonth) {
     return 'Which one, when and where, month by month. So the train is booked before it is full.';
   }
   if (category) {
@@ -91,28 +98,25 @@ export const aboutList = (
   if (typeof when !== 'string') {
     return null;
   }
-  return daysInWords(daysOf(when, now));
+  const { from, to } = toDayRange(when, now);
+  return from === to ? dayInWords(from) : `${dayInWords(from)} to ${dayInWords(to)}`;
 };
 
-const daysInWords = ({ from, to }: DayRange) =>
-  from === to ? dayInWords(from) : `${dayInWords(from)} to ${dayInWords(to)}`;
+export const describeFewEvents = (total: number, city: string, hasOtherCities: boolean): string => {
+  if (total === 1) {
+    return `One event in ${city} right now. New ones show here as soon as they go on sale.`;
+  }
+  return `${total} events in ${city}, soonest first.${hasOtherCities ? ' More from other cities below.' : ''}`;
+};
 
-const ORDER: Readonly<Record<DiscoverSort, string>> = {
+const ORDER_TEXTS: Readonly<Record<DiscoverSort, string>> = {
   [DISCOVER_SORT.SOONEST]: 'soonest first',
   [DISCOVER_SORT.PRICE]: 'lowest price first',
   [DISCOVER_SORT.NEW]: 'newest first',
 };
 
-/** Above a handful, where the rest of the page is about other cities. */
-export const fewInWords = (total: number, city: string, hasOthers: boolean): string => {
-  if (total === 1) {
-    return `One event in ${city} right now. New ones show here as soon as they go on sale.`;
-  }
-  return `${total} events in ${city}, soonest first.${hasOthers ? ' More from other cities below.' : ''}`;
-};
-
 /** "588 events in 62 cities, soonest first" */
-export const countInWords = (
+export const describeEventCount = (
   { total, cities }: Counts,
   { city, sort }: Pick<Filters, 'city' | 'sort'>,
 ): string => {
@@ -122,6 +126,6 @@ export const countInWords = (
   if (total === 1) {
     return '1 event';
   }
-  const places = !city && cities.length > 1 ? ` in ${formatCount(cities.length)} cities` : '';
-  return `${formatCount(total)} events${places}, ${ORDER[sort]}`;
+  const inCities = !city && cities.length > 1 ? ` in ${formatCount(cities.length)} cities` : '';
+  return `${formatCount(total)} events${inCities}, ${ORDER_TEXTS[sort]}`;
 };

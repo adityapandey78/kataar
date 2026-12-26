@@ -1,14 +1,14 @@
 'use client';
 
 import { createContext, type CSSProperties, type ReactNode, use, useMemo, useState } from 'react';
-import { onGround, paletteFor } from '@/common/helpers/poster-seed';
-import type { Seat, Show } from '@/modules/landing/types/components';
+import { inkOn, paletteFor } from '@/common/helpers/poster-seed';
+import type { Seat, ExampleShow } from '@/modules/landing/types/components';
 
 export const FIRST_SHOW = 'Midnight Qawwali';
 
-const ShowContext = createContext<Show | null>(null);
+const ShowContext = createContext<ExampleShow | null>(null);
 
-export const useShow = (): Show => {
+export const useShow = (): ExampleShow => {
   const show = use(ShowContext);
   if (!show) {
     throw new Error('useShow needs a ShowProvider above it');
@@ -16,7 +16,6 @@ export const useShow = (): Show => {
   return show;
 };
 
-/** The show a visitor names at the top of the page is the one they buy a ticket for further down. */
 export const ShowProvider = ({ children }: { children: ReactNode }) => {
   const [name, setName] = useState(FIRST_SHOW);
   const [seed, setSeed] = useState(FIRST_SHOW);
@@ -30,7 +29,7 @@ export const ShowProvider = ({ children }: { children: ReactNode }) => {
         style={
           {
             '--ground': ink.ground,
-            '--on-ground': onGround(ink),
+            '--on-ground': inkOn(ink),
             '--glow': ink.ground,
           } as CSSProperties
         }

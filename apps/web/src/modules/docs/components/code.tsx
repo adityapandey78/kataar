@@ -1,4 +1,4 @@
-/** Something to copy into a terminal or an editor. Scrolls by itself, also with the keyboard. */
+/** Scrolls by itself, also with the keyboard. */
 export const Code = ({ label, children }: { label: string; children: string }) => (
   <pre
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- without it a keyboard cannot reach the end of a long line

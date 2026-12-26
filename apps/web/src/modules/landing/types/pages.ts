@@ -1,29 +1,26 @@
 import type { ReactNode } from 'react';
 import type { VisitorSide } from '@/modules/landing/constants/sale';
 
-export interface Way {
+export interface ContinueLink {
   href: string;
   label: string;
 }
 
-export interface DemoEntry {
-  label: string;
+export interface DemoEntry extends ContinueLink {
   note: string;
-  href: string;
-  /** Already signed in as this person, so there is only a page to open. */
   isMe: boolean;
-  busy: boolean;
-  disabled: boolean;
+  isBusy: boolean;
+  isDisabled: boolean;
   error: string | null;
   onEnter(): void;
 }
 
-export interface ChoiceProps {
+export interface SideChoiceProps {
   side: VisitorSide;
   title: string;
   text: string;
   art: ReactNode;
-  way: Way;
-  signedIn: boolean;
+  ownLink: ContinueLink;
+  isSignedIn: boolean;
   demo: DemoEntry | null;
 }

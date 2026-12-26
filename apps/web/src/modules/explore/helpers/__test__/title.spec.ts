@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import {
-  aboutList,
-  countInWords,
-  fewInWords,
-  titleParts,
-  titleText,
+  describeList,
+  describeEventCount,
+  describeFewEvents,
+  buildTitleParts,
+  joinTitleParts,
 } from '@/modules/explore/helpers/title';
 import type { Filters } from '@/modules/explore/types/explore';
 
 const WEDNESDAY = Date.parse('2026-12-23T12:00:00+05:30');
 const partsOf = (filters: Partial<Filters>, city: string | null = null) =>
-  titleParts({ ...NO_FILTERS, ...filters }, city, WEDNESDAY);
+  buildTitleParts({ ...NO_FILTERS, ...filters }, city, WEDNESDAY);
 const sentence = (filters: Partial<Filters>, city?: string) =>
   partsOf(filters, city)
-    .map(({ before, words }) => before + words)
+    .map(({ connector, text }) => connector + text)
     .join('');
 
 describe('the title', () => {
@@ -56,16 +56,19 @@ describe('the title', () => {
   });
 
   it('asks in which month a festival is, where they stand by month', () => {
-    const words = titleParts({ ...NO_FILTERS, category: 'festival' }, null, WEDNESDAY, true).map(
-      ({ before, words: said }) => before + said,
-    );
+    const words = buildTitleParts(
+      { ...NO_FILTERS, category: 'festival' },
+      null,
+      WEDNESDAY,
+      true,
+    ).map(({ connector, text }) => connector + text);
     expect(words.join('')).toBe('Festivals across India, any month');
   });
 
   it('names the year of a month only when it is not the next one of that name', () => {
     const inMonth = (now: string) =>
-      titleText(
-        titleParts(
+      joinTitleParts(
+        buildTitleParts(
           { ...NO_FILTERS, category: 'festival', when: { from: '2030-02-01', to: '2030-02-28' } },
           null,
           Date.parse(now),
@@ -78,7 +81,7 @@ describe('the title', () => {
   });
 
   it('marks what was not chosen', () => {
-    expect(partsOf({ category: 'comedy' }).map(({ part, set }) => [part, set])).toEqual([
+    expect(partsOf({ category: 'comedy' }).map(({ part, isChosen }) => [part, isChosen])).toEqual([
       ['what', true],
       ['where', false],
       ['when', false],
@@ -86,27 +89,29 @@ describe('the title', () => {
   });
 
   it('leaves out what was not chosen where nobody can press it', () => {
-    expect(titleText(partsOf({}))).toBe("What's on");
-    expect(titleText(partsOf({ category: 'comedy', city: 'Pune' }, 'Pune'))).toBe('Comedy in Pune');
-    expect(titleText(partsOf({ when: 'today', city: 'Pune' }, 'Pune'))).toBe('Today in Pune');
+    expect(joinTitleParts(partsOf({}))).toBe("What's on");
+    expect(joinTitleParts(partsOf({ category: 'comedy', city: 'Pune' }, 'Pune'))).toBe(
+      'Comedy in Pune',
+    );
+    expect(joinTitleParts(partsOf({ when: 'today', city: 'Pune' }, 'Pune'))).toBe('Today in Pune');
   });
 });
 
 describe('what stands under it', () => {
   it('says what a category is about, and which days are meant', () => {
-    expect(aboutList({ category: 'food', when: 'today' }, WEDNESDAY)).toContain('Long tables');
-    expect(aboutList({ category: null, when: 'today' }, WEDNESDAY)).toBe('Wed 23 December 2026');
-    expect(aboutList({ category: null, when: 'weekend' }, WEDNESDAY)).toBe(
+    expect(describeList({ category: 'food', when: 'today' }, WEDNESDAY)).toContain('Long tables');
+    expect(describeList({ category: null, when: 'today' }, WEDNESDAY)).toBe('Wed 23 December 2026');
+    expect(describeList({ category: null, when: 'weekend' }, WEDNESDAY)).toBe(
       'Sat 26 December 2026 to Sun 27 December 2026',
     );
-    expect(aboutList({ category: null, when: null }, WEDNESDAY)).toBeNull();
+    expect(describeList({ category: null, when: null }, WEDNESDAY)).toBeNull();
   });
 
   it('says who chose what was picked, and what a list by month is for', () => {
-    expect(aboutList({ category: null, when: null, picked: true }, WEDNESDAY)).toBe(
+    expect(describeList({ category: null, when: null, picked: true }, WEDNESDAY)).toBe(
       'Chosen by a person. Nobody paid for it.',
     );
-    expect(aboutList({ category: 'festival', when: null }, WEDNESDAY, true)).toContain(
+    expect(describeList({ category: 'festival', when: null }, WEDNESDAY, true)).toContain(
       'month by month',
     );
   });
@@ -127,23 +132,25 @@ describe('what stands under it', () => {
       months: [],
       prices: null,
     };
-    expect(countInWords(many, { city: null, sort: 'soonest' })).toBe(
+    expect(describeEventCount(many, { city: null, sort: 'soonest' })).toBe(
       '1,240 events in 2 cities, soonest first',
     );
-    expect(countInWords(many, { city: 'Goa', sort: 'price' })).toBe(
+    expect(describeEventCount(many, { city: 'Goa', sort: 'price' })).toBe(
       '1,240 events, lowest price first',
     );
-    expect(countInWords({ ...many, total: 1 }, { city: null, sort: 'new' })).toBe('1 event');
-    expect(countInWords({ ...many, total: 0 }, { city: null, sort: 'new' })).toBe('No events');
+    expect(describeEventCount({ ...many, total: 1 }, { city: null, sort: 'new' })).toBe('1 event');
+    expect(describeEventCount({ ...many, total: 0 }, { city: null, sort: 'new' })).toBe(
+      'No events',
+    );
   });
 
   it('says more where there are only a few', () => {
-    expect(fewInWords(1, 'Jaipur', true)).toBe(
+    expect(describeFewEvents(1, 'Jaipur', true)).toBe(
       'One event in Jaipur right now. New ones show here as soon as they go on sale.',
     );
-    expect(fewInWords(5, 'Jaipur', true)).toBe(
+    expect(describeFewEvents(5, 'Jaipur', true)).toBe(
       '5 events in Jaipur, soonest first. More from other cities below.',
     );
-    expect(fewInWords(5, 'Jaipur', false)).toBe('5 events in Jaipur, soonest first.');
+    expect(describeFewEvents(5, 'Jaipur', false)).toBe('5 events in Jaipur, soonest first.');
   });
 });

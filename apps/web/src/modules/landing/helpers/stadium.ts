@@ -2,8 +2,7 @@ import { placeSections } from '@/common/helpers/seat-geometry';
 import { stadiumBlocks } from '@/common/helpers/stadium';
 import type { PlacedSection } from '@/common/types/helpers';
 
-/** The example ground, placed for drawing. */
-export const stadium = (): { seatCount: number; sections: PlacedSection[] } => {
+export const placeStadium = (): { seatCount: number; sections: PlacedSection[] } => {
   let seatCount = 0;
   const sections = stadiumBlocks().map(({ tier, block, placement, rows }) => ({
     id: `${tier}-${block}`,

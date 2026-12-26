@@ -1,7 +1,6 @@
 import { EVENT_CATEGORY, type EventCategory } from '@kataar/shared';
 
 interface Texts {
-  /** Over its list. Longer than the word for a choice, where that would say too little. */
   title: string;
   about: string;
   none: string;

@@ -1,95 +1,112 @@
+import { INDIA_TIME_ZONE } from '@/common/constants/time';
 import { addDays, dayParts, todayIn, weekday as weekdayOf } from '@/common/helpers/calendar';
-import { cardDays, FAR_DAYS } from '@/common/helpers/event-days';
-import { eventDate, formatDay } from '@/common/helpers/format';
-import { NAMED_DAY } from '@/modules/explore/constants/filters';
-import { EVENTS_OF_DAY } from '@/modules/explore/helpers/filters';
+import { cardDatesText, FAR_DAYS } from '@/common/helpers/event-days';
+import { eventDate, formatCalendarDay } from '@/common/helpers/format';
+import { EVENTS_PER_DAY, NAMED_DAY } from '@/modules/explore/constants/filters';
+import { SATURDAY } from '@/modules/explore/constants/weekdays';
 import type { Filters, Results } from '@/modules/explore/types/explore';
 import type { DayGroup, DayTitle, FoundEvent } from '@/modules/explore/types/helpers';
 
-/**
- * The days that these pages go through. One that goes on on the next page is still one day, and an event that something new
- * pushed onto two pages stands once. `isCut` says whether the question asked for a few of each day only.
- */
-export const dayGroups = (pages: Results[], isCut: boolean): DayGroup[] => {
-  const groups = new Map<string | null, DayGroup>();
-  const seen = new Set<string>();
-  for (const page of pages) {
-    let from = 0;
-    for (const { day, shown, events: ofDay } of page.days ?? []) {
-      const group = groups.get(day) ?? { day, events: [], all: null };
-      for (const event of page.events.slice(from, from + shown)) {
-        if (!seen.has(event.id)) {
-          group.events.push(event);
-        }
-        seen.add(event.id);
-      }
-      from += shown;
-      group.all = ofDay;
-      groups.set(day, group);
-    }
-  }
+/** `hasDayLimit` says whether the API was asked for a few of each day only. */
+export const groupByDay = (pages: Results[], hasDayLimit: boolean): DayGroup[] => {
+  const groups = collectDays(pages);
   const isLastPage = pages.at(-1)?.nextCursor === null;
-  // Something new can make a day shorter than six, and what stands on the next page is not missing yet
-  const hasMore = ({ events, all }: DayGroup, at: number) =>
-    isCut &&
-    all !== null &&
-    all > events.length &&
-    (events.length >= EVENTS_OF_DAY || at < groups.size - 1 || isLastPage);
-  return [...groups.values()]
-    .map((group, at) => ({ ...group, all: hasMore(group, at) ? group.all : null }))
+  const isMissingEvents = ({ events, totalCount }: DayGroup, index: number) => {
+    // Something new can make a day shorter than six, and what stands on the next page is not missing yet
+    const isDayComplete =
+      events.length >= EVENTS_PER_DAY || index < groups.length - 1 || isLastPage;
+    return hasDayLimit && isDayComplete && totalCount !== null && totalCount > events.length;
+  };
+  return groups
+    .map((group, index) => ({
+      ...group,
+      totalCount: isMissingEvents(group, index) ? group.totalCount : null,
+    }))
     .filter(({ events }) => events.length > 0);
 };
 
+/** A day that goes on on the next page is still one day, and an event that something new pushed onto two pages stands once. */
+const collectDays = (pages: Results[]): DayGroup[] => {
+  const groups = new Map<string | null, DayGroup>();
+  const seenIds = new Set<string>();
+  for (const page of pages) {
+    let firstOfDay = 0;
+    for (const { day, shown, events: totalCount } of page.days ?? []) {
+      const group = groups.get(day) ?? { day, events: [], totalCount };
+      for (const event of page.events.slice(firstOfDay, firstOfDay + shown)) {
+        if (!seenIds.has(event.id)) {
+          group.events.push(event);
+        }
+        seenIds.add(event.id);
+      }
+      firstOfDay += shown;
+      group.totalCount = totalCount;
+      groups.set(day, group);
+    }
+  }
+  return [...groups.values()];
+};
+
 /** `now` is the server's. */
-export const dayTitle = ({ day, events, isWeekend }: DayGroup, now: string): DayTitle => {
+export const buildDayTitle = ({ day, events, isWeekend }: DayGroup, now: string): DayTitle => {
   if (day === null) {
     // The list may begin with a day to come
-    const isOn = events.every(({ startsAt }) => Date.parse(startsAt) <= Date.parse(now));
+    const haveAllStarted = events.every(({ startsAt }) => Date.parse(startsAt) <= Date.parse(now));
     return {
       number: null,
-      name: isOn ? 'On now' : 'Already on by then',
-      more: 'Began before, still time to go',
+      name: haveAllStarted ? 'On now' : 'Already on by then',
+      detail: 'Began before, still time to go',
     };
   }
-  const today = todayIn('Asia/Kolkata', Date.parse(now));
+  const today = todayIn(INDIA_TIME_ZONE, Date.parse(now));
   if (isWeekend) {
-    return weekendTitle(day, today);
+    return buildWeekendTitle(day, today);
   }
   const { date, weekday, month, year } = dayParts(day);
-  const when = day > addDays(today, FAR_DAYS) ? `${month} ${year}` : month;
+  const monthText = isFarAway(day, today) ? `${month} ${year}` : month;
   switch (day) {
     case today:
-      return { number: date, name: 'Today', more: `${weekday}, ${when}` };
+      return { number: date, name: 'Today', detail: `${weekday}, ${monthText}` };
     case addDays(today, 1):
-      return { number: date, name: 'Tomorrow', more: `${weekday}, ${when}` };
+      return { number: date, name: 'Tomorrow', detail: `${weekday}, ${monthText}` };
     default:
-      return { number: date, name: weekday, more: when };
+      return { number: date, name: weekday, detail: monthText };
   }
 };
 
-const weekendTitle = (saturday: string, today: string): DayTitle => {
-  const inWords = (day: string) => formatDay(`${day}T00:00:00Z`, 'UTC');
+const isFarAway = (day: string, today: string) => day > addDays(today, FAR_DAYS);
+
+const buildWeekendTitle = (saturday: string, today: string): DayTitle => {
   const sunday = addDays(saturday, 1);
-  const from =
-    sunday.slice(0, 7) === saturday.slice(0, 7)
-      ? inWords(saturday).replace(/ \D+$/, '')
-      : inWords(saturday);
-  const year = saturday > addDays(today, FAR_DAYS) ? ` ${sunday.slice(0, 4)}` : '';
-  const thisOne = addDays(today, 5 - weekdayOf(today));
-  const names = new Map([
-    [thisOne, 'This weekend'],
-    [addDays(thisOne, 7), 'Next weekend'],
-  ]);
+  const year = isFarAway(saturday, today) ? ` ${sunday.slice(0, 4)}` : '';
   return {
     number: dayParts(saturday).date,
-    name: names.get(saturday) ?? 'Weekend',
-    more: `${from} and ${inWords(sunday)}${year}`,
+    name: nameWeekend(saturday, today),
+    detail: `${weekendStartText(saturday, sunday)} and ${formatCalendarDay(sunday)}${year}`,
   };
 };
 
-/** The list of that day alone, where all of its events stand. */
-export const onlyDay = (filters: Filters, day: string, now: string): Filters => {
-  const today = todayIn('Asia/Kolkata', Date.parse(now));
+const nameWeekend = (saturday: string, today: string): string => {
+  const thisSaturday = addDays(today, SATURDAY - weekdayOf(today));
+  switch (saturday) {
+    case thisSaturday:
+      return 'This weekend';
+    case addDays(thisSaturday, 7):
+      return 'Next weekend';
+    default:
+      return 'Weekend';
+  }
+};
+
+/** "Sat 26", or "Sat 31 Jan" when the Sunday is in another month. */
+const weekendStartText = (saturday: string, sunday: string): string => {
+  const isSameMonth = sunday.slice(0, 7) === saturday.slice(0, 7);
+  const text = formatCalendarDay(saturday);
+  return isSameMonth ? text.replace(/ \D+$/, '') : text;
+};
+
+export const filterByDay = (filters: Filters, day: string, now: string): Filters => {
+  const today = todayIn(INDIA_TIME_ZONE, Date.parse(now));
   switch (day) {
     case today:
       return { ...filters, when: NAMED_DAY.TODAY };
@@ -100,21 +117,19 @@ export const onlyDay = (filters: Filters, day: string, now: string): Filters => 
   }
 };
 
-/** Beside a day that is already said. */
-export const whenOnDay = (event: FoundEvent, day: string | null, now: string): string =>
-  cardDays(event, now, { dayIsSaid: day !== null });
+export const dateTextOnDay = (event: FoundEvent, day: string | null, now: string): string =>
+  cardDatesText(event, now, { omitDay: day !== null });
 
-/** The same on a card in a list. Under a weekend it says which of the two days, and the time goes with the place. */
-export const cardWords = (
+export const buildCardDateTexts = (
   event: FoundEvent,
   { day, isWeekend }: Pick<DayGroup, 'day' | 'isWeekend'>,
   now: string,
-): { when: string; time?: string } => {
+): { dateText: string; timeText?: string } => {
   if (!isWeekend) {
-    return { when: whenOnDay(event, day, now) };
+    return { dateText: dateTextOnDay(event, day, now) };
   }
   return {
-    when: cardDays(event, now, { timeIsSaid: true }),
-    time: eventDate(event.startsAt, event.venue.timezone).time,
+    dateText: cardDatesText(event, now, { omitTime: true }),
+    timeText: eventDate(event.startsAt, event.venue.timezone).time,
   };
 };

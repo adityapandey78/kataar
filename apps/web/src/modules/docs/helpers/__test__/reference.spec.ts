@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { fieldLines, groupCalls, typeInWords } from '@/modules/docs/helpers/reference';
+import { listFields, groupCalls, describeType } from '@/modules/docs/helpers/reference';
 import type { ApiDocument, Operation, Schema } from '@/modules/docs/types/docs';
 
-const named: Record<string, Schema> = {
+const schemas: Record<string, Schema> = {
   Seat: { type: 'object', properties: { row: { type: 'string' } }, required: ['row'] },
 };
 const seat = { $ref: '#/components/schemas/Seat' };
@@ -23,10 +23,10 @@ describe('the API reference in words', () => {
     ],
     [{ type: 'array', items: seat, maxItems: 5 }, 'list of object, up to 5'],
     [{}, 'anything'],
-  ])('%j', (schema, words) => expect(typeInWords(schema, named)).toBe(words));
+  ])('%j', (schema, words) => expect(describeType(schema, schemas)).toBe(words));
 
   it('opens up what is inside a list, a name and "or null"', () => {
-    const inside = [{ name: 'row', type: 'text', required: true, inside: [] }];
+    const nestedFields = [{ name: 'row', type: 'text', required: true, nestedFields: [] }];
     const schema: Schema = {
       type: 'object',
       required: ['seats'],
@@ -35,9 +35,9 @@ describe('the API reference in words', () => {
         best: { anyOf: [seat, { type: 'null' }], description: 'Ours.' },
       },
     };
-    expect(fieldLines(schema, named)).toEqual([
-      { name: 'seats', type: 'list of object', required: true, inside },
-      { name: 'best', type: 'object or null', required: false, description: 'Ours.', inside },
+    expect(listFields(schema, schemas)).toEqual([
+      { name: 'seats', type: 'list of object', required: true, nestedFields },
+      { name: 'best', type: 'object or null', required: false, description: 'Ours.', nestedFields },
     ]);
   });
 

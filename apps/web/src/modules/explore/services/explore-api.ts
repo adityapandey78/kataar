@@ -3,19 +3,17 @@ import { api } from '@/common/services/api';
 import type { Results, SuggestionsAnswer } from '@/modules/explore/types/explore';
 
 /** The pages after the one the server drew. `drawnAt`: its `now`, so that a list that was drawn anew does not go on with old pages and old prices. */
-export const resultsQuestion = (query: string, drawnAt: string) => ({
+export const resultsQuery = (query: string, drawnAt: string) => ({
   key: ['explore', query, drawnAt],
-  ask: (cursor: string | null) =>
+  fetch: (cursor: string | null) =>
     api<Results>(HTTP_METHOD.GET, `/v1/discover?${query}${cursor ? `&cursor=${cursor}` : ''}`),
 });
 
-export const suggestionsQuestion = (q: string, city: string | null) => ({
+export const suggestionsQuery = (q: string, city: string | null) => ({
   key: ['suggestions', q, city],
-  ask: async (): Promise<SuggestionsAnswer> => ({
-    to: q,
-    found: await api<Json<Suggestions>>(
-      HTTP_METHOD.GET,
-      `/v1/discover/suggestions?${new URLSearchParams({ q, ...(city && { city }) })}`,
-    ),
-  }),
+  fetch: async (): Promise<SuggestionsAnswer> => {
+    const params = new URLSearchParams({ q, ...(city && { city }) });
+    const path = `/v1/discover/suggestions?${params}`;
+    return { query: q, suggestions: await api<Json<Suggestions>>(HTTP_METHOD.GET, path) };
+  },
 });

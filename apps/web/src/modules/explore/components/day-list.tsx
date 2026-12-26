@@ -3,73 +3,89 @@ import { ShowCard } from '@/common/components/show-card';
 import { DAY_NAME } from '@/common/constants/day-names';
 import { BUTTON_SIZE, BUTTON_TONE, CARD_SHAPE } from '@/common/constants/looks';
 import { formatCount } from '@/common/helpers/format';
-import { relOf } from '@/modules/explore/components/list-link';
+import { getLinkRel } from '@/modules/explore/components/list-link';
+import { ROW_GRID_CLASS } from '@/modules/explore/constants/page';
 import { exploreHref } from '@/modules/explore/helpers/address';
-import { cardWords, dayTitle, onlyDay } from '@/modules/explore/helpers/days';
-import { firstDay } from '@/modules/explore/helpers/filters';
-import type { DayListProps } from '@/modules/explore/types/components';
+import { findFirstDay } from '@/modules/explore/helpers/day-range';
+import { buildCardDateTexts, buildDayTitle, filterByDay } from '@/modules/explore/helpers/days';
+import type { DayListProps, DaySectionProps } from '@/modules/explore/types/components';
 import type { DayTitle } from '@/modules/explore/types/helpers';
 
-/** Events under the day they are on, because people ask what is on that day. */
-export const DayList = ({ filters, groups, now, without }: DayListProps) => {
-  return groups.map((group) => {
-    const { day, events, all } = group;
-    const shown = events.filter(({ id }) => id !== without);
-    if (shown.length === 0) {
+export const DayList = ({ filters, groups, now, hiddenEventId }: DayListProps) =>
+  groups.map((group) => {
+    const events = group.events.filter(({ id }) => id !== hiddenEventId);
+    if (events.length === 0) {
       return null;
     }
-    const title = dayTitle(group, now);
-    const whole = onlyDay(filters, day ?? firstDay(filters, Date.parse(now)), now);
     return (
-      <section key={day ?? 'now'} className="explore-day">
-        <DayHead {...title} />
-        <div className="min-w-0">
-          <ul className="grid gap-x-7 gap-y-8 lg:grid-cols-2">
-            {shown.map((event) => (
-              <li key={event.id} className={`min-w-0 ${shown.length === 1 ? 'lg:col-span-2' : ''}`}>
+      <DaySection
+        key={group.day ?? 'now'}
+        filters={filters}
+        group={group}
+        events={events}
+        now={now}
+      />
+    );
+  });
+
+const DaySection = ({ filters, group, events, now }: DaySectionProps) => {
+  const { day, totalCount } = group;
+  const title = buildDayTitle(group, now);
+  const dayFilters = filterByDay(filters, day ?? findFirstDay(filters, Date.parse(now)), now);
+  const isOnlyEvent = events.length === 1;
+  return (
+    <section className="explore-day">
+      <DayHeading {...title} />
+      <div className="min-w-0">
+        <ul className={ROW_GRID_CLASS}>
+          {events.map((event) => {
+            const { dateText, timeText } = buildCardDateTexts(event, group, now);
+            return (
+              <li key={event.id} className={`min-w-0 ${isOnlyEvent ? 'lg:col-span-2' : ''}`}>
                 <ShowCard
                   canSave
                   as="h4"
-                  shape={shown.length === 1 ? CARD_SHAPE.LARGE : CARD_SHAPE.LYING}
+                  shape={isOnlyEvent ? CARD_SHAPE.LARGE : CARD_SHAPE.LYING}
                   slug={event.store.slug}
                   event={event}
                   now={now}
-                  {...cardWords(event, group, now)}
+                  dateText={dateText}
+                  timeText={timeText}
                   storeName={event.store.name}
                 />
               </li>
-            ))}
-          </ul>
-          {all !== null && (
-            <ButtonLink
-              href={exploreHref(whole)}
-              rel={relOf(whole)}
-              tone={BUTTON_TONE.QUIET}
-              size={BUTTON_SIZE.SMALL}
-              className="mt-7"
-            >
-              {day === null ? 'See what else is on' : allOf(all, title.name)}
-            </ButtonLink>
-          )}
-        </div>
-      </section>
-    );
-  });
+            );
+          })}
+        </ul>
+        {totalCount !== null && (
+          <ButtonLink
+            href={exploreHref(dayFilters)}
+            rel={getLinkRel(dayFilters)}
+            tone={BUTTON_TONE.QUIET}
+            size={BUTTON_SIZE.SMALL}
+            className="mt-7"
+          >
+            {day === null ? 'See what else is on' : seeAllText(totalCount, title.name)}
+          </ButtonLink>
+        )}
+      </div>
+    </section>
+  );
 };
 
-/** "See all 8 on Saturday", and nobody says "on today". */
-const allOf = (all: number, day: string) =>
-  `See all ${formatCount(all)} ${day === DAY_NAME.TODAY || day === DAY_NAME.TOMORROW ? day.toLowerCase() : `on ${day}`}`;
+const DayHeading = ({ number, name, detail }: DayTitle) => (
+  <h3 className="explore-date">
+    {number && <span className="display text-[2.75rem] lg:text-[3.5rem]">{number}</span>}
+    <span className="leading-tight">
+      <span className={number ? 'font-bold' : 'display text-3xl'}>{name}</span>
+      <br />
+      <span className="text-[0.9375rem] font-normal text-mute">{detail}</span>
+    </span>
+  </h3>
+);
 
-const DayHead = ({ number, name, more }: DayTitle) => {
-  return (
-    <h3 className="explore-date">
-      {number && <span className="display text-[2.75rem] lg:text-[3.5rem]">{number}</span>}
-      <span className="leading-tight">
-        <span className={number ? 'font-bold' : 'display text-3xl'}>{name}</span>
-        <br />
-        <span className="text-[0.9375rem] font-normal text-mute">{more}</span>
-      </span>
-    </h3>
-  );
+const seeAllText = (totalCount: number, dayName: string): string => {
+  const isTodayOrTomorrow = dayName === DAY_NAME.TODAY || dayName === DAY_NAME.TOMORROW;
+  const dayText = isTodayOrTomorrow ? dayName.toLowerCase() : `on ${dayName}`;
+  return `See all ${formatCount(totalCount)} ${dayText}`;
 };
