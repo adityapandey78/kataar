@@ -3,12 +3,12 @@ import { SaveOnPoster } from '@/common/components/save-event';
 import { featuredEvent } from '@/common/helpers/featured-event';
 import { NothingFound } from '@/modules/explore/components/nothing-found';
 import { ResultList } from '@/modules/explore/components/result-list';
+import { LIST_ID } from '@/modules/explore/constants/page';
 import { findCityName } from '@/modules/explore/helpers/filters';
 import { chooseLayout } from '@/modules/explore/helpers/page-layout';
 import type { FoundEventsProps } from '@/modules/explore/types/components';
 
-const VISIBLE_HEADING_CLASS =
-  'mt-14 mb-5 text-2xl font-bold tracking-[-0.02em] lg:mt-24 lg:mb-7 lg:text-3xl';
+const VISIBLE_HEADING_CLASS = 'mt-20 mb-6 display text-[2.5rem] lg:mt-28 lg:mb-8 lg:text-[3.25rem]';
 
 export const FoundEvents = ({
   filters,
@@ -39,8 +39,8 @@ export const FoundEvents = ({
         />
       )}
       {hasList && (
-        <section aria-labelledby="events">
-          <h2 id="events" className={hasShelvesAbove ? VISIBLE_HEADING_CLASS : 'sr-only'}>
+        <section aria-labelledby={LIST_ID}>
+          <h2 id={LIST_ID} className={hasShelvesAbove ? VISIBLE_HEADING_CLASS : 'sr-only'}>
             {days ? 'Everything, by date' : 'Events'}
           </h2>
           <ResultList

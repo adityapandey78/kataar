@@ -169,3 +169,8 @@ Explore shows an organizer's events only after somebody at Kataar has said yes o
 
 Mutating requests accept an `Idempotency-Key` header: a retry with the same key and body returns the stored response
 instead of running twice.
+
+## Licence
+
+All rights reserved. The code is public so that people can read it, and it is not open source: nobody may copy, change, distribute or use it without written permission.
+The words that count are in [LICENSE](LICENSE).

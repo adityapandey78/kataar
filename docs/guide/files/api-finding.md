@@ -24,6 +24,7 @@ Explore: lists across all organizers, search, filters, shelves, suggestions, and
 | File | What it does |
 |---|---|
 | `filters.ts` | The names of the seven filters. Queries use them to leave out one filter while they count its choices |
+| `shelves.ts` | The numbers of the shelves: which ones a small city has, how long an event is new, and the currency of "Under ₹500" |
 
 ### `apps/api/src/modules/discover/controllers/`
 
@@ -45,7 +46,7 @@ Explore: lists across all organizers, search, filters, shelves, suggestions, and
 | `search-terms.ts` | Gives typed words their meaning: a city, a type, a category or plain text. The heart of the search |
 | `series.ts` | Chooses the one date that stands for a series, and counts how many other days or times there are |
 | `shelf-place.ts` | Explains to an organizer on which shelf an event stands, or why it does not. Reads this from the shelves themselves |
-| `shelf.ts` | The rules of a shelf: places left, two of one organizer, complete ones first, and no shelf below four events |
+| `shelf.ts` | The rules of a shelf: places left, two of one organizer, complete ones first, and no shelf below four events. Fills all of a page in turn, so that no event stands on two |
 | `suggestions.ts` | Finds the kinds and cities that fit what was typed, and counts them from the shared list of groups |
 
 ### `apps/api/src/modules/discover/dto/`
@@ -64,6 +65,7 @@ Explore: lists across all organizers, search, filters, shelves, suggestions, and
 | `list-order.ts` | The three orders of a list as SQL: soonest, price, newest. Each comes with its condition for "after the cursor" |
 | `on-explore.ts` | Says which events may be on Explore, and how a city, a period and a word are compared. Every query here uses it |
 | `search-conditions.ts` | Turns a whole question into conditions for the database, with each filter kept apart so that it can be left out |
+| `shelf-lists.ts` | What fits each shelf, as a condition for the database |
 | `visits.ts` | The rules about indoors, children and level, as a query asks them. The same rules for pages are in the shared `visit.ts` |
 
 ### `apps/api/src/modules/discover/repositories/`
@@ -73,7 +75,7 @@ Explore: lists across all organizers, search, filters, shelves, suggestions, and
 | `filter-counts.ts` | Counts all choices of all filters in one look at the events. Also counts festivals by month |
 | `listed-events.ts` | Reads one page of a list: one card per series, and a few of each day where every organizer has a turn |
 | `named.ts` | Finds events, performers and organizers by name, three of each, for the suggestions |
-| `shelf-candidates.ts` | Reads up to 20 events that could stand on a shelf, with three of one organizer at most, so that nobody crowds out the others |
+| `shelf-candidates.ts` | Reads up to 20 events for each shelf that could stand on it, with five of one organizer at most, so that nobody crowds out the others |
 
 ### `apps/api/src/modules/discover/services/`
 
@@ -88,7 +90,7 @@ Explore: lists across all organizers, search, filters, shelves, suggestions, and
 | `places-left.service.ts` | Counts sold and held places inside each organization, and remembers the word for 30 seconds in Valkey |
 | `response-cache.service.ts` | Keeps each answer for 15 seconds in the memory of the process, so that a crowd with one question costs one query |
 | `search-tally.ts` | Counts searches in memory and writes them every 10 seconds. Deletes the words after 90 days |
-| `shelves.service.ts` | Fills the shelves of a city: this weekend, picked, new this week, or elsewhere in India for a small one |
+| `shelves.service.ts` | Fills up to nine shelves of a place, or "Elsewhere in India" for a small one, with at most three questions to the database: how many there are, the language of the place, and the candidates of all shelves at once |
 | `suggestions.service.ts` | Answers while somebody types: nine suggestions at most, of kinds, cities, events, artists and organizers |
 
 ### `apps/api/src/modules/discover/types/`

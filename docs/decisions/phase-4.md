@@ -187,6 +187,7 @@ Scanning gets its permission with its feature (Phase 6).
   was theirs.
 - **Decision:** `/` asks one question, tickets or events. Each side then has its own header, menu and way of signing in,
   and one link back to that question. Selling to organizers moved to `/organizers`.
+- **Changed on 2026-12-26:** the buyers' header and footer also lead to `/organizers` (D30 in `phase-5.5.md`).
 
 ### D17. Explore reads across stores through one more policy
 - **Context:** row-level security shows a transaction one organization, and Explore needs what every store has on sale.

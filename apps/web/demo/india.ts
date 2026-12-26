@@ -18,9 +18,8 @@ export const indiaStores = (): DemoStore[] => {
   const taken = new Set<string>();
   const nextCity = citiesInTurn();
   let count = 0;
-  return ORGANIZERS.map(({ category, ...store }) => ({
-    ...store,
-    shows: TYPES_BY_CATEGORY[category].flatMap((type) =>
+  return [...Map.groupBy(ORGANIZERS, ({ category }) => category)].flatMap(([category, stores]) => {
+    const shows = TYPES_BY_CATEGORY[category].flatMap((type) =>
       Array.from({ length: EVENTS_PER_TYPE }, (_, nth): DemoShow => {
         const kind = KINDS[type];
         const name = kind.names[nth % kind.names.length]!;
@@ -37,8 +36,14 @@ export const indiaStores = (): DemoStore[] => {
           venueName: venueIn(city, kind.place, nth),
         };
       }),
-    ),
-  }));
+    );
+    return stores.map(({ person, name, slug }, i) => ({
+      person,
+      name,
+      slug,
+      shows: shows.filter((_, nth) => nth % stores.length === i),
+    }));
+  });
 };
 
 const citiesInTurn = () => {

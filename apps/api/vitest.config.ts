@@ -6,6 +6,8 @@ import { defineConfig } from 'vitest/config';
 const ALONE = {
   worker: ['test/worker.test.ts'],
   trust: ['test/trust.e2e.test.ts', 'test/figures.e2e.test.ts', 'test/places-back.e2e.test.ts'],
+  // Asks for every event there is, and would remember how many places those of the other files have left
+  india: ['test/all-of-india.e2e.test.ts'],
   // Each has a clock of its own, and there is one queue: the worker of the one would delete what the other sends
   videos: ['test/videos.e2e.test.ts', 'test/greetings.e2e.test.ts', 'test/make-video.test.ts'],
 };

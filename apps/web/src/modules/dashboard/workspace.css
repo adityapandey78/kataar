@@ -16,6 +16,8 @@
     --field: light-dark(#ffffff, #050406);
     --field-edge: inset 0 0 0 1px light-dark(#857d87, #6d6673);
     --shade: light-dark(rgb(40 25 30 / 0.28), rgb(0 0 0 / 0.65));
+    /* Of the logo, whose yellow is lost on a light page */
+    --band: light-dark(#0a090b, #ffb84d);
   }
   .workspace {
     display: flex;

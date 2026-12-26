@@ -1,7 +1,11 @@
 import type { SQL } from 'drizzle-orm';
 import type { DiscoverFilter } from '@/modules/discover/constants/filters.js';
 import type { DiscoverQueryDto } from '@/modules/discover/dto/discover-query.dto.js';
-import type { CursorPosition, RunningPosition } from '@/modules/discover/types/domain.js';
+import type {
+  CursorPosition,
+  RunningPosition,
+  ShelfCandidate,
+} from '@/modules/discover/types/domain.js';
 import type { SearchConditions } from '@/modules/discover/types/services.js';
 
 export interface PageRequest {
@@ -32,3 +36,15 @@ export interface TypedWords {
 }
 
 export type UsedFilter = [DiscoverFilter, SQL];
+
+/** A shelf can have several, such as one for each day of the weekend: an early Saturday would leave no candidates for Sunday. */
+export interface ShelfList {
+  shelf: ShelfCandidate['shelf'];
+  fits: SQL;
+}
+
+export interface CandidateOptions {
+  now: Date;
+  soldOut: string[];
+  limitCities: boolean;
+}

@@ -1,5 +1,5 @@
 'use client';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { syncBlankShimmer } from '@/common/helpers/blank-shimmer';
 import { INK_STRIP } from '@/common/helpers/poster-seed';
@@ -17,19 +17,20 @@ const findPageLink = (event: MouseEvent): HTMLAnchorElement | null => {
     return null;
   }
   const link = event.target.closest<HTMLAnchorElement>('a[href]');
-  const { origin, pathname } = window.location;
-  // A filter, or a jump within the page, answers by itself
-  const opensAnotherPage = link?.origin === origin && link.pathname !== pathname;
+  const { origin, pathname, search } = window.location;
+  // A jump within the page answers by itself, and so does a filter, which stops its press before it gets here
+  const opensAnotherPage =
+    link?.origin === origin && link.pathname + link.search !== pathname + search;
   return opensAnotherPage ? link : null;
 };
 
 /** Listens to the whole page, so that no link has to know about it. */
 export const NavigationIndicator = () => {
-  const pathname = usePathname();
+  const address = `${usePathname()}?${useSearchParams()}`;
   const [pressedLink, setPressedLink] = useState<HTMLAnchorElement | null>(null);
-  const [lastPathname, setLastPathname] = useState(pathname);
-  if (lastPathname !== pathname) {
-    setLastPathname(pathname);
+  const [lastAddress, setLastAddress] = useState(address);
+  if (lastAddress !== address) {
+    setLastAddress(address);
     setPressedLink(null);
   }
 

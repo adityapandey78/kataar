@@ -112,6 +112,13 @@ const rememberPayments = async (): Promise<void> => {
   }
 };
 await rememberPayments();
+const deliver = async ({ body, headers }: WebhookDelivery): Promise<void> => {
+  const answer = await fetch(`${API_URL}/v1/webhooks/razorpay`, { method: 'POST', body, headers });
+  if (!answer.ok) {
+    throw new Error(`The webhook was answered ${answer.status}`);
+  }
+};
+
 /** Payments whose refund stays on its way, so that there is one to look at. */
 const keepPending = new Set<string>();
 
@@ -167,10 +174,3 @@ void fillIndia(db, pay).catch((error: unknown) =>
   process.stderr.write(`Demo events: ${String(error)}\n`),
 );
 await crowd(BUYERS, pay);
-
-const deliver = async ({ body, headers }: WebhookDelivery): Promise<void> => {
-  const answer = await fetch(`${API_URL}/v1/webhooks/razorpay`, { method: 'POST', body, headers });
-  if (!answer.ok) {
-    throw new Error(`The webhook was answered ${answer.status}`);
-  }
-};

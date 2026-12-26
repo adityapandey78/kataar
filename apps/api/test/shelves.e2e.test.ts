@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
+import { mapValues } from 'es-toolkit';
 import type { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { indiaDay, type Json, type Shelves, startOfIndiaDay, weekendOf } from '@kataar/shared';
+import {
+  type ExploreAnswer,
+  indiaDay,
+  type Json,
+  type Shelves,
+  startOfIndiaDay,
+  weekendOf,
+} from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { publishedEvent, standingClub } from '@test/fixtures.js';
 import {
@@ -17,7 +25,6 @@ import {
 const HOUR_MS = 3_600_000;
 /** Other test files share the database, so this file's shows are all in cities of its own. */
 const JAIPUR = 'Jaipur-shelves';
-const SURAT = 'Surat-shelves';
 const KOCHI = 'Kochi-shelves';
 const INDORE = 'Indore-shelves';
 
@@ -35,14 +42,23 @@ describe('the shelves of Explore (e2e)', () => {
     {
       by = organizers[made++ % organizers.length]!,
       wentOnSale = '20 days',
+      priceMinor = 0,
+      typed = {},
       ...more
-    }: { by?: Organizer; wentOnSale?: string; endsAt?: string; salesEndAt?: string } = {},
+    }: {
+      by?: Organizer;
+      wentOnSale?: string;
+      priceMinor?: number;
+      typed?: Record<string, unknown>;
+      endsAt?: string;
+      salesEndAt?: string;
+    } = {},
   ) => {
     const shown = await publishedEvent(
       by.api,
       { ...standingClub(20), name: `${name} Hall`, city },
-      { name, startsAt: startsAt.toISOString(), ...more },
-      0,
+      { name, startsAt: startsAt.toISOString(), ...typed, ...more },
+      priceMinor,
     );
     await ownerQuery(
       'update events set published_at = $2::timestamptz - $3::interval where id = $1',
@@ -90,21 +106,6 @@ describe('the shelves of Explore (e2e)', () => {
   });
   afterAll(() => t.app.close());
 
-  it('has none for a city with a few events, and offers other cities instead', async () => {
-    const [saturday] = weekendOf(indiaDay(t.clock.now()));
-    for (let i = 0; i < 5; i++) {
-      await show(SURAT, `Small ${i}`, at(saturday!, 10 + i), { wentOnSale: '1 day' });
-    }
-    for (let i = 0; i < 5; i++) {
-      await show(`Else ${i}-shelves`, `Else ${i}`, at(saturday!, 0.1 + i / 100));
-    }
-    const { weekend, fresh, elsewhere } = await shelves(SURAT);
-    expect([weekend, fresh]).toEqual([null, []]);
-    // The database is shared, so others may stand there too
-    expect(elsewhere).toHaveLength(5);
-    expect(elsewhere.some(({ venue }) => venue.city === SURAT)).toBe(false);
-  });
-
   it('has the weekend by days, then what is new and does not stand there', async () => {
     const [saturday, sunday] = weekendOf(indiaDay(t.clock.now())) as [string, string];
     for (let i = 0; i < 5; i++) {
@@ -118,11 +119,24 @@ describe('the shelves of Explore (e2e)', () => {
       salesEndAt: at(sunday, 18).toISOString(),
     });
     for (let i = 0; i < 4; i++) {
-      await show(JAIPUR, `New ${i}`, at(sunday, 100 + i), { wentOnSale: '6 days' });
+      await show(JAIPUR, `New ${i}`, at(sunday, 100 + i), {
+        wentOnSale: '6 days',
+        priceMinor: 90_000,
+      });
     }
     await show(JAIPUR, 'Not New', at(sunday, 90), { wentOnSale: '8 days' });
 
-    const { weekend, fresh, elsewhere } = await shelves(JAIPUR);
+    // Four that fit each of the shelves for which a place needs more events
+    for (let i = 0; i < 4; i++) {
+      await show(JAIPUR, `Next ${i}`, at(saturday, 7 * 24 + 10 + i), {
+        priceMinor: 90_000,
+        typed: { type: 'fairs-and-markets', setting: 'outdoors', languages: ['mr'] },
+      });
+    }
+
+    const { weekend, fresh, elsewhere, nextWeekend, festivals, outdoors, inLanguage } =
+      await shelves(JAIPUR);
+    expect([nextWeekend, festivals, outdoors, inLanguage]).toEqual([[], [], [], null]);
     expect(weekend?.days.map(({ day, events }) => [day, names(events)])).toEqual([
       [saturday, ['Sat 0', 'Sat 1', 'Sat 2', 'Sat 3']],
       [sunday, ['Sun 0']],
@@ -195,11 +209,124 @@ describe('the shelves of Explore (e2e)', () => {
     expect((await shelves(KOCHI)).weekend!.days.some(({ day }) => day === sunday)).toBe(false);
   });
 
-  it('answers for all of India too', async () => {
-    const { weekend, elsewhere } = await shelves();
-    // Which events depends on what the other files put on sale
-    expect(elsewhere).toEqual([]);
-    expect(weekend === null || weekend.days.length > 0).toBe(true);
+  describe('in a city with enough events for all of them', () => {
+    const PUNE = 'Pune-shelves';
+    const HOUR_OF_DAY = 12;
+    /** With the booking fee, a buyer pays ₹499.99 for the first and ₹500.01 for the second. */
+    const [DEAREST_CHEAP, CHEAPEST_DEAR] = [48_290, 48_291];
+    /** Each event is of one kind only, so that a section shows whether its rule holds. */
+    const four = async (
+      name: string,
+      day: number,
+      typed: Record<string, unknown>,
+      { priceMinor = CHEAPEST_DEAR, ...more }: { priceMinor?: number; wentOnSale?: string } = {},
+    ) => {
+      for (let i = 0; i < 4; i++) {
+        await complete(
+          await show(PUNE, `${name} ${i}`, at(dayAfter(day), HOUR_OF_DAY + i), {
+            priceMinor,
+            typed,
+            ...more,
+          }),
+        );
+      }
+    };
+    const dayAfter = (days: number) =>
+      indiaDay(startOfIndiaDay(weekendOf(indiaDay(t.clock.now()))[0]!, days));
+
+    beforeAll(async () => {
+      await four('Sat', 0, { type: 'plays' });
+      await four('Cheap', 20, { type: 'plays' }, { priceMinor: DEAREST_CHEAP });
+      await four('Child', 21, { type: 'childrens-theatre' });
+      await four('Next', 7, { type: 'plays' });
+      await four('New', 22, { type: 'plays' }, { wentOnSale: '2 days' });
+      await four('Fair', 23, { type: 'fairs-and-markets' });
+      await four('Trek', 24, { type: 'treks', level: 'easy', weather: 'goes_ahead' });
+      await four('Marathi', 25, { type: 'plays', languages: ['mr', 'en'] });
+      await four('Hindi', 26, { type: 'plays', languages: ['hi'] });
+      await four('Picked', 27, { type: 'plays' });
+      await ownerQuery(
+        "update events set picked_at = now() where name like 'Picked %' and venue_id in (select id from venues where city = $1)",
+        [PUNE],
+      );
+      for (let i = 0; i < 10; i++) {
+        // Cheap enough, and without all that a shelf of a large city asks for
+        await show(PUNE, `Plain ${i}`, at(dayAfter(19), i), {
+          typed: { languages: i === 0 ? ['gu'] : [] },
+        });
+      }
+      const dollars = await show(PUNE, 'Dollars', at(dayAfter(18), HOUR_OF_DAY), {
+        priceMinor: 4_000,
+        typed: { type: 'plays' },
+      });
+      await ownerQuery("update ticket_types set currency = 'USD' where event_id = $1", [
+        dollars.event.id,
+      ]);
+      await complete(dollars);
+      await complete(
+        await show(PUNE, 'For Adults', at(dayAfter(18), HOUR_OF_DAY), {
+          priceMinor: CHEAPEST_DEAR,
+          typed: { type: 'plays', forChildren: true, minAge: 21 },
+        }),
+      );
+    }, 120_000);
+
+    it('has a section for each of them, and no event in two', async () => {
+      const { weekend, elsewhere, now: _, inLanguage, ...rows } = await shelves(PUNE);
+      const each = (name: string) => [0, 1, 2, 3].map((i) => `${name} ${i}`);
+      expect(weekend?.days.map(({ events }) => names(events))).toEqual([each('Sat')]);
+      expect(mapValues(rows, names)).toEqual({
+        picked: each('Picked'),
+        affordable: each('Cheap'),
+        forChildren: each('Child'),
+        nextWeekend: each('Next'),
+        fresh: each('New'),
+        festivals: each('Fair'),
+        outdoors: each('Trek'),
+      });
+      expect(inLanguage?.language).toBe('mr');
+      expect(names(inLanguage!.events)).toEqual(each('Marathi'));
+      expect(elsewhere).toEqual([]);
+    });
+
+    it.each([
+      ['Sat 0', 'weekend'],
+      ['Picked 0', 'picked'],
+      ['Cheap 0', 'affordable'],
+      ['Child 0', 'for_children'],
+      ['Next 0', 'next_weekend'],
+      ['New 0', 'fresh'],
+      ['Fair 0', 'festivals'],
+      ['Trek 0', 'outdoors'],
+      ['Marathi 0', 'in_language'],
+    ])('tells the organizer of "%s" that it stands on %s', async (name, shelf) => {
+      const [event] = await ownerQuery<{ id: string; org_id: string }>(
+        'select event.id, event.org_id from events event join venues on venues.id = venue_id where event.name = $1 and city = $2',
+        [name, PUNE],
+      );
+      const { api } = organizers.find(({ orgId }) => orgId === event!.org_id)!;
+      const answer = await api('GET', `/v1/events/${event!.id}/explore`);
+      expect(answer.json<Json<ExploreAnswer>>().place?.top).toEqual({ shelf, miss: null });
+    });
+
+    it('shows one that fits several in the first of them only', async () => {
+      await complete(
+        await show(PUNE, 'Fits All', at(dayAfter(0), HOUR_OF_DAY - 1), {
+          priceMinor: 10_000,
+          typed: { type: 'childrens-theatre', languages: ['mr'] },
+          wentOnSale: '1 day',
+        }),
+      );
+      const answer = await shelves(PUNE);
+      expect(names(answer.forChildren)).toEqual([
+        'Fits All',
+        'Child 0',
+        'Child 1',
+        'Child 2',
+        'Child 3',
+      ]);
+      expect(JSON.stringify(answer).split('"Fits All"')).toHaveLength(2);
+    });
   });
 
   it('has only what is left of the weekend on a Sunday', async () => {

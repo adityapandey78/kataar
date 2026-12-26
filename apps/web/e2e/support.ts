@@ -307,6 +307,18 @@ export const loseAnswerOnce = async (
   });
 };
 
+/** The narrowest phone that people still use. Nothing may stand beyond its edge. */
+export const fitsNarrowPhone = async (page: Page) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(360);
+};
+
+/** On a phone the name of a store needs the room of this link, and its footer leads there. */
+export const findWayToExplore = (page: Page) =>
+  page.getByRole('link', { name: /^(Explore|Ticketing by Kataar)$/ }).first();
+
 export const holdBackRequests = async (page: Page, url: string | RegExp): Promise<() => void> => {
   const { promise, resolve } = Promise.withResolvers<void>();
   await page.route(url, async (route) => {

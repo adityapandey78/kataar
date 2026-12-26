@@ -2,6 +2,7 @@
   "name": "@kataar/shared",
   "version": "0.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "sideEffects": false,
   "exports": "./src/index.ts",

@@ -48,14 +48,22 @@ export interface Discovery {
   now: Date;
 }
 
-/** By the rules that `/explore/how` tells everybody. A shelf that would be too short is not there. */
+/** By the rules that `/explore/how` tells everybody. A shelf that would be too short is not there. No event stands on two of them. */
 export interface Shelves {
   /** What begins on Saturday and on Sunday, a few of each. `events` is how many there are in all, and what runs over the weekend counts too. */
   weekend: { days: { day: string; events: DiscoveredEvent[] }[]; events: number } | null;
   /** Chosen by a person, never for money. What is over, sold out or off Explore leaves by itself. */
   picked: DiscoveredEvent[];
-  /** Went on sale in the last seven days, and does not stand above. */
+  /** Has a ticket for ₹500 or less, with the booking fee. */
+  affordable: DiscoveredEvent[];
+  forChildren: DiscoveredEvent[];
+  nextWeekend: DiscoveredEvent[];
+  /** Went on sale in the last seven days. */
   fresh: DiscoveredEvent[];
+  festivals: DiscoveredEvent[];
+  outdoors: DiscoveredEvent[];
+  /** The one that most events of the city name, after English and Hindi. Null for all of India. */
+  inLanguage: { language: Language; events: DiscoveredEvent[] } | null;
   elsewhere: DiscoveredEvent[];
   now: Date;
 }
@@ -77,7 +85,7 @@ export interface ShelfPlace {
 export interface ExplorePlace {
   /** By our name for it. Null: its venue names none. */
   city: string | null;
-  /** At the top of the city's page. Null: it fits no shelf at the moment. */
+  /** The shelf on the city's page that it stands on, or comes closest to. Null: it fits no shelf at the moment. */
   top: ShelfPlace | null;
 }
 

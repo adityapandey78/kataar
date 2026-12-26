@@ -1,46 +1,101 @@
-import Link from 'next/link';
-import type { ReactNode } from 'react';
-import { DISCOVER_SORT } from '@kataar/shared';
-import { ShowCard } from '@/common/components/show-card';
-import { CARD_SHAPE } from '@/common/constants/looks';
-import { dayParts, rangeInWords } from '@/common/helpers/calendar';
-import { formatCount } from '@/common/helpers/format';
+import { SHELF_NAME } from '@kataar/shared';
+import { SHELF_TITLES } from '@/common/constants/shelf-titles';
+import { rangeInWords } from '@/common/helpers/calendar';
+import { languageName } from '@/common/helpers/languages';
+import { LeadRow, LineList, PosterRow } from '@/modules/explore/components/event-rows';
+import { Shelf } from '@/modules/explore/components/shelf';
+import { TileShelf } from '@/modules/explore/components/tile-shelf';
+import { WeekendShelf } from '@/modules/explore/components/weekend-shelf';
 import { NAMED_DAY } from '@/modules/explore/constants/filters';
+import { EVENT_LINE } from '@/modules/explore/constants/page';
+import { SHELF_FILTERS } from '@/modules/explore/constants/shelves';
 import { exploreHref } from '@/modules/explore/helpers/address';
-import { dateTextOnDay } from '@/modules/explore/helpers/days';
+import { toDayRange } from '@/modules/explore/helpers/day-range';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { PICKED_DESCRIPTION } from '@/modules/explore/helpers/title';
-import type { WeekendShelfProps } from '@/modules/explore/types/components';
-import type { Filters, ShelvesAnswer } from '@/modules/explore/types/explore';
-import type { FoundEvent } from '@/modules/explore/types/helpers';
+import type { NamedShelfProps, TopShelvesProps } from '@/modules/explore/types/components';
+import type { ShelvesAnswer } from '@/modules/explore/types/explore';
 
-export const TopShelves = ({
-  filters,
-  shelves: { weekend, picked, fresh, now },
-}: {
-  filters: Filters;
-  shelves: ShelvesAnswer;
-}) => (
-  <>
-    {weekend && <WeekendShelf filters={filters} weekend={weekend} now={now} />}
-    {picked.length > 0 && (
-      <Shelf
-        title="Picked by Kataar"
+/** `/explore/how` speaks of "from the top of the page to its end", and `fillShelves` of the API fills them so. No two that look the same stand one after the other. */
+export const TopShelves = ({ filters, shelves, counts }: TopShelvesProps) => {
+  const { weekend, picked, affordable, forChildren, nextWeekend, now } = shelves;
+  return (
+    <>
+      {weekend && <WeekendShelf filters={filters} weekend={weekend} now={now} />}
+      <NamedShelf
+        name={SHELF_NAME.PICKED}
         subtitle={PICKED_DESCRIPTION}
-        href={exploreHref({ ...filters, picked: true })}
-        linkText="See the list"
+        filters={filters}
+        events={picked}
       >
-        <EventRow events={picked} now={now} />
-      </Shelf>
-    )}
-    {fresh.length > 0 && (
+        <LeadRow events={picked} now={now} />
+      </NamedShelf>
+      <NamedShelf
+        name={SHELF_NAME.AFFORDABLE}
+        subtitle="The cheapest ticket, with the booking fee already in it"
+        filters={filters}
+        events={affordable}
+      >
+        <LineList events={affordable} line={EVENT_LINE.PRICE} />
+      </NamedShelf>
+      {counts && <TileShelf filters={filters} counts={counts} />}
+      <NamedShelf
+        name={SHELF_NAME.FOR_CHILDREN}
+        subtitle="Made for them. You may enjoy it too."
+        filters={filters}
+        events={forChildren}
+      >
+        <PosterRow events={forChildren} now={now} />
+      </NamedShelf>
+      <NamedShelf
+        name={SHELF_NAME.NEXT_WEEKEND}
+        subtitle={rangeInWords(toDayRange(NAMED_DAY.NEXT_WEEKEND, Date.parse(now)))}
+        filters={filters}
+        events={nextWeekend}
+      >
+        <LineList events={nextWeekend} line={EVENT_LINE.DAY} />
+      </NamedShelf>
+      <LaterShelves filters={filters} shelves={shelves} />
+    </>
+  );
+};
+
+const LaterShelves = ({
+  filters,
+  shelves: { fresh, festivals, outdoors, inLanguage, now },
+}: Pick<TopShelvesProps, 'filters' | 'shelves'>) => (
+  <>
+    <NamedShelf
+      name={SHELF_NAME.FRESH}
+      subtitle="Went on sale in the last 7 days"
+      filters={filters}
+      events={fresh}
+    >
+      <PosterRow events={fresh} now={now} />
+    </NamedShelf>
+    <NamedShelf
+      name={SHELF_NAME.FESTIVALS}
+      subtitle="Book the train before it is full"
+      filters={filters}
+      events={festivals}
+    >
+      <LineList events={festivals} line={EVENT_LINE.DATE} />
+    </NamedShelf>
+    <NamedShelf
+      name={SHELF_NAME.OUTDOORS}
+      subtitle="Treks, runs and more"
+      filters={filters}
+      events={outdoors}
+    >
+      <PosterRow events={outdoors} now={now} />
+    </NamedShelf>
+    {inLanguage && (
       <Shelf
-        title="New this week"
-        subtitle="Went on sale in the last 7 days"
-        href={exploreHref({ ...filters, sort: DISCOVER_SORT.NEW })}
-        linkText="See the newest"
+        title={`In ${languageName(inLanguage.language)}`}
+        subtitle="Where nobody has to translate"
+        href={exploreHref({ ...filters, language: inLanguage.language })}
       >
-        <EventRow events={fresh} now={now} />
+        <LineList events={inLanguage.events} line={EVENT_LINE.DATE} />
       </Shelf>
     )}
   </>
@@ -54,94 +109,17 @@ export const OtherCitiesShelf = ({ shelves: { elsewhere, now } }: { shelves: She
       href={exploreHref(NO_FILTERS)}
       linkText="See every city"
     >
-      <EventRow events={elsewhere} now={now} />
+      <PosterRow events={elsewhere} now={now} />
     </Shelf>
   );
 
-const WeekendShelf = ({
-  filters,
-  weekend: { days, events: eventCount },
-  now,
-}: WeekendShelfProps) => (
-  <Shelf
-    title="This weekend"
-    subtitle={rangeInWords({ from: days[0]!.day, to: days.at(-1)!.day })}
-    href={exploreHref({ ...filters, when: NAMED_DAY.WEEKEND })}
-    linkText={`See all ${formatCount(eventCount)}`}
-  >
-    <div className={`grid gap-x-14 gap-y-9 ${days.length > 1 ? 'lg:grid-cols-2' : ''}`}>
-      {days.map(({ day, events }) => (
-        <section key={day} className="min-w-0">
-          <DayHeading day={day} />
-          <ul className="explore-weekend">
-            {events.map((event, index) => (
-              <li key={event.id} className="min-w-0">
-                <ShowCard
-                  canSave
-                  as="h4"
-                  shape={index === 0 ? CARD_SHAPE.STANDING : CARD_SHAPE.BESIDE}
-                  slug={event.store.slug}
-                  event={event}
-                  now={now}
-                  dateText={dateTextOnDay(event, day, now)}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-  </Shelf>
-);
-
-const DayHeading = ({ day }: { day: string }) => {
-  const { date, weekday, month } = dayParts(day);
-  return (
-    <h3 className="mb-4 flex items-baseline gap-2.5">
-      <span className="display text-[2.5rem] lg:text-[3.25rem]">{weekday}</span>
-      <span className="font-semibold text-mute">
-        {date} {month}
-      </span>
-    </h3>
+const NamedShelf = ({ name, subtitle, filters, events, children }: NamedShelfProps) =>
+  events.length > 0 && (
+    <Shelf
+      title={SHELF_TITLES[name]}
+      subtitle={subtitle}
+      href={exploreHref({ ...filters, ...SHELF_FILTERS[name] })}
+    >
+      {children}
+    </Shelf>
   );
-};
-
-const EventRow = ({ events, now }: { events: FoundEvent[]; now: string }) => (
-  <ul className="explore-row">
-    {events.map((event) => (
-      <li key={event.id} className="min-w-0">
-        <ShowCard canSave slug={event.store.slug} event={event} now={now} />
-      </li>
-    ))}
-  </ul>
-);
-
-const Shelf = ({
-  title,
-  subtitle,
-  href,
-  linkText,
-  children,
-}: {
-  title: string;
-  subtitle: string;
-  href: string;
-  linkText: string;
-  children: ReactNode;
-}) => (
-  <section aria-label={title} className="mt-12 first:mt-8 lg:mt-20 lg:first:mt-12">
-    <div className="mb-5 flex items-end justify-between gap-5 lg:mb-7">
-      <div>
-        <h2 className="text-2xl font-bold tracking-[-0.02em] lg:text-3xl">{title}</h2>
-        <p className="mt-1 text-mute">{subtitle}</p>
-      </div>
-      <Link
-        href={href}
-        className="shrink-0 py-2 font-semibold underline decoration-2 underline-offset-4"
-      >
-        {linkText}
-      </Link>
-    </div>
-    {children}
-  </section>
-);

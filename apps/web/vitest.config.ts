@@ -7,5 +7,5 @@ process.env.TZ = 'America/Los_Angeles';
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('src', import.meta.url)) } },
   // What a passing test puts into the console is what it asked for
-  test: { include: ['src/**/__test__/*.spec.ts'], silent: 'passed-only' },
+  test: { include: ['{src,demo}/**/__test__/*.spec.ts'], silent: 'passed-only' },
 });

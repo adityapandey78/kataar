@@ -450,8 +450,9 @@ keyboard to the first new entry, and the foot of the page can be reached.
 
 ### D20. The city page: shelves that nobody bought, and a list by day
 - **Decision (2026-12-25):** what is on in a city opens with "This weekend", a column for each day, and "New this week". Below them stands everything, under its day. Both shelves follow rules that anybody can read on `/explore/how`. Nobody pays for a place on them. A third shelf, for what a person at Kataar has picked, came with D25.
+- **Changed on 2026-12-26:** there are more shelves, up to ten sections, and no event stands on two of them (D29). The rules below stay.
 - **The rules of a shelf** (`modules/discover/domain/shelf.ts`): it has places left, soonest first, two of one organizer at most, and nothing with fewer than four events. In a place with 50 events or more it needs a poster, an address and a description of 100 characters. Below that those only go first, so a small city is not left without a shelf.
-  Of one organizer, and for "Elsewhere in India" of one city, three at most are even looked at. Otherwise somebody with 22 good events at midnight would leave no candidates for anybody else.
+  Of one organizer, and on a shelf for all of India of one city, five at most are even looked at. Otherwise somebody with 22 good events at midnight would leave no candidates for anybody else.
 - **Which page a city gets** depends on how much is on, so a small city never looks like an empty large one:
 
 | Events | The page |
@@ -466,7 +467,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **All choices are counted in one look at the events** (`count` in `discover.service.ts`), and a card's columns are read only for the events of the page. Measured with 10,000 events on sale, before and after, median of nine: all of India 326 and 172 ms, one city 219 and 150 ms, a search 353 and 187 ms, by price 432 and 199 ms, shelves 99 and 98 ms. Half of what is left is the row security of prices and venues, asked for every event. So D6's limit of 150 ms for one in twenty is passed at 10,000 events, and its table has to stand before that.
 - **"Price" and "Language"** offer only what exists here, counted as if the filter were not set: otherwise the one that is chosen would be the only one left. The types of a category stand as words above its list once two of them have three events.
 - **A category has a drawing,** made of the strokes of the queue (`modules/explore/helpers/drawing.ts`): a sound level for music, a ridge for outdoors. Each stroke is an element of its own and moves into the shape the way the thing does: a smile spreads, a curtain opens. It plays when a category is opened and not for a filter, and with reduced motion it stands still. It carries no meaning, stands next to no number, and never on an event, an order or in the waiting room, where the strokes are people.
-- **Changed from the mock-up:** the row of categories (D19) stays, at the owner's word, in place of the tiles "What are you in the mood for?".
+- **Changed from the mock-up:** the row of categories (D19) stays, at the owner's word, in place of the tiles "What are you in the mood for?". D29 brings tiles back, further down and with numbers.
 - **Limits:** two organizations of one person count as two organizers on a shelf, if Kataar has said yes to both (D21).
 - **Alternative:** a shelf "Popular". It feeds itself: what stands there sells, and what sells stands there.
 
@@ -677,6 +678,33 @@ keyboard to the first new entry, and the foot of the page can be reached.
   Safari and Firefox would first ask the API whether that header is allowed, and it is not. And a change without a body sends `{}`, because axios would call it a form.
 - **What stays on `fetch`:** the sign-in library, which sends by itself.
 - **Cost:** axios is about 22 KB compressed that every visitor downloads once.
+
+### D29. More reasons to go out: ten sections, none of which says the same twice
+- **Decision (2026-12-26):** the owner asked for at least six or seven ways into the events while somebody scrolls. Explore has eleven, of which a city shows ten at most and all of India nine, each an answer to a question that people really ask: when am I free ("This weekend", "Next weekend"), what does it cost ("Under ₹500"),
+  who comes along ("For children"), where ("By city", "Elsewhere in India"), what ("By kind", "Festivals", "Under the open sky"), in which language ("In Marathi"), what is new ("New this week"), and what somebody recommends ("Picked by Kataar").
+- **No event stands on two shelves** (`fillInTurn` in `domain/shelf.ts`). Otherwise a free play for children on Saturday would be in four of them, and the page would look full of the same thing. What a person picked is placed first, then what there is little of (for children), then the others from the top of the page to its end.
+  "See all" leads to the whole list, so nothing is hidden by it.
+- **How many a place gets** follows how much is on: none below 8 events, all of them from 50. In between five: "This weekend", "Picked by Kataar", "Under ₹500", "For children" and "New this week". The others would find too little. With 20 events more shelves would only say again what the list below says.
+- **"Under ₹500" is what somebody pays,** booking fee included (D36 in `phase-5.md`), and free events are in it. The limit is turned back into the organizer's price before the question goes to the database, so it is asked of the column and not worked out for each row.
+- **"By city" and "By kind" are counted, not chosen:** the answer of the list has the numbers already (`counts`), so they cost no request. By the number of events, never by what sells: that would feed itself, like "Popular" (D20). Eight tiles at most, none below three events.
+- **The language is that of the place** (`findLocalLanguage`): the one most events here are in, besides Hindi and English. So no table says which city speaks what.
+- **Three looks and not ten rows of posters:** posters, one large event over a row of them, and lines with a stub in the event's own ink. Rows of the same posters all look like one long list.
+- **Every shelf has an address,** the one its "See all" leads to. No new kind of page came with them.
+- **Measured** with 10,000 events on sale: `docs/benchmarks/phase-5.5.md`. All of India takes 168 ms at the first question and nothing for the next 15 seconds. That is over D6's 150 ms, as lists of all of India were before. Its table is still what comes first at 10,000 events.
+- **Considered:** "Popular" and "Selling fast" (they feed themselves), "Near you" (it asks for somebody's place before it has given anything), "For you" (D20 promises everybody the same order), "Tonight" (four events tonight in one city are rare today, and "Today" is one press away).
+- **Not for children:** what is for adults only (from 18), whatever its organizer says. Not "Under ₹500": a price in another currency. Not "By city": a city that only an organizer has heard of, because its name would stand in large letters under ours.
+- **Limits:** the numbers (₹500, eight tiles, from 50 events on) are guesses. Look at them after a month of real cities.
+  "Under ₹500" reads the cheapest price and not whether that kind of ticket is left: places are counted for a whole event. Batches that are full are passed over. `/explore/how` says so. What replaces it: counting places by ticket type for the 20 candidates of this shelf.
+- **Proven by:** `shelf.spec.ts`, `shelf-place.spec.ts`, `shelves.e2e.test.ts` and `all-of-india.e2e.test.ts` in the API, `event-line.spec.ts`, `tiles.spec.ts` and `page-layout.spec.ts` on the website, and `explore.spec.ts` in the browser.
+
+### D30. One logo, one header, one footer
+- **Decision (2026-12-26):** the logo is a K whose strokes are a stage curtain, opening on a yellow band. It is drawn as SVG in `common/components/logo.tsx`: `Mark` is the K alone, for a phone, the organizers' pages and the tab, and `Logo` has the name. The name is drawn too, so it looks the same before the typeface is there.
+- **This changes D16 of `phase-4.md`,** which had one way across, the first page. The two sides still have their own header, menu and way of signing in.
+- **The header keeps its few words.** New is "Sell tickets" for whoever is not signed in, on a wide screen. In a checkout the header leads nowhere else. The small footer still does: whoever has read past the button to pay is not being pulled away. In a store the store's name stands where the logo would be: it is their house.
+- **The footer** of our own pages is the lower half of a ticket. It has three lists (going out, putting on a show, Kataar), says why the prices are the real ones, and holds the switch for sounds. A store's footer has only our K and "Ticketing by Kataar".
+  The dashboard has one line with the K and two links.
+- **No links to pages that do not exist.** Privacy, terms and a contact address come with steps 10 and 18 in `phase-8.md`, before the first real sale.
+- **Proven by:** `explore.spec.ts`, `outings.spec.ts` and `asking.spec.ts` in the browser, which find their way through the header.
 
 ## 5. Order of work
 

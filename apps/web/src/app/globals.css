@@ -303,13 +303,22 @@
   }
 
   /* A pressed link, until the next page stands. The house lights go down on the posters beside the one that was chosen. */
-  a[data-going]:not(.btn, .poster-link, .stub-link, .shell-place, .tabs a) {
+  a[data-going]:not(
+      .btn,
+      .poster-link,
+      .explore-line,
+      .explore-tile,
+      .stub-link,
+      .shell-place,
+      .tabs a
+    ) {
     opacity: 0.6;
   }
   .poster-link {
     transition: opacity 200ms ease;
   }
-  main:has(.poster-link[data-going]) .poster-link:not([data-going]) {
+  main:has(:is(.poster-link, .explore-line, .explore-tile)[data-going])
+    :is(.poster-link, .explore-line, .explore-tile):not([data-going]) {
     opacity: 0.4;
   }
   /* And if that takes a while, the inks for the next sheet, on the edge where a press has them. Always there, whatever was pressed. */
@@ -509,6 +518,22 @@
     inset: -2px calc(var(--notch) + 7px) auto;
     height: 4px;
     background: radial-gradient(circle, var(--color-canvas) 1.8px, #0000 2.2px) 0 0 / 9px 4px round;
+  }
+
+  .site-footer-link {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    padding-block: 0.5rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .site-footer-link:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+    }
   }
 
   /* One pass of light when a ticket arrives */

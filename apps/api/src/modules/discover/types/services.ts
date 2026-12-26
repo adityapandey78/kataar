@@ -1,6 +1,9 @@
 import type { SQL } from 'drizzle-orm';
+import type { Language } from '@kataar/shared';
 import type { DiscoverFilter } from '@/modules/discover/constants/filters.js';
+import type { CandidateRow } from '@/modules/discover/repositories/shelf-candidates.js';
 import type { SearchRecord } from '@/modules/discover/types/domain.js';
+import type { ShelfList } from '@/modules/discover/types/repositories.js';
 
 export interface EventCapacity {
   id: string;
@@ -32,4 +35,13 @@ export interface Figures {
   searches: SearchReport;
   listings: { listed: number; whole: number };
   words: { word: string; events: number }[];
+}
+
+export interface ShelfCandidates {
+  /** On Explore in this place. */
+  total: number;
+  weekendTotal: number;
+  language: Language | null;
+  lists: ShelfList[];
+  rows: CandidateRow[];
 }

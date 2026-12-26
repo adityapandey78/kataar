@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import { Logo } from '@/common/components/logo';
 import { Poster } from '@/common/components/poster';
 import { KEYBOARD_KEY } from '@/common/constants/keyboard';
 import { ROUTE } from '@/common/constants/routes';
@@ -58,12 +59,8 @@ const OpeningHeader = () => {
   const organization = findOrganization(visitor);
   return (
     <header className="mx-auto flex w-full max-w-[90rem] items-center justify-between gap-4 px-5 pt-5 lg:px-12 lg:pt-8">
-      <Link
-        href="/"
-        aria-label="Kataar"
-        className="flex min-h-11 items-center gap-2.5 text-[1.75rem] leading-none"
-      >
-        <span className="display">Kataar</span>
+      <Link href="/" aria-label="Kataar" className="flex min-h-11 items-center gap-3">
+        <Logo className="h-7 lg:h-8" />
         <span lang="hi" aria-hidden className="font-display text-[1.5rem] max-sm:hidden">
           कतार
         </span>

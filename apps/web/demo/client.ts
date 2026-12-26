@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { CHECK_HEADER } from '@kataar/shared';
+import { CHECK_HEADER, SHIELD_ERROR } from '@kataar/shared';
+import { forgetSolvedChecks } from '../../api/test/fakes/local-database.ts';
 import { solvedCheck } from '../../api/test/fakes/turnstile.ts';
 
 export const MAIL_URL = 'http://localhost:8030';
@@ -42,7 +43,12 @@ export class Person {
       return this.call(path, data, method);
     }
     if (!response.ok) {
-      throw new Error(`${method} ${path} answered ${response.status}: ${await response.text()}`);
+      const answer = await response.text();
+      if (answer.includes(SHIELD_ERROR.CHECK_FAILED)) {
+        await forgetSolvedChecks();
+        return this.call(path, data, method);
+      }
+      throw new Error(`${method} ${path} answered ${response.status}: ${answer}`);
     }
     const set = response.headers.getSetCookie().map((value) => value.split(';')[0]);
     if (set.length > 0) {

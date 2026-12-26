@@ -34,7 +34,7 @@ Point 8 changes one sentence of the listing check. In a small city "because it h
 
 ## 3. How it hangs together
 
-**The header does not change.** Name, Explore, My tickets, Sign in, as in `shell.tsx`. No menu, no city in the header, no bar at the bottom of the phone. The choice of what, where and when lives in the title, because it belongs to the page and to its address.
+**The header hardly changes.** Logo, Explore, My tickets, Sign in, and for visitors on a wide screen "Sell tickets", as in `shell.tsx`. No menu, no city in the header, no bar at the bottom of the phone. The choice of what, where and when lives in the title, because it belongs to the page and to its address.
 
 | Part of the title | What it opens | Address |
 |---|---|---|
@@ -56,7 +56,7 @@ What has to be kept on the way back: the address, the scroll position, the days 
 - After a choice the device remembers it, and Explore leads to that city. A link to another city shows that city and changes nothing that is remembered.
 - We never guess from the network or ask for the location on arrival. A wrong guess hides every event that the visitor could go to.
 
-**Search** stands under the title, on every list from 8 events. On a phone it stays at the top while scrolling, with "Filters" beside it. That is one row of about 68 px, where today two rows take about 132 px.
+**Search** stands under the title, on every list from 8 events. It stays at the top while scrolling, with "Filters" beside it (since D29 also on a wide screen). That is one row of about 68 px, where today two rows take about 132 px.
 - Before typing: "Try" with This weekend, Free, Stand-up, Treks.
 - While typing, in this order: kinds of events, cities, events with a small poster, organizers, and last "Search for "{word}"". At most 3 of each, 9 in all.
 - A kind without events is still suggested, with "Nothing on right now". It says that we understood.
@@ -80,7 +80,7 @@ No search, no filters, no tiles, no shelf. Nothing on the page is empty, and not
 | # | Block | Phone | Wide | Shown from |
 |---|---|---|---|---|
 | 1 | Title and "50 events in Pune, soonest first." | 2 or 3 rows | 1 row | 1 |
-| 2 | Search and Filters | Stays at the top | Stands still | 8, filters from 12 |
+| 2 | Search and Filters | Stays at the top | Stays at the top too, since D29 | 8, filters from 12 |
 | 3 | **This weekend**, two days | Two rows of posters to push, 200 px wide | Two columns. First poster large, three small ones beside it | 4 events in the two days |
 | 4 | Ways in: 7 fullest categories and "All" | 2 in a row | 4 in a row | 8 events |
 | 5 | New this week | One row to push | 5 in a row | 4 that are not above |

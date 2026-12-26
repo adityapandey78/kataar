@@ -5,6 +5,7 @@ import { PERMISSION } from '@kataar/shared';
 import { BlankText } from '@/common/components/blank-text';
 import { ButtonLink } from '@/common/components/button';
 import { Calendar, People, Plus, Poster, Receipt, Rupee } from '@/common/components/icons';
+import { Mark } from '@/common/components/logo';
 import { Tabs } from '@/common/components/tabs';
 import { BUTTON_SIZE } from '@/common/constants/looks';
 import { ROUTE } from '@/common/constants/routes';
@@ -28,7 +29,8 @@ export const TopBar = () => {
       >
         Skip to content
       </a>
-      <Link href={ROUTE.DASHBOARD} className={NAME}>
+      <Link href={ROUTE.DASHBOARD} className={`${NAME} gap-3`}>
+        <Mark className="h-6 shrink-0 max-lg:hidden" />
         <span data-cut="" className="truncate py-1">
           {active.name}
         </span>

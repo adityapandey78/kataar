@@ -1,4 +1,5 @@
 'use client';
+import { Logo } from '@/common/components/logo';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
@@ -30,7 +31,10 @@ export const FirstPage = ({ demo }: { demo: DemoPeople | null }) => {
 
   return (
     <main className="first">
-      <p className="display text-[1.75rem] leading-none lg:text-[2rem]">Kataar</p>
+      <p>
+        <Logo className="h-7 lg:h-8" />
+        <span className="sr-only">Kataar</span>
+      </p>
       <h1 className="display first-question">What brings you here?</h1>
       <div className="first-choices">
         <SideChoice

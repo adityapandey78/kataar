@@ -14,7 +14,7 @@ import {
   SLOW_HANDS_SHOWS,
   THIRD_BELL_SHOWS,
 } from './shows.ts';
-import { tellVisitors } from './visits.ts';
+import { pickSome, tellVisitors } from './visits.ts';
 
 type Database = ReturnType<typeof openLocalDatabase>;
 
@@ -209,9 +209,6 @@ export const fillIndia = async (db: Database, pay: Pay): Promise<void> => {
     // Slowly: all pages of the website share the requests a minute that this computer has
     await openStore(db, owner, store, missing, pay, [], PAUSE_MS);
     await publishOverTime(db, store.slug);
-    if (!(await hasPassword(db, owner))) {
-      await owner.setPassword();
-    }
   }
   await tellBuyers(
     db,
@@ -234,6 +231,10 @@ export const fillIndia = async (db: Database, pay: Pay): Promise<void> => {
       6,
     );
   }
+  await pickSome(
+    db,
+    indiaStores().map(({ slug }) => slug),
+  );
   await db.query('analyze');
 };
 

@@ -13,6 +13,7 @@ import {
   changeTitleWord,
   createShowOnSale,
   findTitleWord,
+  fitsNarrowPhone,
 } from '@e2e/support';
 
 /** Every other test puts events on sale too, and Explore shows them all. */
@@ -327,6 +328,86 @@ test('a city with a few events opens with the next one, and goes on with other c
   await expect(page.getByRole('searchbox', { name: 'Search' })).toBeVisible();
 });
 
+test('a town has a section for each reason to go out, no event stands in two of them, and all lead to their list', async ({
+  page,
+  isMobile,
+}) => {
+  const city = own('Town');
+  const kinds = [
+    { type: 'garba', name: 'Circle' },
+    { type: 'stand-up', name: 'Joke' },
+    { type: 'poetry-and-storytelling', name: 'Word' },
+    { type: 'plays', name: 'Play' },
+  ] as const;
+  const day = (nth: number) => `2030-01-1${nth}T14:30:00.000Z`;
+  await Promise.all(
+    kinds.map(({ type, name }, nth) =>
+      createShowOnSale({
+        city,
+        type,
+        free: true,
+        name: `${name} 0`,
+        startsAt: day(nth),
+        visit: { forChildren: true },
+        otherEvents: [1, 2].map((other) => ({ name: `${name} ${other}`, startsAt: day(nth + 4) })),
+      }),
+    ),
+  );
+  await page.goto(`/explore?${new URLSearchParams({ city })}`);
+  const section = (name: string) => page.getByRole('region', { name });
+  const namesIn = (name: string) => section(name).getByRole('heading', { level: 3 });
+  await expect(namesIn('For children')).toHaveCount(5);
+  // A phone leaves the last ones to "See all"
+  const cheap = section('Under ₹500').getByRole('link', { name: /^Free, / });
+  await expect(cheap).toHaveCount(isMobile ? 4 : 6);
+  const shown = [
+    ...(await namesIn('For children').allTextContents()),
+    ...(await namesIn('Under ₹500').allTextContents()),
+  ];
+  expect(new Set(shown).size).toBe(shown.length);
+  const titles = page.getByRole('main').getByRole('heading', { level: 2 });
+  const known = ['Under ₹500', 'By kind', 'For children', 'Everything, by date'];
+  const inOrder = (await titles.allTextContents()).filter((title) => known.includes(title));
+  expect(inOrder).toEqual(known);
+  await fitsNarrowPhone(page);
+
+  await section('By kind').getByRole('link', { name: 'Plays 3 events' }).click();
+  await expect(page).toHaveURL(/type=plays/);
+  await expect(page.getByText('3 events, soonest first')).toBeVisible();
+  await page.goBack();
+  await section('Under ₹500').getByRole('link', { name: 'See all Under ₹500' }).click();
+  await expect(page.getByText('12 events, soonest first')).toBeVisible();
+  await expect(page).toHaveURL(/price=500/);
+  await expect(section('Under ₹500')).toHaveCount(0);
+
+  await page.goBack();
+  await page.getByRole('link', { name: 'Everything, by date' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Everything, by date' })).toBeInViewport();
+});
+
+test('the header leads to the organizers whoever is not signed in, and leads nobody away who is paying', async ({
+  page,
+  isMobile,
+}) => {
+  const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
+  const sell = links.filter({ hasText: 'Sell tickets' });
+  await page.goto('/explore');
+  // A phone has no room for it, and its footer has the same link
+  await expect(sell).toHaveCount(isMobile ? 0 : 1);
+  await expect(links.filter({ hasText: 'Explore' })).toHaveAttribute('aria-current', 'page');
+
+  const show = await createShowOnSale({ free: true });
+  await openEventSignedIn(page, show);
+  await page.goto('/explore');
+  // No "Sell tickets" for somebody who is signed in
+  await expect(links.filter({ hasText: /tickets/i })).toHaveText(/^My tickets$/i);
+  await page.goto(show.path);
+  await holdSeat(page, 'A', 1);
+  await expect(page.getByRole('button', { name: 'Get tickets' })).toBeVisible();
+  await expect(links).toHaveCount(0);
+  await expect(page.getByRole('contentinfo').getByRole('link')).toHaveText('Ticketing by Kataar');
+});
+
 test('a larger city opens with the weekend, and a full day leads to a list of its own', async ({
   page,
 }) => {
@@ -356,7 +437,7 @@ test('a larger city opens with the weekend, and a full day leads to a list of it
   // Two of each organizer on the shelf, and six of the day in the list
   await expect(sundays(page.getByRole('region', { name: 'This weekend' }))).toHaveCount(4);
   await expect(sundays(list(page))).toHaveCount(6);
-  const weekend = page.getByRole('link', { name: 'See all 7', exact: true });
+  const weekend = page.getByRole('link', { name: 'See all 7 This weekend' });
   await waitUntilInteractive(weekend);
   await weekend.press('Enter');
   await expect(page).toHaveURL(/\/explore\/this-weekend\?/);

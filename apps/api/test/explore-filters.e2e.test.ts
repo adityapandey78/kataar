@@ -298,18 +298,27 @@ describe('what people narrow Explore by (e2e)', () => {
     );
     await ownerQuery("update events set status = 'closed' where id = $1", [event.id]);
 
-    const nothing = { setting: null, forChildren: null, level: null, weather: null };
-    const answers: Pick<Visit, 'setting' | 'forChildren' | 'level' | 'weather'>[] = [
+    const nothing = {
+      setting: null,
+      forChildren: null,
+      level: null,
+      weather: null,
+      minAge: null,
+    };
+    const answers: (Pick<Visit, 'setting' | 'forChildren' | 'level' | 'weather'> & {
+      minAge: number | null;
+    })[] = [
       nothing,
-      { setting: 'indoors', forChildren: false, level: 'easy', weather: null },
-      { setting: 'both', forChildren: true, level: 'beginners', weather: 'may_move' },
+      { ...nothing, setting: 'indoors', forChildren: false, level: 'easy' },
+      { setting: 'both', forChildren: true, level: 'beginners', weather: 'may_move', minAge: 17 },
+      { ...nothing, forChildren: true, minAge: 18 },
       { ...nothing, setting: 'outdoors', weather: 'goes_ahead' },
       { ...nothing, level: 'fitness', weather: 'may_be_off' },
     ];
     for (const said of answers) {
       await ownerQuery(
-        'update events set setting = $2, for_children = $3, level = $4, weather = $5 where venue_id = $1',
-        [venue.id, said.setting, said.forChildren, said.level, said.weather],
+        'update events set setting = $2, for_children = $3, level = $4, weather = $5, min_age = $6 where venue_id = $1',
+        [venue.id, said.setting, said.forChildren, said.level, said.weather, said.minAge],
       );
       const found = async (query: Record<string, string>) =>
         (await names({ city, limit: '100', ...query })).toSorted();

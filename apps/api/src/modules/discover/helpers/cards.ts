@@ -14,7 +14,7 @@ import type { MediaStorage } from '@/common/storage/media-storage.js';
 import type { CardAvailability, CardRow } from '@/modules/discover/types/helpers.js';
 
 // One currency per event, so its smallest is simply its currency
-const currency = sql<string>`(select min(${ticketTypes.currency}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
+export const currencyOf = sql<string>`(select min(${ticketTypes.currency}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
 
 /** Asked of events with their venue and organization. */
 export const cardColumns = (now: Date) => ({
@@ -33,7 +33,7 @@ export const cardColumns = (now: Date) => ({
   salesOpenAt: openingAhead(now),
   nextTicketsAt: nextTicketsAt(now),
   venue: { name: venues.name, city: venues.city, timezone: venues.timezone },
-  cheapest: { priceMinor: cheapestNow(now), currency },
+  cheapest: { priceMinor: cheapestNow(now), currency: currencyOf },
   store: { name: organization.name, slug: organization.slug },
   capacity: capacityOf,
 });

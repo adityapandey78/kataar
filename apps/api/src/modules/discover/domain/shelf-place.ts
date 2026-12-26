@@ -6,16 +6,14 @@ import {
   SHELF_MISS,
   SHELF_NAME,
   type ShelfMiss,
-  type ShelfName,
   type ShelfPlace,
+  valuesOf,
 } from '@kataar/shared';
 import type { EventOnExplore, ShelvedEvent } from '@/modules/discover/types/domain.js';
 
-const BEST_SHELF_FIRST = [SHELF_NAME.PICKED, SHELF_NAME.WEEKEND, SHELF_NAME.FRESH] as const;
-
 /** By what is on the shelves (`selectForShelf`), so that this can never say something else than the page. */
 export const explainShelfPlace = (facts: EventOnExplore): ShelfPlace | null => {
-  const shownOn = BEST_SHELF_FIRST.find((name) => isOnShelf(facts.event, facts.shelves[name]));
+  const shownOn = valuesOf(SHELF_NAME).find((name) => isOnShelf(facts.event, facts.shelves[name]));
   if (shownOn) {
     return { shelf: shownOn, miss: null };
   }
@@ -28,11 +26,11 @@ const isOnShelf = (event: EventOnExplore['event'], shelf: ShelvedEvent[]): boole
     ({ id, series }) => id === event.id || (series !== null && series.id === event.seriesId),
   );
 
-/** The next one it could reach. Nobody can do anything for "picked". An event that fits none is not told about each of them. */
+/** The next one it could reach. Nobody can do anything for "picked", and the others say what an event is, not what is missing. An event that fits none is not told about each of them. */
 const findReachableShelf = ({
   isOfWeekend,
   isNew,
-}: EventOnExplore): Exclude<ShelfName, typeof SHELF_NAME.PICKED> | null => {
+}: EventOnExplore): typeof SHELF_NAME.WEEKEND | typeof SHELF_NAME.FRESH | null => {
   if (isOfWeekend) {
     return SHELF_NAME.WEEKEND;
   }

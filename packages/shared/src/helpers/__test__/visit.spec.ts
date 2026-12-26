@@ -124,4 +124,14 @@ describe('what goes without saying', () => {
       isForChildren({ ...of('childrens-theatre'), forChildren: false }),
     ]).toEqual([true, false]);
   });
+
+  it('is that nothing for adults is for children, whatever its organizer says', () => {
+    const said = { ...of('plays'), forChildren: true };
+    expect([5, 17, 18, 21].map((minAge) => isForChildren({ ...said, minAge }))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
 });

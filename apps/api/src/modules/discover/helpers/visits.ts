@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNotNull, isNull, not, or, type SQL, sql } from 'drizzle-orm';
 import {
+  ADULT_AGE,
   alsoShownIn,
   type AskedSetting,
   EVENT_CATEGORY,
@@ -36,7 +37,7 @@ export const isInSetting = (setting: AskedSetting): SQL | undefined => {
   return or(said, and(isNull(events.setting), usual));
 };
 
-export const isForChildren = sql<boolean>`coalesce(${events.forChildren}, ${inArray(events.type, [...MADE_FOR_CHILDREN])}, false)`;
+export const isForChildren = sql<boolean>`(coalesce(${events.minAge}, 0) < ${ADULT_AGE} and coalesce(${events.forChildren}, ${inArray(events.type, [...MADE_FOR_CHILDREN])}, false))`;
 
 /** A word that was chosen before the type was changed is not read. */
 export const hasLevel = (level: OutingLevel): SQL | undefined =>

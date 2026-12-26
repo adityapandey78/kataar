@@ -1,6 +1,8 @@
 export const ROUTE = {
   EXPLORE: '/explore',
   HOW_EXPLORE_WORKS: '/explore/how',
+  THIS_WEEKEND: '/explore/this-weekend',
+  FREE_EVENTS: '/explore/free',
   MY_TICKETS: '/tickets',
   SIGN_IN: '/sign-in',
   LOGIN: '/login',

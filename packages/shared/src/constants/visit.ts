@@ -43,6 +43,7 @@ export const SETTINGS = valuesOf(SETTING);
 export type AskedSetting = Exclude<Setting, typeof SETTING.BOTH>;
 export const ASKED_SETTINGS: readonly AskedSetting[] = [SETTING.INDOORS, SETTING.OUTDOORS];
 
+export const ADULT_AGE = 18;
 /** Where these are held unless their organizer says otherwise. Of all others nobody can tell. */
 export const USUALLY_INDOORS: readonly EventCategory[] = [
   EVENT_CATEGORY.COMEDY,

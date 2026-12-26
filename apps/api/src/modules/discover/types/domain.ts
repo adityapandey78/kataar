@@ -1,4 +1,5 @@
 import type { EventCategory, EventType, Language, ListingPart, ShelfName } from '@kataar/shared';
+import type { ELSEWHERE } from '@/modules/discover/constants/shelves.js';
 
 export interface ComingDate {
   id: string;
@@ -92,7 +93,25 @@ export interface Candidate {
 export interface Shelf<T> {
   maxEvents: number;
   requireComplete: boolean;
-  parts?: { partOf: (event: T) => string; maxEvents: number };
+  /** Of each city, or each day, only so many. */
+  parts?: { partOf: (event: T) => string; maxEvents: number }[];
+}
+
+export interface ShelfToFill<T> extends Shelf<T> {
+  events: T[];
+}
+
+/** One event can be one of several shelves. */
+export interface ShelfCandidate extends Candidate {
+  shelf: ShelfName | typeof ELSEWHERE;
+  venue: { city: string | null };
+}
+
+export interface ShelvesToFill<T> {
+  /** On Explore in this place. */
+  total: number;
+  isAllOfIndia: boolean;
+  candidates: T[];
 }
 
 export interface ShelvedEvent {

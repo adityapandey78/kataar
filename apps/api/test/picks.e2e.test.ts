@@ -137,7 +137,7 @@ describe('picked by Kataar (e2e)', () => {
   });
   afterAll(() => t.app.close());
 
-  it('stands on a shelf of its own from four on, not among the new ones as well, and is written down once', async () => {
+  it('stands on a shelf of its own from four on, not among the others as well, and is written down once', async () => {
     const city = 'Satara-picks';
     const all = await Promise.all(
       Array.from({ length: 8 }, (_, by) => show(city, `Show ${by}`, by)),
@@ -152,7 +152,7 @@ describe('picked by Kataar (e2e)', () => {
     await kataar.pick(all[3]!.event.id);
     expect(await shelf(city)).toEqual(['Show 0', 'Show 1', 'Show 2', 'Show 3']);
     expect(
-      (await ask<Shelves>('discover/shelves', { city })).fresh.map(({ name }) => name),
+      (await ask<Shelves>('discover/shelves', { city })).affordable.map(({ name }) => name),
     ).toEqual(['Show 4', 'Show 5', 'Show 6', 'Show 7']);
     const { data } = (await organizers[3]!.owner.request('GET', '/v1/audit-events')).json<
       Json<AuditLog>

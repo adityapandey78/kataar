@@ -18,6 +18,7 @@ import {
   signUp,
   uniqueEmail,
   loseAnswerOnce,
+  findWayToExplore,
 } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
@@ -331,10 +332,7 @@ test('Explore opens with its search and filters, and a filter never brings blank
   const { name, slug } = await createShowOnSale({ name: 'Raga at Dusk', city: 'Kohima' });
   await page.goto(`/${slug}`, { waitUntil: 'networkidle' });
   let release = await slowPages(page, /\/explore[?/]/);
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Explore' })
-    .click();
+  await findWayToExplore(page).click();
   await expect(page.getByText('Loading events')).toBeAttached();
   // To be seen, but not to be typed into: the page that comes would lose it
   const waiting = page.locator('[inert]').getByPlaceholder('Artist, event or place');

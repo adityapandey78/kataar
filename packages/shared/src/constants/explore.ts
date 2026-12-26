@@ -2,7 +2,17 @@ import type { ValueOf } from '../types/helpers.ts';
 import { LISTING_POINT } from './listing.ts';
 
 /** Nothing reaches "picked" by itself. */
-export const SHELF_NAME = { WEEKEND: 'weekend', PICKED: 'picked', FRESH: 'fresh' } as const;
+export const SHELF_NAME = {
+  WEEKEND: 'weekend',
+  PICKED: 'picked',
+  AFFORDABLE: 'affordable',
+  FOR_CHILDREN: 'for_children',
+  NEXT_WEEKEND: 'next_weekend',
+  FRESH: 'fresh',
+  FESTIVALS: 'festivals',
+  OUTDOORS: 'outdoors',
+  IN_LANGUAGE: 'in_language',
+} as const;
 export type ShelfName = ValueOf<typeof SHELF_NAME>;
 
 export const SHELF_MISS = {
@@ -34,9 +44,11 @@ export const FESTIVALS_FOR_MONTHS = 6;
 export const EVENTS_FOR_SHELF = 4;
 /** From here on there is enough to choose from, and a shelf leaves out what has no poster, description or address. */
 export const EVENTS_FOR_CHOICE = 50;
+/** "Under ₹500", with the booking fee in it. */
+export const AFFORDABLE_MINOR = 50_000;
 /** On one shelf, so that nobody fills it alone. */
 export const MOST_OF_ORGANIZER = 2;
-/** On "Elsewhere in India", or the largest city would be all there is to see. */
+/** On a shelf for all of India, or the largest city would be all there is to see. */
 export const MOST_OF_CITY = 2;
 /** A description that says what happens and who it is for. */
 export const TELLING_DESCRIPTION = 100;

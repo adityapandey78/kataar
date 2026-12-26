@@ -43,6 +43,13 @@ const SHAPE_CLASSES: Readonly<
     name: 'leading-tight font-bold lg:text-lg',
     saveButton: 'max-lg:right-0 lg:left-15',
   },
+  [CARD_SHAPE.WIDE]: {
+    card: 'block lg:flex lg:items-center lg:gap-10',
+    poster: 'lg:w-96 lg:shrink-0',
+    text: 'min-w-0 max-lg:mt-3.5',
+    name: 'leading-tight font-bold lg:display lg:line-clamp-3 lg:pb-[0.12em] lg:text-6xl',
+    saveButton: 'max-lg:right-0 lg:left-85',
+  },
 };
 
 export const ShowCard = ({ canSave = false, ...card }: ShowCardProps) => {
@@ -127,18 +134,32 @@ const TypeLabel = ({ event, isUnavailable }: { event: ListedEvent; isUnavailable
   );
 };
 
-const Price = ({ cheapest, left, salesOpenAt, nextTicketsAt, venue }: ListedEvent) => {
-  if (left === PLACES_LEFT.NONE) {
+const Price = (event: ListedEvent) => {
+  if (event.left === PLACES_LEFT.NONE) {
     return <p className="mt-2 font-bold text-mute">Sold out</p>;
   }
-  const isOnSaleNow = !salesOpenAt && !nextTicketsAt;
   return (
     <p className="figures mt-2 flex flex-wrap gap-x-3 font-bold">
-      {formatFrom(cheapest)}
+      {formatFrom(event.cheapest)}
+      <SaleNote {...event} />
+    </p>
+  );
+};
+
+/** What a buyer has to know about the tickets beside their price. */
+export const SaleNote = ({
+  left,
+  salesOpenAt,
+  nextTicketsAt,
+  venue,
+}: Pick<ListedEvent, 'left' | 'salesOpenAt' | 'nextTicketsAt' | 'venue'>) => {
+  const isOnSaleNow = !salesOpenAt && !nextTicketsAt;
+  return (
+    <>
       {salesOpenAt && <span>Opens {formatDateTime(salesOpenAt, venue.timezone)}</span>}
       {nextTicketsAt && <span>Next tickets {formatDayTime(nextTicketsAt, venue.timezone)}</span>}
       {left === PLACES_LEFT.FEW && isOnSaleNow && <span className="text-alert">Few left</span>}
-    </p>
+    </>
   );
 };
 

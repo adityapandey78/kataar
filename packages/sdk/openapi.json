@@ -2312,7 +2312,13 @@
                                       "enum": [
                                         "weekend",
                                         "picked",
-                                        "fresh"
+                                        "affordable",
+                                        "for_children",
+                                        "next_weekend",
+                                        "fresh",
+                                        "festivals",
+                                        "outdoors",
+                                        "in_language"
                                       ]
                                     },
                                     "miss": {
@@ -2463,7 +2469,7 @@
                                   "type": "null"
                                 }
                               ],
-                              "description": "At the top of the city's page. Null: it fits no shelf at the moment."
+                              "description": "The shelf on the city's page that it stands on, or comes closest to. Null: it fits no shelf at the moment."
                             }
                           },
                           "required": [

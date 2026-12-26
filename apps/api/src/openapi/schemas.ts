@@ -114,6 +114,7 @@ import {
   VISIBLE_CHECKOUT_STATUS,
   WEBHOOK_MESSAGE_TYPES,
   type WebhookMessage,
+  valuesOf,
 } from '@kataar/shared';
 import {
   AddDatesDto,
@@ -1222,11 +1223,11 @@ export const explorePlace = object<ExploreAnswer>({
         top: about(
           orNull(
             object<ShelfPlace>({
-              shelf: oneOf([SHELF_NAME.WEEKEND, SHELF_NAME.PICKED, SHELF_NAME.FRESH]),
+              shelf: oneOf(valuesOf(SHELF_NAME)),
               miss: orNull(miss),
             }),
           ),
-          "At the top of the city's page. Null: it fits no shelf at the moment.",
+          "The shelf on the city's page that it stands on, or comes closest to. Null: it fits no shelf at the moment.",
         ),
       }),
     ),
