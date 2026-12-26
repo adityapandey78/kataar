@@ -255,7 +255,7 @@ The website has no database. This is all it remembers:
 | Where | What | Until |
 |---|---|---|
 | Memory of the tab | Answers of the API | 30 minutes after they were last shown, or a sign-out |
-| The tab's own storage | A toast for the next page, what somebody wanted before signing in, the last list on Explore | The tab is closed, or a sign-out. The toast counts for 10 seconds, the wish for 15 minutes |
+| The tab's own storage | A toast for the next page, what somebody wanted before signing in, the last list on Explore, that Razorpay said "paid" for a hold | The tab is closed, or a sign-out. The toast counts for 10 seconds, the wish for 15 minutes |
 | The device's storage | A place in a waiting room | A sign-out |
 | The device's storage | Sound on or off | Somebody changes it. It belongs to the device, not to the person |
 | A cookie | A random token, which our code cannot read | The API ends the session |

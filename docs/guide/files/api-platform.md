@@ -278,7 +278,7 @@ Finds out who is asking and what they may do. The sign-in itself comes from the 
 
 | File | What it does |
 |---|---|
-| `auth.module.ts` | Builds the auth library and puts its routes at `/v1/auth/*` |
+| `auth.module.ts` | Builds the auth library and puts its routes at `/v1/auth/*`. Without Valkey it answers 503 for all but "who am I" |
 
 ### `apps/api/src/modules/auth/controllers/`
 
@@ -414,4 +414,4 @@ Two addresses for the machines that watch the API. Open the controller, it is th
 
 | File | What it does |
 |---|---|
-| `health.controller.ts` | `/healthz` says that the process runs. `/readyz` says that Postgres and Valkey answer too, or 503 |
+| `health.controller.ts` | `/healthz` says that the process runs. `/readyz` says 503 when Postgres does not answer, and tells whether Valkey does |

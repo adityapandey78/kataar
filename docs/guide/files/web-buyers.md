@@ -279,6 +279,7 @@ The page between "held" and "sold": the clock, the total, Razorpay's window, and
 | `checkout-messages.ts` | What the page says when paying fails or nobody knows. Never "nothing was charged" without being sure |
 | `checkout-state.ts` | Works out the state of the page from hold, checkout and payment window |
 | `order.ts` | Counts and lists the tickets of the order, and finds the new ticket |
+| `paid-storage.ts` | Keeps in the tab that Razorpay said "paid", so that a page loaded again does not ask for the money twice |
 | `refund-text.ts` | Words for money that goes back after a late payment or a cancelled event |
 
 ### `apps/web/src/modules/checkout/hooks/`

@@ -33,13 +33,13 @@ How many there are, counted in the source on 26 December 2026. A test with a tab
 
 | Where | Tests | Kind |
 |---|---|---|
-| `apps/api/src` | 459 | unit and property |
+| `apps/api/src` | 465 | unit and property |
 | `apps/web/src` | 675 | unit |
 | `packages/shared` and `packages/sdk` | 82 | unit and property |
 | `apps/gate` | 42 | unit, and integration with a real Valkey |
-| `apps/api/test` | 881 | integration, model, chaos |
+| `apps/api/test` | 886 | integration, model, chaos |
 | `apps/web/e2e` | 270 | browser, on a phone and on a desktop |
-| `scripts` | 20 | the tests of our own lint rules and guard |
+| `scripts` | 22 | the tests of our own lint rules, the guard and the hook for agents |
 
 ## How it works, step by step
 
@@ -312,7 +312,7 @@ Tests keep no data. What matters is who gets a store of their own, so that tests
 - **Nobody measures coverage**, the share of the code that tests run through. The test reviewer asks a better question, but it is an opinion and not a number.
 - **Chaos means killing the API and breaking the payment company.** `PLAN.md` also names Toxiproxy, a tool that makes networks slow. It is not used.
 - **The rule "one table, one module" sees only Drizzle's own calls**, not SQL written by hand. The code says so (`scripts/boundaries.ts`).
-- **One check for agents is broken today.** `.claude/hooks/check.ts` should run the import rules after each edit, and lint and types before an agent says "done". It uses a function before it is defined and stops with an error at once, so it checks nothing. CI runs the same checks, so a fault is found later, not never.
+- **A check for agents was broken for a while, and nobody saw it.** `.claude/hooks/check.ts` runs the import rules after each edit, and lint and types before an agent says "done". It used a function before it was defined and stopped with an error at once. CI runs the same checks, so nothing got past them. Now `scripts/check-hook.test.ts` runs the hook itself.
 
 ## Questions you may be asked
 

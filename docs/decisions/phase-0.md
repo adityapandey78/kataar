@@ -56,7 +56,7 @@ API key check and the sign-in rate limit in Phase 1), the current code is descri
 | Audit | Writes audit rows inside the caller's transaction; lists them per org | `apps/api/src/common/audit/`; the route is in `apps/api/src/modules/audit/` |
 | Idempotency | Global interceptor and a per-org key table | `apps/api/src/common/idempotency/` |
 | Mail | Nodemailer over SMTP (Mailpit locally) | `apps/api/src/common/mail/` |
-| Health | `/healthz` (process up), `/readyz` (Postgres and Valkey answer) | `apps/api/src/modules/health/` |
+| Health | `/healthz` (process up), `/readyz` (Postgres answers; it also tells whether Valkey does, Phase 8, D8) | `apps/api/src/modules/health/` |
 | Tracing | OpenTelemetry Node SDK loaded before the app with `node --import` | `apps/api/src/instrumentation.ts` |
 
 ### Module boundaries
@@ -289,7 +289,7 @@ Applies when the request has a principal, a mutating method (`POST`, `PUT`, `PAT
 | `DELETE /v1/api-keys/:id` | Session, owner or admin | `204`; `404` if not this org's key |
 | `GET /v1/audit-events` | Session or API key | `{ data: [...] }` newest first |
 | `GET /healthz` | None | `200 { status: 'ok' }` |
-| `GET /readyz` | None | `200` with checks, or `503` if Postgres or Valkey does not answer |
+| `GET /readyz` | None | `200` with checks, or `503` if Postgres does not answer. A missing Valkey is only told (Phase 8, D8) |
 
 Validation: a global `ValidationPipe` with `whitelist`, `forbidNonWhitelisted` and `transform`; unknown body fields
 are a `400`.
@@ -543,6 +543,7 @@ Chosen to avoid ports already used on the development machine by other stacks (P
   `503` with per-dependency checks if either fails.
 - **Alternatives considered:** one endpoint (restarts healthy processes during a database failover).
 - **Consequences:** none worth noting. Phase 1 exempts both from rate limiting.
+- **Changed in Phase 8, D8:** only Postgres decides. A missing Valkey is still told, but no longer answers `503`.
 - **Revisit when:** more dependencies join the request path (Kafka is not one; it is async).
 
 ### D19. Real Postgres and Valkey in tests, through Testcontainers

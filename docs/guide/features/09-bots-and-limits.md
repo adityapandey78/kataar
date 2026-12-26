@@ -143,18 +143,28 @@ But then a bot would like to **make** the check fail. So one failed question is 
 
 ```ts
   /** One question without an answer is asked again. Only when nobody gets one, the buyer goes on without. */
-  private judgeWithoutAnswer(trouble: string): BotCheckVerdict {
-    const isOutage = this.clock.now().getTime() - this.answeredAt >= OUTAGE_MS;
-    if (!isOutage) {
+  private async judgeWithoutAnswer(
+    service: TurnstileService,
+    reason: string,
+  ): Promise<BotCheckVerdict> {
+    const now = this.clock.now().getTime();
+    this.troubleSince ??= now;
+    const mayBeOutage = now - this.troubleSince >= OUTAGE_MS;
+    if (mayBeOutage && !(await this.isAnswering(service))) {
       // ... log it
-      throw checkBusyError();
+      return BOT_CHECK_VERDICT.NO_ANSWER;
     }
     // ... log it
-    return BOT_CHECK_VERDICT.NO_ANSWER;
+    throw checkBusyError();
   }
 ```
 
-`answeredAt` is the last time when Cloudflare said yes or no to anybody in this process. While others get answers, the trouble is with this one token, and its buyer reads "try again". Only after 10 seconds without any answer the door opens.
+Two things must be true before the door opens:
+
+1. **Questions have gone wrong for 10 seconds.** The clock starts at the first one that fails, and every yes or no from Cloudflare stops it. While others get answers, the trouble is with this one token, and its buyer reads "try again".
+2. **A question of our own fails too.** `isAnswering` asks Cloudflare about a token that we made up. If any answer comes, Cloudflare is fine, and somebody is sending tokens that make our questions fail.
+
+The first version looked only at the time since the last **answer**. On a quiet process that was long ago, so one single failure opened the door. We found that while writing this guide. Our security review then found that waiting alone is not enough: a bot can wait too. That is where the second point comes from.
 
 What counts as trouble is a short list: no answer within 2 seconds, an error of their server, an answer that nobody can read, a problem with our own key, or "you ask too much". Everything else is a no. With a list of what is **bad**, a bot would look for a word that is not on it.
 
@@ -214,7 +224,7 @@ Some routes have a small limit of their own: 5 reports about an event and 20 gre
 |---|---|---|
 | Valkey is away | Limits for addresses and keys let everybody through at once. Nobody waits for it | `assertConnected` in `apps/api/src/common/cache/valkey.module.ts` |
 | Valkey is away during the bot check | Everybody is asked each time. One token could then serve several accounts, until Cloudflare notices | `tryValkey` in `apps/api/src/modules/shield/services/bot-check.ts` |
-| Cloudflare does not answer anybody | After 10 seconds buyers go on without a check, and are counted | `judgeWithoutAnswer`, same file |
+| Cloudflare does not answer anybody | For 10 seconds buyers read "try again". Then they go on without a check, and are counted | `judgeWithoutAnswer`, same file |
 | Cloudflare's script does not load in the browser | No way around it. The page says that it could not load. "It did not load" is also what a bot would say | `apps/web/src/common/services/turnstile.ts` |
 | Many people share one address, such as an office | 1,200 a minute is generous. The text of the refusal says that others count too | `apps/api/src/common/http/http-protections.ts` |
 | Somebody writes a false `X-Forwarded-For` | It is never reached when reading from the end | `apps/api/src/app.setup.ts` |
@@ -257,7 +267,6 @@ Some routes have a small limit of their own: 5 reports about an event and 20 gre
 - **A check can be bought** for a fraction of a rupee. It makes a thousand accounts cost money. It does not make them impossible.
 - **We count accounts, not people.** Two accounts are two persons for us.
 - **One account can still keep seats off sale for half of the time,** and two that take turns for all of it (D27).
-- **A quiet process opens sooner.** The rule "10 seconds without an answer" looks at the last answer in this process. If nobody was asked for 10 seconds, or the process has just started, one single failed question lets that buyer in unchecked.
 - **The gate has no limit for one address.**
 - **There is no risk score.** It would be made of guesses before the first real sales.
 - **The website's own port must be closed to the internet.** Whoever reaches it directly could choose an address. That is an open step of the server work ([servers](./19-servers.md)).
@@ -280,10 +289,10 @@ The load balancer adds it to `X-Forwarded-For`. We know the addresses of our own
 No. We count once before we take seats, and once more after the hold is written, in the same transaction. A unique index allows only one active hold for each buyer and event. So when we count the second time, no other request of this buyer can still slip in. If we counted only before, both could pass. We have a test that shows it.
 
 **Cloudflare is down on the day of your biggest sale. What now?**
-For the first 10 seconds buyers are told to try again. If this server has had no answer for 10 seconds, people go in without the check, and the report counts them. The queue is still random, and the limit for one person still holds. We preferred a sale with some bots to no sale. If the outage is long, we can also take the keys out of the settings, and the check is off.
+For the first 10 seconds buyers are told to try again. If questions have gone wrong for 10 seconds, and a question of our own gets no answer either, people go in without the check, and the report counts them. The queue is still random, and the limit for one person still holds. We preferred a sale with some bots to no sale. If the outage is long, we can also take the keys out of the settings, and the check is off.
 
 **Why not let the bot find out what makes your check fail?**
-Because then it would do that on purpose. We keep a short list of what is trouble on Cloudflare's side, and everything we do not know counts as "no". And one failed question opens nothing while other questions get their answers. The weak spot is a process that has asked nobody for 10 seconds: there one failure is enough today.
+Because then it would do that on purpose. We keep a short list of what is trouble on Cloudflare's side, and everything we do not know counts as "no". And its own failures open nothing, however many it sends: before the door opens we ask about a token of our own, and Cloudflare answers that one.
 
 **Your report says "did not get through the check". Why not "bots blocked"?**
 Because we cannot know that. A person who closes the page looks the same as a bot that gives up. An organizer may show this number to a newspaper, so it must be true. We also count with a HyperLogLog, which gives the number of different people to about one percent and keeps no list of who they were.

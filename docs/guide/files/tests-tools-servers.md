@@ -78,6 +78,7 @@ Open `support.ts` first, then `inventory-concurrency.test.ts`.
 | `webhooks.e2e.test.ts` | Addresses of an organizer's software: added, tried, turned off, removed. Sending is in `worker.test.ts` |
 | `what-buyers-need.e2e.test.ts` | Age, language, conditions, the way there and who sells |
 | `wishes.e2e.test.ts` | Saved events, and "tell me if tickets come back" |
+| `without-valkey.e2e.test.ts` | What still works while Valkey is away: signed-in people go on, signing in and out waits |
 | `worker.test.ts` | The worker with a real Kafka: a sale becomes one mail and one webhook, also after failures |
 
 ### `apps/api/test/fakes/`
@@ -291,6 +292,7 @@ Scripts that plain Node runs, without a build. `boundaries.ts` is the one to ope
 | `check-docs.ts` | Runs the checks of `docs.ts` over all documents, as part of `pnpm lint` |
 | `docs.test.ts` | Tests of the document checks |
 | `docs.ts` | Finds links and file names in documents that lead nowhere, and a module diagram that differs from the code |
+| `check-hook.test.ts` | Runs the hook for agents, so that it cannot break without a sound |
 | `guard.test.ts` | Tests of the guard |
 | `guard.ts` | Says why a coding agent may not run a command or write a file: other folders, other repositories, force, `master` |
 | `try-images.ts` | Builds the four images, starts them as a server would, asks them, and checks how they stop |
@@ -350,7 +352,7 @@ GitHub runs these for every pull request, on clean machines.
 
 | File | What it does |
 |---|---|
-| `check.ts` | Should run our rules after each edit, and lint and types at the end. Today it stops with an error at its start |
+| `check.ts` | Runs our import rules after each edit, and lint and types before an agent says "done" |
 | `guard.ts` | Asks `scripts/guard.ts` before each command and file change, and refuses with its reason |
 
 ### `.claude/rules/`
