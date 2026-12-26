@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
-import { type Show, showOnSale } from '@e2e/support';
-import { stadium } from '@e2e/venues';
+import { type Show, createShowOnSale } from '@e2e/support';
+import { buildStadium } from '@e2e/venues';
 
 // Drags and zooms a 50,544-seat stadium with real mouse input while seats keep changing hands, and times every frame.
 // The processor is slowed 4 times to stand in for a mid-range laptop; the graphics card cannot be slowed.
@@ -75,7 +75,7 @@ const stopTiming = (page: Page): Promise<Frames> =>
     };
   });
 
-const timed = async (page: Page, action: () => Promise<void>): Promise<Frames> => {
+const measureFrames = async (page: Page, action: () => Promise<void>): Promise<Frames> => {
   await startTiming(page);
   const until = Date.now() + SECONDS * 1_000;
   while (Date.now() < until) {
@@ -84,23 +84,22 @@ const timed = async (page: Page, action: () => Promise<void>): Promise<Frames> =
   return stopTiming(page);
 };
 
-/** Takes and frees 200 seats about twice a second, across four blocks, until stopped. */
-const keepSelling = async ({ organizer, eventId, slug }: Show, isOver: () => boolean) => {
-  const { sections } = (await (
-    await organizer.get(`/v1/store/${slug}/events/${eventId}`)
-  ).json()) as { sections: { id: string }[] };
-  const blocks = await Promise.all(
-    sections
-      .slice(0, 4)
-      .map(
-        async ({ id }) =>
-          (
-            (await (
-              await organizer.get(`/v1/store/${slug}/events/${eventId}/sections/${id}/seats`)
-            ).json()) as { seatIds: string[] }
-          ).seatIds,
-      ),
+const loadSeatIds = async ({ organizer, eventId, slug }: Show): Promise<string[][]> => {
+  const eventPath = `/v1/store/${slug}/events/${eventId}`;
+  const event = await organizer.get(eventPath);
+  const { sections } = (await event.json()) as { sections: { id: string }[] };
+  return Promise.all(
+    sections.slice(0, 4).map(async ({ id }) => {
+      const seats = await organizer.get(`${eventPath}/sections/${id}/seats`);
+      const { seatIds } = (await seats.json()) as { seatIds: string[] };
+      return seatIds;
+    }),
   );
+};
+
+const keepSelling = async (show: Show, isOver: () => boolean) => {
+  const { organizer, eventId } = show;
+  const blocks = await loadSeatIds(show);
   let rounds = 0;
   while (!isOver()) {
     const holds = await Promise.all(
@@ -127,9 +126,16 @@ const keepSelling = async ({ organizer, eventId, slug }: Show, isOver: () => boo
   return rounds;
 };
 
+const readGraphicsCard = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const names = gl?.getExtension('WEBGL_debug_renderer_info');
+    return names ? String(gl?.getParameter(names.UNMASKED_RENDERER_WEBGL)) : 'unknown';
+  });
+
 test('50,544 seats move at 60 frames a second', async ({ page }) => {
   await countDrawing(page);
-  const show = await showOnSale({ venue: stadium() });
+  const show = await createShowOnSale({ venue: buildStadium() });
   await page.goto(show.path);
   const map = page.getByRole('img', { name: /Map of the venue/ });
   await map.locator('canvas').waitFor();
@@ -137,11 +143,7 @@ test('50,544 seats move at 60 frames a second', async ({ page }) => {
   await expect(page.getByText('Updates live')).toBeVisible();
   await page.waitForTimeout(1_000);
 
-  const card = await page.evaluate(() => {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    const names = gl?.getExtension('WEBGL_debug_renderer_info');
-    return names ? String(gl?.getParameter(names.UNMASKED_RENDERER_WEBGL)) : 'unknown';
-  });
+  const card = await readGraphicsCard(page);
   const devtools = await page.context().newCDPSession(page);
   await devtools.send('Emulation.setCPUThrottlingRate', { rate: SLOWDOWN });
 
@@ -168,13 +170,15 @@ test('50,544 seats move at 60 frames a second', async ({ page }) => {
     await page.mouse.up();
   };
 
-  let over = false;
-  const selling = keepSelling(show, () => over);
+  let isOver = false;
+  const selling = keepSelling(show, () => isOver);
   await page.mouse.move(x, y + box.height * 0.35);
-  const results: Record<string, Frames> = { 'zooming in and out': await timed(page, zoomInAndOut) };
-  await zoom(-6, 10); // most of the stadium still in view, and something to drag
-  results['dragging, whole stand in view'] = await timed(page, drag);
-  over = true;
+  const results: Record<string, Frames> = {
+    'zooming in and out': await measureFrames(page, zoomInAndOut),
+  };
+  await zoom(-6, 10);
+  results['dragging, whole stand in view'] = await measureFrames(page, drag);
+  isOver = true;
   const rounds = await selling;
 
   process.stdout.write(

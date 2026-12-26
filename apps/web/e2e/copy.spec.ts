@@ -1,12 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
-import { openDashboard, showOnSale } from '@e2e/support';
-
-// Copying the link of an event: the button says that it worked, and hands over the link when it did not
+import { openDashboard, createShowOnSale } from '@e2e/support';
 
 const button = (page: Page) => page.getByRole('button', { name: /^Copy link/ });
 
 const openShow = async (page: Page) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await expect(button(page)).toBeVisible();
   return show;

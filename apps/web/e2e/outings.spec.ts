@@ -1,20 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import {
-  canAnswer,
-  choose,
+  waitUntilInteractive,
+  chooseOption,
   chooseDay,
-  holdBackCode,
-  kataarDecides,
+  holdBackScripts,
+  runOperatorCommand,
   openDashboard,
-  popupOpened,
-  showNewTicket,
-  showOnSale,
+  waitForPopup,
+  openNewTicket,
+  createShowOnSale,
   signInFromHere,
-  titleWord,
+  findTitleWord,
 } from '@e2e/support';
-
-// What people take part in or drop in to: its questions, the pages Outdoors and Festivals, filters, and what a person at Kataar picks
 
 /** Every other test puts events on sale too. A place that only this one knows has its own lists. */
 const own = (name: string) => `${name} ${randomUUID().slice(0, 8)}`;
@@ -31,7 +29,6 @@ const fitsNarrowPhone = async (page: Page) => {
     .toBeLessThanOrEqual(360);
 };
 
-/** From the page of a free event to its ticket. */
 const getOneOfTheFloor = async (page: Page) => {
   await page
     .getByRole('group', { name: 'Tickets for Floor' })
@@ -40,14 +37,14 @@ const getOneOfTheFloor = async (page: Page) => {
   await page.getByRole('button', { name: 'Hold 1 ticket' }).click();
   await page.waitForURL('**/checkout/**');
   await page.getByRole('button', { name: 'Get tickets' }).click();
-  await showNewTicket(page);
+  await openNewTicket(page);
 };
 
 test('a trek says whether somebody can come along: on its card, on its page and on the ticket', async ({
   page,
 }) => {
   const city = own('Hills');
-  const trek = await showOnSale({
+  const trek = await createShowOnSale({
     free: true,
     name: 'Lantern Fort',
     type: 'treks',
@@ -62,7 +59,7 @@ test('a trek says whether somebody can come along: on its card, on its page and 
       weather: 'may_move',
     },
   });
-  await showOnSale({
+  await createShowOnSale({
     free: true,
     name: 'Easy Walk',
     type: 'nature-walks',
@@ -71,7 +68,7 @@ test('a trek says whether somebody can come along: on its card, on its page and 
     visit: { level: 'everyone', weather: 'goes_ahead' },
   });
   // Says nothing yet, so it stands everywhere but here
-  const silent = await showOnSale({
+  const silent = await createShowOnSale({
     free: true,
     name: 'Silent Hill',
     type: 'treks',
@@ -86,27 +83,25 @@ test('a trek says whether somebody can come along: on its card, on its page and 
   );
   const cards = results(page).getByRole('link');
   await expect(cards).toHaveText([/Lantern Fort/, /Easy Walk/]);
-  // Both days of a weekend stand under it
   await expect(theirDays(page)).toHaveText(/^19Weekend.*Sat 19 and Sun 20 Jan/);
   await expect(cards.first()).toContainText('Needs fitness');
   await expect(cards.first()).toContainText(`Meet at Rang Bhavan, ${city}, 5:30 am`);
   await fitsNarrowPhone(page);
 
-  // With the keyboard, which stays on the level
   const hard = page
     .getByRole('group', { name: 'How hard' })
     .getByRole('button', { name: 'Needs fitness' });
-  await canAnswer(hard);
+  await waitUntilInteractive(hard);
   await hard.press('Enter');
   await expect(hard).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText(/come only if you exercise every week/)).toBeVisible();
   await expect(cards).toHaveText([/Lantern Fort/]);
   await expect(page).toHaveURL(/level=fitness/);
   await expect(hard).toBeFocused();
-  const release = await holdBackCode(page);
+  const release = await holdBackScripts(page);
   await page.reload({ waitUntil: 'commit' });
   await expect(hard).toHaveAttribute('aria-pressed', 'true');
-  // A level that nothing here has is a dead end with a way out. Pressed before the page can answer
+  // Pressed before the page can answer.
   await page
     .getByRole('group', { name: 'How hard' })
     .getByRole('button', { name: 'Needs experience' })
@@ -118,7 +113,6 @@ test('a trek says whether somebody can come along: on its card, on its page and 
   await expect(cards).toHaveText([/Lantern Fort/, /Easy Walk/]);
   await expect(page).not.toHaveURL(/level=/);
 
-  // The one that says nothing is found where the city's events are, and nothing on it is made up
   await page.goto(explore('', { city }));
   const card = results(page).getByRole('link', { name: /Silent Hill/ });
   await expect(card).toBeVisible();
@@ -159,7 +153,7 @@ test('a trek says whether somebody can come along: on its card, on its page and 
 });
 
 test('an exhibition says when it is open, and that one ticket is one visit', async ({ page }) => {
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     free: true,
     name: 'Blue Rooms',
     type: 'art-and-photography',
@@ -182,21 +176,21 @@ test('an organizer is asked what each type needs, and can put it right while it 
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, '/shows/new');
   const goOn = page.getByRole('button', { name: 'Continue' });
   await page.getByRole('textbox', { name: 'Event name' }).fill('Paper Boats');
-  await choose(page, 'What is it?', 'Folk music', 'folk mus');
+  await chooseOption(page, 'What is it?', 'Folk music', 'folk mus');
   await expect(page.getByRole('group', { name: 'Indoors, outdoors or both?' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'How hard is it?' })).toHaveCount(0);
-  await choose(page, 'What is it?', 'Art and photography', 'art and photo');
+  await chooseOption(page, 'What is it?', 'Art and photography', 'art and photo');
   await chooseDay(page, 'Date', 15, { nextMonth: true });
-  await choose(page, 'Start time', '11:00 am');
+  await chooseOption(page, 'Start time', '11:00 am');
   await goOn.click();
   await expect(page.getByText('Tell people when it is open.')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Opening hours' })).toBeFocused();
 
-  await choose(page, 'What is it?', 'Treks and hikes', 'trek');
+  await chooseOption(page, 'What is it?', 'Treks and hikes', 'trek');
   await page
     .getByRole('group', { name: 'How hard is it?' })
     .getByRole('radio', { name: 'Easy' })
@@ -223,7 +217,6 @@ test('an organizer is asked what each type needs, and can put it right while it 
   await page.getByRole('alertdialog').getByRole('button', { name: 'Put on sale' }).click();
   await expect(page.getByText('It is on sale', { exact: true })).toBeVisible();
 
-  // The check says what still keeps it off the page of its kind, and leads to the answer
   const weather = page.getByRole('button', { name: 'Say what happens then' });
   await weather.press('Enter');
   await page
@@ -233,7 +226,6 @@ test('an organizer is asked what each type needs, and can put it right while it 
   const bring = page.getByRole('textbox', { name: 'What should people bring?' });
   await bring.fill('water, a torch');
   await fitsNarrowPhone(page);
-  // Nothing that was typed is lost when it does not get through
   await page.route('**/visit*', (route) => route.abort(), { times: 1 });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.locator('.toast')).toContainText('We could not tell');
@@ -259,12 +251,12 @@ test('an organizer is asked what each type needs, and can put it right while it 
 const festival = (name: string, startsAt: string, endsAt?: string) => ({ name, startsAt, endsAt });
 /** Four of them, one over the end of a month. */
 const fourFestivals = (city: string) =>
-  showOnSale({
+  createShowOnSale({
     free: true,
     type: 'music-festivals',
     city,
     ...festival('First Light', '2030-01-12T10:00:00.000Z'),
-    also: [
+    otherEvents: [
       festival('Over the Month', '2030-01-30T10:00:00.000Z', '2030-02-02T16:00:00.000Z'),
       festival('Second Light', '2030-02-09T10:00:00.000Z'),
       festival('Third Light', '2030-02-10T10:00:00.000Z'),
@@ -285,12 +277,12 @@ test('festivals stand by month from six on, with a strip for each month they are
 }) => {
   const city = own('Fair');
   await fourFestivals(city);
-  await showOnSale({
+  await createShowOnSale({
     free: true,
     type: 'food-festivals',
     city,
     ...festival('Spice Lawn', '2030-02-16T10:00:00.000Z'),
-    also: [festival('Mango Lawn', '2030-04-13T10:00:00.000Z')],
+    otherEvents: [festival('Mango Lawn', '2030-04-13T10:00:00.000Z')],
   });
   await page.goto(explore('/festivals', { city }));
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
@@ -307,11 +299,10 @@ test('festivals stand by month from six on, with a strip for each month they are
   await expect(strips('Over the Month')).toHaveCount(2);
   await fitsNarrowPhone(page);
 
-  // With the keyboard
-  const month = titleWord(page, 'any month');
-  await canAnswer(month);
+  const month = findTitleWord(page, 'any month');
+  await waitUntilInteractive(month);
   await month.press('Enter');
-  await expect((await popupOpened(page)).getByRole('option')).toHaveText([
+  await expect((await waitForPopup(page)).getByRole('option')).toHaveText([
     /^Any month/,
     /^January.*2 festivals/,
     /^February.*4 festivals/,
@@ -338,15 +329,15 @@ test('children and places are filters where they divide a list, each taken off w
   page,
 }) => {
   const city = own('Town');
-  await showOnSale({
+  await createShowOnSale({
     free: true,
     name: 'Any Evening',
     type: 'folk-music',
     city,
-    also: Array.from({ length: 9 }, (_, nth) => ({ name: `Song ${nth}` })),
+    otherEvents: Array.from({ length: 9 }, (_, nth) => ({ name: `Song ${nth}` })),
   });
-  await showOnSale({ free: true, name: 'Puppet Hour', type: 'childrens-theatre', city });
-  await showOnSale({
+  await createShowOnSale({ free: true, name: 'Puppet Hour', type: 'childrens-theatre', city });
+  await createShowOnSale({
     free: true,
     name: 'Open Air Plays',
     type: 'plays',
@@ -355,9 +346,9 @@ test('children and places are filters where they divide a list, each taken off w
   });
   await page.goto(explore('', { city }));
   const filters = page.getByRole('button', { name: /^Filters/ });
-  await canAnswer(filters);
+  await waitUntilInteractive(filters);
   await filters.press('Enter');
-  const popup = await popupOpened(page);
+  const popup = await waitForPopup(page);
   const [children, place] = [
     popup.getByRole('group', { name: 'Children' }),
     popup.getByRole('group', { name: 'Place' }),
@@ -388,8 +379,8 @@ test('a filter that is taken off before the page can answer goes as soon as it c
   page,
 }) => {
   const city = own('Town');
-  await showOnSale({ free: true, name: 'Puppet Hour', type: 'childrens-theatre', city });
-  await showOnSale({
+  await createShowOnSale({ free: true, name: 'Puppet Hour', type: 'childrens-theatre', city });
+  await createShowOnSale({
     free: true,
     name: 'Open Air Plays',
     type: 'plays',
@@ -397,7 +388,7 @@ test('a filter that is taken off before the page can answer goes as soon as it c
     visit: { setting: 'outdoors', forChildren: true },
   });
   for (const button of ['Remove Outdoors', 'Clear all']) {
-    const release = await holdBackCode(page);
+    const release = await holdBackScripts(page);
     await page.goto(explore('', { city, children: 'yes', setting: 'outdoors' }), {
       waitUntil: 'commit',
     });
@@ -418,16 +409,16 @@ test('what a person at Kataar picks has a shelf of its own and a list, and a pag
   const city = own('Town');
   const shows = await Promise.all(
     Array.from({ length: 4 }, (_, nth) =>
-      showOnSale({
+      createShowOnSale({
         free: true,
         name: `Chosen ${nth}`,
         city,
         startsAt: `2030-01-1${nth}T14:30:00.000Z`,
-        also: [{ name: `Another ${nth}` }],
+        otherEvents: [{ name: `Another ${nth}` }],
       }),
     ),
   );
-  await Promise.all(shows.map(({ eventId }) => kataarDecides('pick', eventId)));
+  await Promise.all(shows.map(({ eventId }) => runOperatorCommand('pick', eventId)));
   await page.goto(explore('', { city }));
   const shelf = page.getByRole('region', { name: 'Picked by Kataar' });
   await expect(shelf.getByRole('link', { name: /Chosen/ })).toHaveText([

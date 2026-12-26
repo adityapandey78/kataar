@@ -11,17 +11,19 @@ import {
   buySeat,
   chooseDay,
   fakeRazorpay,
-  lastMailTo,
+  readLatestMail,
   openDashboard,
   openSeats,
-  pickSeat,
-  rewrite,
+  pressHoldForSeat,
+  changeAnswer,
   type Show,
-  showOnSale,
+  createShowOnSale,
   signInFromHere,
-  standsStill,
+  waitUntilStill,
   takeSeats,
   uniqueEmail,
+  loseAnswerOnce,
+  refuseOnce,
 } from '@e2e/support';
 
 /** Half past seven in the evening on the tenth, the month after next: near enough for our calendar, and with free days after it. */
@@ -32,7 +34,6 @@ const tenthOfAMonth = (): string => {
 
 const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
 
-/** Somebody who has bought row A, seat 1, in a browser of their own. */
 const buyerOf = async (show: Show, browser: Browser) => {
   const page = await (await browser.newContext()).newPage();
   await fakeRazorpay(page);
@@ -46,7 +47,7 @@ test('an event is moved to another day, its buyer reads of it, and gives the tic
   page,
   browser,
 }) => {
-  const show = await showOnSale({ startsAt: tenthOfAMonth() });
+  const show = await createShowOnSale({ startsAt: tenthOfAMonth() });
   const buyer = await buyerOf(show, browser);
 
   await openDashboard(page, show, `/shows/${show.eventId}`);
@@ -63,7 +64,7 @@ test('an event is moved to another day, its buyer reads of it, and gives the tic
   await expect(question).toBeHidden();
   await expect(page.getByRole('button', { name: `Change the date of ${show.name}` })).toBeFocused();
 
-  const mail = await lastMailTo(buyer.email, 'has a new date');
+  const mail = await readLatestMail(buyer.email, 'has a new date');
   expect(mail).toMatch(/It was: .*\b10\b.*\s+It is now: .*\b17\b/);
   expect(mail).toContain('all of your');
 
@@ -88,7 +89,7 @@ test('an event is moved to another day, its buyer reads of it, and gives the tic
 });
 
 test('a copy of an event asks for its day alone, and sells like the first', async ({ page }) => {
-  const show = await showOnSale({ startsAt: tenthOfAMonth(), type: 'stand-up' });
+  const show = await createShowOnSale({ startsAt: tenthOfAMonth(), type: 'stand-up' });
   const first = (await (
     await show.organizer.get(`/v1/events/${show.eventId}`)
   ).json()) as Json<EventSetup>;
@@ -144,7 +145,7 @@ test('a copy of an event asks for its day alone, and sells like the first', asyn
 test('a draft is deleted from its page after a question, and Undo makes it again', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const { id: _id, ...first } = (await (
     await show.organizer.get(`/v1/events/${show.eventId}`)
   ).json()) as Json<EventSetup>;
@@ -169,15 +170,14 @@ test('a draft is deleted from its page after a question, and Undo makes it again
   await expect(page.getByText('No drafts')).toBeVisible();
   const slip = page.locator('.toast');
   await expect(slip).toContainText('Deleted: A First Try');
-  await standsStill(slip);
+  await waitUntilStill(slip);
   await slip.getByRole('button', { name: 'Undo' }).click();
   await expect(slip).toContainText('It is back: A First Try');
-  await standsStill(slip);
+  await waitUntilStill(slip);
   await slip.getByRole('link', { name: 'Open it' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'A First Try' })).toBeVisible();
   await expect(page.getByText('Not on sale yet')).toBeVisible();
 
-  // What was on sale has no such button
   await page.goto(`/dashboard/shows/${show.eventId}`);
   await expect(page.getByRole('link', { name: 'Make a copy' })).toBeVisible();
   await expect(page.getByRole('button', { name: `Delete ${show.name}` })).toHaveCount(0);
@@ -188,7 +188,7 @@ const CLUB = {
 };
 
 test('Undo brings back all that was said about a draft', async ({ page }) => {
-  const show = await showOnSale({ venue: CLUB });
+  const show = await createShowOnSale({ venue: CLUB });
   const read = async (id: string) =>
     (await (await show.organizer.get(`/v1/events/${id}`)).json()) as Json<EventSetup>;
   const { venueId, ticketTypes } = await read(show.eventId);
@@ -269,10 +269,10 @@ test('Undo brings back all that was said about a draft', async ({ page }) => {
   await page.waitForURL('/dashboard/shows?when=draft');
   const slip = page.locator('.toast');
   await expect(slip).toContainText('Deleted: Night Walk');
-  await standsStill(slip);
+  await waitUntilStill(slip);
   await slip.getByRole('button', { name: 'Undo' }).click();
   await expect(slip).toContainText('It is back: Night Walk');
-  await standsStill(slip);
+  await waitUntilStill(slip);
   await slip.getByRole('link', { name: 'Open it' }).click();
   await page.waitForURL(/\/shows\/[\da-f-]{36}$/);
   const again = await read(page.url().split('/').at(-1)!);
@@ -295,10 +295,54 @@ test('Undo brings back all that was said about a draft', async ({ page }) => {
   expect(said(again)).toEqual(said(first));
 });
 
+test('at the door nothing is held twice, however its answer gets lost', async ({ page }) => {
+  const HOLDS = '**/v1/events/*/holds';
+  const show = await createShowOnSale({ venue: CLUB, startsAt: tenthOfAMonth() });
+  await openDashboard(page, show, `/shows/${show.eventId}/box-office`);
+  const keys: (string | undefined)[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/holds')) {
+      keys.push(request.headers()['idempotency-key']);
+    }
+  });
+  const hold = page.getByRole('button', { name: 'Hold 1 ticket' });
+  const uncertain = page
+    .getByText('We could not tell whether they are held', { exact: false })
+    .first();
+  await loseAnswerOnce(page, HOLDS, 504);
+  await hold.click();
+  await expect(uncertain).toBeVisible();
+
+  await refuseOnce(page, HOLDS, 409, {
+    code: 'idempotency.in_progress',
+    message: 'The first request is still running',
+  });
+  await hold.click();
+  await expect.poll(() => keys.length).toBe(2);
+  await expect(uncertain).toBeVisible();
+  await hold.click();
+  await expect(page.getByRole('form', { name: 'Take the payment' })).toBeVisible();
+  expect(new Set(keys).size).toBe(1);
+});
+
+test('at the door a seat whose answer got lost stays picked, and is asked for again', async ({
+  page,
+}) => {
+  const show = await createShowOnSale({ startsAt: tenthOfAMonth() });
+  await openDashboard(page, show, `/shows/${show.eventId}/box-office`);
+  await expect(page.getByText('Only 20 left')).toBeVisible();
+  await loseAnswerOnce(page, '**/v1/events/*/holds');
+  await pressHoldForSeat(page, 'A', 3);
+  await expect(page.getByText('Only 19 left')).toBeVisible();
+  await expect(page.getByText(/has been taken/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hold 1 ticket' }).click();
+  await expect(page.getByRole('form', { name: 'Take the payment' })).toBeVisible();
+});
+
 test('a sale whose answer is lost is asked for again, never sold twice, and paid as it was the first time', async ({
   page,
 }) => {
-  const show = await showOnSale({ venue: CLUB, startsAt: tenthOfAMonth() });
+  const show = await createShowOnSale({ venue: CLUB, startsAt: tenthOfAMonth() });
   await openDashboard(page, show, `/shows/${show.eventId}/box-office`);
   const till = async () =>
     ((await (await show.organizer.get('/v1/reports/till')).json()) as Json<TillView>).ways;
@@ -341,7 +385,6 @@ test('a sale whose answer is lost is asked for again, never sold twice, and paid
   await expect(slip).toContainText('Sold: 1 ticket, ₹500, UPI');
   expect(await till()).toMatchObject([{ paidBy: 'upi', orders: 1, tickets: 1 }]);
 
-  // This time it never got there, and asking again is what sells
   await sellWithLostAnswer(false);
   expect(await till()).toMatchObject([{ paidBy: 'upi', orders: 1 }]);
   await ask.click();
@@ -349,7 +392,6 @@ test('a sale whose answer is lost is asked for again, never sold twice, and paid
   expect(await till()).toMatchObject([{ paidBy: 'upi', orders: 2, tickets: 2 }]);
   await expect(page.getByRole('button', { name: /^Print the tickets/ })).toHaveCount(2);
 
-  // And this time nobody got there before the time ran out
   await sellWithLostAnswer(false);
   await page.route(
     '**/v1/holds/*/confirm',
@@ -384,7 +426,7 @@ test('at the door the batch that counts sells before it opens too, and page, tic
     { name: 'Early bird', priceMinor: 30_000, quantity: 2 },
     { name: 'Regular', priceMinor: 50_000, opensAt: inHours(20) },
   ];
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     venue: {
       sections: [{ name: 'Stalls', kind: 'general_admission', capacity: 100, priceMinor: 50_000 }],
     },
@@ -394,7 +436,6 @@ test('at the door the batch that counts sells before it opens too, and page, tic
   const { ticketTypes } = (await (
     await show.organizer.get(`/v1/events/${show.eventId}`)
   ).json()) as Json<EventSetup>;
-  /** As from the counter next to this one. */
   const elsewhere = async () =>
     expect(
       (
@@ -412,14 +453,7 @@ test('at the door the batch that counts sells before it opens too, and page, tic
   await expect(total).toHaveText('₹300');
 
   // The answer is lost, and somebody else gets the other one meanwhile. Asked again, it is still the ticket that was held for the lower price
-  await page.route(
-    '**/v1/events/*/holds',
-    async (route) => {
-      await route.fetch();
-      await route.abort();
-    },
-    { times: 1 },
-  );
+  await loseAnswerOnce(page, '**/v1/events/*/holds');
   await hold.click();
   await expect(
     page.getByText('We could not tell whether they are held', { exact: false }).first(),
@@ -453,7 +487,7 @@ test('whoever sells at the door is told before a ticket costs more than they hav
     { name: 'Early bird', priceMinor: 150_000, quantity: 3 },
     { name: 'Regular', priceMinor: 250_000 },
   ];
-  const show = await showOnSale({ startsAt: tenthOfAMonth(), batches });
+  const show = await createShowOnSale({ startsAt: tenthOfAMonth(), batches });
   // The page hears once that every seat is free, and nothing after that
   const allFree = JSON.stringify({
     seats: Buffer.alloc(64, 0xff).toString('base64'),
@@ -487,7 +521,7 @@ test('whoever sells at the door is told before a ticket costs more than they hav
 test('twenty tickets are sold at the door, one after another, with the keyboard alone', async ({
   page,
 }) => {
-  const show = await showOnSale({ venue: CLUB, startsAt: tenthOfAMonth() });
+  const show = await createShowOnSale({ venue: CLUB, startsAt: tenthOfAMonth() });
   await openDashboard(page, show, `/shows/${show.eventId}/box-office`);
   const hold = page.getByRole('button', { name: 'Hold 1 ticket' });
   await expect(hold).toBeFocused();
@@ -544,10 +578,10 @@ test('a seat is sold at the box office, printed without a code, and taken back, 
   await page.addInitScript(() => {
     window.print = () => document.body.setAttribute('data-printed', 'yes');
   });
-  const show = await showOnSale({ startsAt: tenthOfAMonth() });
+  const show = await createShowOnSale({ startsAt: tenthOfAMonth() });
   const email = uniqueEmail('door');
   // As it is for buyers once it has begun. At the door it sells on
-  await rewrite<EventDetails>(
+  await changeAnswer<EventDetails>(
     page,
     new RegExp(`/v1/store/${show.slug}/events/${show.eventId}$`),
     (event) => ({ ...event, status: 'closed' }),
@@ -555,7 +589,7 @@ test('a seat is sold at the box office, printed without a code, and taken back, 
   await openDashboard(page, show, '/shows/box-office');
   await expect(page.getByText('Nothing was sold at the box office on this day.')).toBeVisible();
   await page.getByRole('link', { name: `Sell tickets for ${show.name}` }).click();
-  await pickSeat(page, 'A', 1);
+  await pressHoldForSeat(page, 'A', 1);
   await expect(page.getByRole('heading', { name: 'Take the payment' })).toBeVisible();
   await expect(page.getByText('1 ticket: Stalls A1')).toBeVisible();
   await page.getByLabel('Name, if they like').fill('Asha Rao');

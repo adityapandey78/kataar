@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { WalletPage } from '@/modules/tickets/pages/wallet-page';
+import { StoreTicketsPage } from '@/modules/tickets/pages/store-tickets-page';
 
 export const metadata: Metadata = { title: 'Your tickets' };
 
 const Page = async ({ params }: { params: Promise<{ store: string }> }) => {
-  return <WalletPage storeSlug={(await params).store} />;
+  return <StoreTicketsPage storeSlug={(await params).store} />;
 };
 
 export default Page;

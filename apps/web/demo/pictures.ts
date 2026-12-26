@@ -4,7 +4,7 @@ import type { openLocalDatabase } from '../../api/test/fakes/local-database.ts';
 import { drawPoster } from '../../api/test/fakes/posters.ts';
 import type { Person } from './client.ts';
 
-/** Gives every so manieth of these events a picture of its own, once. The others keep the poster that we draw, and so does whatever somebody added by hand. */
+/** Whatever somebody added by hand is left alone. */
 export const hangPosters = async (
   db: ReturnType<typeof openLocalDatabase>,
   owner: Person,

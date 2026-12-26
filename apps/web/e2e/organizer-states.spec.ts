@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
-import { holdBack, lookAway, openDashboard, rewrite, showOnSale } from '@e2e/support';
-
-// What an organizer sees while the dashboard waits for an answer, when none comes, and when there is nothing yet
+import {
+  holdBackRequests,
+  setTabHidden,
+  openDashboard,
+  changeAnswer,
+  createShowOnSale,
+} from '@e2e/support';
 
 declare global {
   interface Window {
@@ -24,9 +28,8 @@ interface UpcomingShows {
     soldLastHour: number;
   }[];
 }
-/** The one event is selling, and this much of it. */
 const selling = (page: Page, sold: number) =>
-  rewrite<UpcomingShows>(page, UPCOMING, ({ shows: [show], ...rest }) => ({
+  changeAnswer<UpcomingShows>(page, UPCOMING, ({ shows: [show], ...rest }) => ({
     ...rest,
     shows: [{ ...show, sold, held: 0, available: show!.capacity - sold, soldLastHour: 3 }],
   }));
@@ -37,7 +40,7 @@ const alerts = (page: Page) => page.getByRole('main').getByRole('alert');
 test('without a connection the dashboard keeps its bar and the name of the page, and can try again', async ({
   page,
 }) => {
-  await openDashboard(page, await showOnSale(), '/orders');
+  await openDashboard(page, await createShowOnSale(), '/orders');
   await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible();
   const top = async () =>
     Math.round((await page.getByRole('heading', { level: 1, name: 'Orders' }).boundingBox())!.y);
@@ -56,7 +59,7 @@ test('without a connection the dashboard keeps its bar and the name of the page,
 });
 
 test('an address that leads nowhere, and a page that breaks, keep the bar', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, '/nowhere/at-all');
   await expect(
     page.getByRole('heading', { level: 1, name: 'We could not find this page' }),
@@ -71,7 +74,7 @@ test('an address that leads nowhere, and a page that breaks, keep the bar', asyn
   ).toBeVisible();
 
   // An answer this page cannot draw
-  await rewrite<object>(page, '**/v1/money', (money) => ({ ...money, totals: null }));
+  await changeAnswer<object>(page, '**/v1/money', (money) => ({ ...money, totals: null }));
   await page.goto('/dashboard/money');
   await expect(
     page.getByRole('heading', { level: 1, name: 'This page did not load' }),
@@ -83,7 +86,7 @@ test.describe('Today', () => {
   test('says once that there is no connection, and names a part that failed alone', async ({
     page,
   }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await openDashboard(page, show);
     const event = page.getByRole('link', { name: new RegExp(show.name) }).first();
     await expect(event).toBeVisible();
@@ -111,7 +114,7 @@ test.describe('Today', () => {
     test(`stands still when the answers arrive, with ${sold} sold in the last hour`, async ({
       page,
     }) => {
-      const show = await showOnSale();
+      const show = await createShowOnSale();
       if (sold > 0) {
         await selling(page, sold);
       }
@@ -119,7 +122,7 @@ test.describe('Today', () => {
       const open = page.getByRole('link', { name: new RegExp(show.name) }).first();
       await expect(open).toBeVisible();
 
-      const release = await holdBack(page, /\/v1\/(events|orders|money|team)/);
+      const release = await holdBackRequests(page, /\/v1\/(events|orders|money|team)/);
       await page.addInitScript(() => {
         window.shifted = 0;
         new PerformanceObserver((list) => {
@@ -129,7 +132,6 @@ test.describe('Today', () => {
         }).observe({ type: 'layout-shift', buffered: true });
       });
       await page.reload();
-      // The loader, where who they are was not known at once, and the bars where it was
       await expect(page.getByText(/^(Loading|Getting) your next events/)).toBeAttached();
       await expect(page.locator('main').locator('.strokes, .loader').first()).toBeVisible();
       release();
@@ -141,7 +143,7 @@ test.describe('Today', () => {
   }
 
   test('does not say that a sold-out event is selling', async ({ page }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await selling(page, PLACES);
     await openDashboard(page, show);
     const lead = page.getByRole('link', { name: new RegExp(show.name) }).first();
@@ -153,12 +155,12 @@ test.describe('Today', () => {
 test('an event has its poster before anything is known about it, and a way out when it does not load', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await expect(page.getByRole('heading', { level: 1, name: show.name })).toBeVisible();
   const poster = page.locator('.poster svg').filter({ visible: true }).first();
 
-  const release = await holdBack(page, '**/v1/events/*/sales');
+  const release = await holdBackRequests(page, '**/v1/events/*/sales');
   await page.reload();
   await expect(page.getByText(/^(Loading|Getting) this event/)).toBeAttached();
   await expect(poster).toBeVisible();
@@ -181,9 +183,9 @@ interface OneEvent {
 const SALES = '**/v1/events/*/sales';
 
 test('an event stands still while people start and stop paying', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   let held = 0;
-  await rewrite<OneEvent>(page, SALES, (sales) => ({
+  await changeAnswer<OneEvent>(page, SALES, (sales) => ({
     ...sales,
     show: { ...sales.show, held, available: sales.show.capacity - held },
   }));
@@ -193,19 +195,19 @@ test('an event stands still while people start and stop paying', async ({ page }
   await expect(below).toBeVisible();
   const before = (await below.boundingBox())!.y;
   held = 2;
-  await lookAway(page, false);
+  await setTabHidden(page, false);
   await expect(paying).toBeVisible();
   expect((await below.boundingBox())!.y).toBe(before);
   held = 0;
-  await lookAway(page, false);
+  await setTabHidden(page, false);
   await expect(paying).toHaveCount(0);
   await expect(page.getByText('0 being paid for', { exact: true })).toBeHidden();
   expect((await below.boundingBox())!.y).toBe(before);
 });
 
 test('a full house and an event that is over say what that means', async ({ page }) => {
-  const show = await showOnSale();
-  await rewrite<OneEvent>(page, SALES, (sales) => ({
+  const show = await createShowOnSale();
+  await changeAnswer<OneEvent>(page, SALES, (sales) => ({
     ...sales,
     show: { ...sales.show, sold: PLACES, held: 0, available: 0 },
   }));
@@ -222,7 +224,7 @@ test('a full house and an event that is over say what that means', async ({ page
     gstMinor: 900,
     yoursMinor: 244_100,
   };
-  await rewrite<OneEvent>(page, SALES, (sales) => ({
+  await changeAnswer<OneEvent>(page, SALES, (sales) => ({
     ...sales,
     now: '2030-01-16T14:30:00.000Z',
     money,
@@ -233,7 +235,7 @@ test('a full house and an event that is over say what that means', async ({ page
 });
 
 test('settings say which part did not load, and let it be tried again', async ({ page }) => {
-  await openDashboard(page, await showOnSale(), '/settings/security');
+  await openDashboard(page, await createShowOnSale(), '/settings/security');
   await expect(page.getByText('This device', { exact: true })).toBeVisible();
   await page.route('**/v1/auth/list-sessions*', (route) => route.abort());
   await page.reload();

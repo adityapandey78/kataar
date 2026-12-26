@@ -1,5 +1,11 @@
 import { expect, type Locator, test } from '@playwright/test';
-import { buySeat, fakeRazorpay, openDashboard, openEventSignedIn, showOnSale } from '@e2e/support';
+import {
+  buySeat,
+  fakeRazorpay,
+  openDashboard,
+  openEventSignedIn,
+  createShowOnSale,
+} from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
 /** The arrow's tip is at the middle of what it should point at, 2px away. The browser may round either box by a half. */
@@ -29,7 +35,7 @@ test('a button that is only a picture has its name beside it, for a mouse and fo
   isMobile,
 }) => {
   test.skip(isMobile, 'a finger does not rest on anything');
-  const show = await showOnSale({ venue: theatreWithMap });
+  const show = await createShowOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
   const zoomIn = page.getByRole('button', { name: 'Zoom in' });
   const name = page.locator('.note:popover-open');
@@ -51,7 +57,7 @@ test('a word that needs a sentence has it one press away, on a phone too', async
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const buyer = await browser.newPage();
   await fakeRazorpay(buyer);
   await openEventSignedIn(buyer, show);

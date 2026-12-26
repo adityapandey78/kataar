@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { canAnswer, openDashboard, showOnSale } from '@e2e/support';
+import { waitUntilInteractive, openDashboard, createShowOnSale } from '@e2e/support';
 
 test('a wrong field says so under itself, until it is right', async ({ page }) => {
-  await openDashboard(page, await showOnSale(), '/team');
+  await openDashboard(page, await createShowOnSale(), '/team');
   const email = page.getByRole('textbox', { name: 'Email' });
   await email.fill('asdxcv');
   // Whether the browser would have drawn its own box over the page
@@ -27,14 +27,13 @@ test('a wrong field says so under itself, until it is right', async ({ page }) =
   await email.pressSequentially('@');
   await expect(email).not.toHaveAttribute('aria-invalid');
   await expect(email).toHaveAccessibleDescription('');
-  // It is about to be pressed
   expect(await place()).toBe(before);
 });
 
 test('several wrong fields say so at once, and the first has the keyboard', async ({ page }) => {
   await page.goto('/signup');
   const button = page.getByRole('button', { name: 'Email me a code' });
-  await canAnswer(button);
+  await waitUntilInteractive(button);
   await button.click();
   await expect(page.getByRole('textbox', { name: 'Your name' })).toBeFocused();
   await expect(page.getByRole('textbox', { name: 'Your name' })).toHaveAccessibleDescription(

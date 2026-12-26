@@ -288,7 +288,7 @@
     vertical-align: baseline;
     background: color-mix(in oklab, currentColor 20%, transparent);
   }
-  /* One slow light crosses all that is blank, in step through one-light.ts. Only the opacity changes. */
+  /* One slow light crosses all that is blank, in step through blank-shimmer.ts. Only the opacity changes. */
   .strokes,
   .unprinted {
     animation: light 2600ms ease-in-out infinite both;

@@ -1,6 +1,6 @@
 import type { Preview } from '@storybook/nextjs-vite';
 import { Anek_Latin, Rozha_One } from 'next/font/google';
-import { Memory } from '@/common/components/memory';
+import { Memory } from '@/common/components/query-provider';
 import './preview.css';
 
 // The same as in `src/app/layout.tsx`, which cannot be used here because it reads the server's settings

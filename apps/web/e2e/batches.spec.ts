@@ -1,20 +1,22 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
-  canAnswer,
-  choose,
+  waitUntilInteractive,
+  chooseOption,
   chooseDay,
   fakeRazorpay,
   holdSeat,
-  lookAway,
+  setTabHidden,
   openDashboard,
-  openEarly,
+  openSigningIn,
   openEventSignedIn,
   openSeats,
-  says,
-  saysInTime,
+  expectHeading,
+  expectHeadingInTime,
   type Show,
-  showOnSale,
+  createShowOnSale,
   takeSeats,
+  pressHoldForSeat,
+  signInWithCode,
 } from '@e2e/support';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -36,7 +38,6 @@ const stallsOnly = {
   },
 };
 
-/** Nobody who holds a phone upright has to move the page sideways. */
 const fitsOnAPhone = async (page: Page): Promise<void> => {
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 360, height: 740 });
@@ -50,7 +51,7 @@ test('a buyer sees every price before sales open, and pays that of the open batc
   page,
 }) => {
   await fakeRazorpay(page);
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     batches: [
       { ...EARLY, quantity: 5 },
       { ...REGULAR, opensAt: inHours(48) },
@@ -78,7 +79,7 @@ test('a buyer sees every price before sales open, and pays that of the open batc
 test('nobody pays more than they saw without being asked, also when the page has not heard of it', async ({
   page,
 }) => {
-  const show = await showOnSale({ batches: [{ ...EARLY, quantity: 3 }, REGULAR] });
+  const show = await createShowOnSale({ batches: [{ ...EARLY, quantity: 3 }, REGULAR] });
   // The page hears once that every seat is free, and nothing after that
   const allFree = JSON.stringify({
     seats: Buffer.alloc(64, 0xff).toString('base64'),
@@ -98,14 +99,12 @@ test('nobody pays more than they saw without being asked, also when the page has
     await page.getByRole('gridcell', { name: new RegExp(`^Row B, seat ${number}\\b`) }).click();
   }
   await takeSeats(show, 0, 3);
-  // With the keyboard, which hears of it and stays where it is
   const hold = page.getByRole('button', { name: 'Hold 2 tickets' });
   await hold.focus();
   await page.keyboard.press('Enter');
   const said = page.getByRole('alert').filter({ hasText: 'Early bird has just sold out' });
   await expect(said).toContainText('2 tickets are ₹5,177 now, not ₹3,106.20. Nothing is held yet.');
   await expect(hold).toBeFocused();
-  // The same key says yes
   await page.keyboard.press('Enter');
   await page.waitForURL('**/checkout/**');
   await expect(page.getByRole('button', { name: /^Pay ₹5,177/ })).toBeVisible();
@@ -114,7 +113,7 @@ test('nobody pays more than they saw without being asked, also when the page has
 test('a page that stands open says when a batch sells out while something is picked', async ({
   page,
 }) => {
-  const show = await showOnSale({ batches: [{ ...EARLY, quantity: 3 }, REGULAR] });
+  const show = await createShowOnSale({ batches: [{ ...EARLY, quantity: 3 }, REGULAR] });
   await openEventSignedIn(page, show);
   await openSeats(page);
   await page.getByRole('gridcell', { name: /^Row B, seat 10\b/ }).click();
@@ -127,10 +126,28 @@ test('a page that stands open says when a batch sells out while something is pic
   ).toBeVisible();
 });
 
+test('whoever signs in to hold a ticket hears that its batch sold out meanwhile', async ({
+  page,
+}) => {
+  const show = await createShowOnSale({ batches: [{ ...EARLY, quantity: 3 }, REGULAR] });
+  await page.goto(show.path);
+  await pressHoldForSeat(page, 'B', 10);
+  await page.waitForURL(`/${show.slug}/sign-in?*`);
+  await takeSeats(show, 0, 3);
+  await signInWithCode(page);
+  await page.waitForURL(`**${show.path}*`);
+  await expect(page.getByText('Early bird has just sold out')).toBeVisible();
+  await expect(
+    page.getByText(
+      `1 ticket is ${REGULAR_IN_FULL} now, not ${EARLY_IN_FULL}. Nothing is held yet.`,
+    ),
+  ).toBeVisible();
+});
+
 test('between two batches a page says when the next tickets open, and lets buyers choose once they do', async ({
   page,
 }) => {
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     ...stallsOnly,
     batches: [
       { ...EARLY, quantity: 2 },
@@ -148,7 +165,6 @@ test('between two batches a page says when the next tickets open, and lets buyer
     /Next tickets/,
   );
 
-  // The organizer does not want to wait that long
   const changed = await show.organizer.put(`/v1/events/${show.eventId}/batches`, {
     data: { ticketType: 'Stalls', batches: [{ ...EARLY, quantity: 2 }, REGULAR] },
   });
@@ -160,7 +176,7 @@ test('between two batches a page says when the next tickets open, and lets buyer
 test('a page that stands open passes the end of a batch and the opening of the next one by its own clock', async ({
   page,
 }) => {
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     ...stallsOnly,
     batches: [
       { ...EARLY, endsAt: inHours(2) },
@@ -172,9 +188,9 @@ test('a page that stands open passes the end of a batch and the opening of the n
   const sections = page.getByRole('region', { name: 'Choose your place' });
   await expect(sections.getByText(EARLY_IN_FULL).first()).toBeVisible();
   // The server draws the prices too, and time that passes before the page's code is there goes unnoticed
-  await canAnswer(page.getByRole('button', { name: 'Pick seats in Stalls' }));
+  await waitUntilInteractive(page.getByRole('button', { name: 'Pick seats in Stalls' }));
   await page.clock.fastForward('02:01:00');
-  await says(page, /^Next tickets /);
+  await expectHeading(page, /^Next tickets /);
   await expect(page.getByRole('button', { name: 'Pick seats in Stalls' })).toHaveCount(0);
 
   await page.clock.fastForward('02:00:00');
@@ -191,30 +207,28 @@ test('between two batches the waiting room says when the next tickets open, and 
     { ...EARLY, quantity: 2 },
     { ...REGULAR, opensAt: inHours(20) },
   ];
-  const show = await showOnSale({ ...stallsOnly, waitingRoom: true, batches });
+  const show = await createShowOnSale({ ...stallsOnly, waitingRoom: true, batches });
   const sold = await show.organizer.post(`/v1/holds/${await takeSeats(show, 0, 2)}/confirm`);
   expect(sold.ok(), await sold.text()).toBe(true);
   await page.clock.install();
-  await openEarly(page, show, 'Sign in to join');
-  await says(page, /^Next tickets /);
+  await openSigningIn(page, show, 'Sign in to join');
+  await expectHeading(page, /^Next tickets /);
   await expect(page.getByText(/Everyone who joins by then gets a random place/)).toBeVisible();
   await page.getByRole('button', { name: 'Join the waiting room' }).click();
-  await says(page, 'You are in the draw');
+  await expectHeading(page, 'You are in the draw');
 
-  // The organizer does not want to wait that long
   const changed = await show.organizer.put(`/v1/events/${show.eventId}/batches`, {
     data: { ticketType: 'Stalls', batches: [batches[0], REGULAR] },
   });
   expect(changed.ok(), await changed.text()).toBe(true);
-  await saysInTime(page, 'It is your turn');
+  await expectHeadingInTime(page, 'It is your turn');
   await expect(page.getByText(REGULAR_IN_FULL).first()).toBeVisible();
 });
 
-/** The early ones go while somebody has the form open, and the page hears of it. */
 const earlyOnesGo = async (page: Page, show: Show, tickets: number): Promise<void> => {
   await takeSeats(show, 0, tickets);
-  await lookAway(page, true);
-  await lookAway(page, false);
+  await setTabHidden(page, true);
+  await setTabHidden(page, false);
   await expect(page.getByText(`${tickets} being paid for`).first()).toBeVisible();
 };
 const batchesOf = async ({ organizer, eventId }: Show) =>
@@ -229,7 +243,7 @@ const batchesOf = async ({ organizer, eventId }: Show) =>
 test('a batch that is taken away in the form while its turn comes stays, and so does the one behind it', async ({
   page,
 }) => {
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     batches: [
       { ...EARLY, quantity: 2 },
       { name: 'Second release', priceMinor: 200_000, quantity: 3 },
@@ -271,7 +285,7 @@ test('a batch that is taken away in the form while its turn comes stays, and so 
 test('a price that is typed for a batch while its turn comes is not said to be saved', async ({
   page,
 }) => {
-  const show = await showOnSale({ batches: [{ ...EARLY, quantity: 2 }, REGULAR] });
+  const show = await createShowOnSale({ batches: [{ ...EARLY, quantity: 2 }, REGULAR] });
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await page.getByRole('button', { name: 'Change the batches of Stalls' }).click();
   const price = page.getByRole('textbox', { name: 'Price of Regular' });
@@ -294,7 +308,7 @@ test('a price that is typed for a batch while its turn comes is not said to be s
 test('an organizer gives a batch that is on sale another number, and ends it, while buyers keep what they have', async ({
   page,
 }) => {
-  const show = await showOnSale({ batches: [{ ...EARLY, quantity: 9 }, REGULAR] });
+  const show = await createShowOnSale({ batches: [{ ...EARLY, quantity: 9 }, REGULAR] });
   await takeSeats(show, 0, 2);
   await openDashboard(page, show, `/shows/${show.eventId}`);
   const early = page.getByRole('list', { name: 'Batches of Stalls' }).getByRole('listitem').first();
@@ -339,7 +353,7 @@ test('an organizer gives a batch that is on sale another number, and ends it, wh
 test('an early bird that the door has sold before sales open keeps its price, and its end can still change', async ({
   page,
 }) => {
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     batches: [{ ...EARLY, quantity: 3, opensAt: inHours(30), endsAt: inHours(48) }, REGULAR],
     salesOpenAt: inHours(24),
   });
@@ -360,7 +374,6 @@ test('an early bird that the door has sold before sales open keeps its price, an
   await expect(row.getByRole('textbox')).toHaveCount(0);
   await expect(row.getByRole('button', { name: /^Remove/ })).toHaveCount(0);
   await row.getByRole('switch', { name: 'Ends at a set time' }).uncheck();
-  // It can be turned on again, and does not go away under the finger
   const opensLater = row.getByRole('switch', { name: 'Opens at a set time' });
   await opensLater.uncheck();
   await expect(row.getByText('Opens when sales open.')).toBeVisible();
@@ -374,7 +387,7 @@ test('an early bird that the door has sold before sales open keeps its price, an
 test('an organizer sells in batches, reads what each has sold, and changes one that has not opened', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const setup = (await (await show.organizer.get(`/v1/events/${show.eventId}`)).json()) as {
     venueId: string;
     ticketTypes: object[];
@@ -408,7 +421,6 @@ test('an organizer sells in batches, reads what each has sold, and changes one t
   await stalls.getByRole('button', { name: 'Add a batch' }).click();
   await page.keyboard.type('Second release');
   const second = stalls.getByRole('group', { name: 'Second release' });
-  // Taken away with the keyboard, which is not lost with it
   await second.getByRole('button', { name: /^Remove/ }).focus();
   await page.keyboard.press('Enter');
   await expect(second).toHaveCount(0);
@@ -419,7 +431,7 @@ test('an organizer sells in batches, reads what each has sold, and changes one t
   await second.getByRole('textbox', { name: 'Tickets' }).fill('5');
   await second.getByRole('switch', { name: 'Opens at a set time' }).check();
   await chooseDay(page, 'Opening day', 20, { nextMonth: true });
-  await choose(page, 'Opening time', '10:00 am');
+  await chooseOption(page, 'Opening time', '10:00 am');
   await fitsOnAPhone(page);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(

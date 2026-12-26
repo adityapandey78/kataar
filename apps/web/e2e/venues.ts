@@ -6,7 +6,6 @@ export interface Venue {
   sections: { name: string; kind: string; priceMinor: number; [detail: string]: unknown }[];
 }
 
-/** 20 reserved seats (Stalls, ₹2,500) and a standing Floor (₹999), without a venue map. */
 export const theatre: Venue = {
   sections: [
     {
@@ -22,12 +21,10 @@ export const theatre: Venue = {
   ],
 };
 
-/** Its Floor alone. */
 export const floorOnly: Venue = {
   sections: theatre.sections.filter(({ kind }) => kind === 'general_admission'),
 };
 
-/** The same theatre with a map. */
 export const theatreWithMap: Venue = {
   stage: { label: 'Stage', shape: 'rectangle', x: 0, y: -9, width: 12, depth: 3 },
   sections: theatre.sections.map((section) => ({
@@ -42,7 +39,7 @@ export const theatreWithMap: Venue = {
 const TIER_PRICES: Record<string, number> = { Lower: 450_000, Club: 900_000, Upper: 150_000 };
 
 /** The landing page's cricket ground with prices: 50,544 seats. */
-export const stadium = (): Venue => {
+export const buildStadium = (): Venue => {
   return {
     stage: {
       label: 'Pitch',

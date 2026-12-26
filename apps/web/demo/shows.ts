@@ -1,12 +1,11 @@
 import type { EventType } from '@kataar/shared';
-import { stadium, type Venue } from '../e2e/venues.ts';
+import { buildStadium, type Venue } from '../e2e/venues.ts';
 
 export interface DemoShow {
   name: string;
   venueName: string;
   city: string;
   type?: EventType;
-  /** What its organizer calls it, instead of a type. */
   suggestedType?: string;
   description: string;
   /** All of them made up. */
@@ -15,30 +14,23 @@ export interface DemoShow {
     sponsors: { name: string; role?: string; link?: string }[];
   };
   startsAt: string;
-  /** Its other dates, each with places of its own. */
   moreDates?: string[];
   /** From the start to the end, on every day it runs: three unless it says. */
   hours?: number;
   /** On one ticket. One unless it says. */
   days?: number;
-  /** How long before the start people may come in. */
   doorsHours?: number;
   venue: Venue;
   /** How many groups have already bought eight seats together. */
   groupsSold: number;
   /** Tickets sold at the box office where nobody has a seat of their own. */
   boxOffice?: number;
-  /** The most that one buyer may have. */
   perPerson?: number;
-  /** Tickets sold in the store, in orders of this many. */
   orders?: { tickets: number; each: number };
-  /** Not put on sale. */
   draft?: true;
-  /** Buyers wait in a queue, which opens again some minutes after every start of the demo. */
   queue?: true;
-  /** Sales open by themselves, this many days from now. */
   opensInDays?: number;
-  /** Batches that sell one after the other before the price of the venue counts. For a show with one price. */
+  /** For a show with one price. */
   batches?: { name: string; priceMinor: number; quantity: number }[];
 }
 
@@ -48,7 +40,6 @@ export const rowsOf = (count: number, seats: number, grow = 0) =>
     seats: seats + i * grow,
   }));
 
-/** Three blocks of stalls and a circle, bent around the stage. */
 const playhouse: Venue = {
   stage: { label: 'Stage', shape: 'rectangle', x: 0, y: -4, width: 26, depth: 5 },
   sections: [
@@ -100,7 +91,6 @@ const backRoom: Venue = {
   ],
 };
 
-/** `rows` rows of `seats` chairs in front of a stage. */
 const smallRoom = (rows: number, seats: number, priceMinor: number): Venue => ({
   stage: { label: 'Stage', shape: 'rectangle', x: 0, y: -4, width: 8, depth: 3 },
   sections: [
@@ -118,7 +108,6 @@ const standingRoom = (capacity: number, priceMinor: number): Venue => ({
   sections: [{ name: 'Floor', kind: 'general_admission', priceMinor, capacity }],
 });
 
-/** The same house at other prices. */
 const priced = ({ sections, ...venue }: Venue, prices: Record<number, number>): Venue => ({
   ...venue,
   sections: sections.map((section) => ({ ...section, priceMinor: prices[section.priceMinor]! })),
@@ -134,7 +123,6 @@ const lawn: Venue = {
 /** Days are counted in India, whatever this computer thinks. */
 export const INDIA_MS = 5.5 * 3_600_000;
 
-/** An evening in India, this many days from today. */
 export const inDays = (days: number, hour = 20): string => {
   const date = new Date(Date.now() + INDIA_MS + days * 86_400_000);
   date.setUTCHours(hour - 6, 30, 0, 0);
@@ -225,7 +213,7 @@ export const SHOWS: DemoShow[] = [
     venueName: 'Harbour Ground',
     city: 'Mumbai',
     startsAt: inDays(42),
-    venue: stadium(),
+    venue: buildStadium(),
     groupsSold: 60,
     description:
       'Twenty overs a side under lights. Gates open three hours before the first ball, and the upper tier gets the sea breeze.',
@@ -462,7 +450,6 @@ export const THIRD_BELL_SHOWS: DemoShow[] = [
   },
 ];
 
-/** The same day and time in each of the weeks after this one. */
 const weeklyAfter = (first: string, weeks: number) =>
   Array.from({ length: weeks }, (_, week) =>
     new Date(Date.parse(first) + (week + 1) * 7 * 86_400_000).toISOString(),

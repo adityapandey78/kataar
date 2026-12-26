@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { connection } from 'next/server';
 import { HTTP_METHOD, type Json, type OnSaleOverview } from '@kataar/shared';
+import { ROUTE } from '@/common/constants/routes';
 import { WEB_URL } from '@/common/constants/web-url';
 import { api } from '@/common/services/api';
 import { listsForSearchEngines } from '@/modules/explore/helpers/search-engines';
@@ -18,7 +19,7 @@ const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
   const stores = new Set(events.map(({ store }) => store));
   const paths = [
     '/',
-    '/organizers',
+    ROUTE.FOR_ORGANIZERS,
     ...listsForSearchEngines(groups),
     ...[...stores].map((store) => `/${store}`),
     ...events.map(({ store, id }) => `/${store}/events/${id}`),

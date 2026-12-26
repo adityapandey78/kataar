@@ -1,5 +1,4 @@
-// `pnpm demo`: everything `pnpm dev` starts, plus a store full of shows and a test payment window, so the whole way
-// from browsing to a ticket can be clicked through without provider keys. Data stays in the local database.
+// Needs no provider keys, and data stays in the local database.
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -29,7 +28,6 @@ import { SHOWS } from './shows.ts';
 
 const ROOT = new URL('../../../', import.meta.url);
 const PAYMENTS_PORT = 4620;
-/** How long the bank takes to send money back. */
 const REFUND_MS = 8_000;
 
 // The first file to set a variable wins, so .env.example only fills the gaps
@@ -43,7 +41,6 @@ const { API_URL = '', WEB_URL = '' } = process.env;
 const fake = await FakePaymentProviders.start();
 const turnstile = await FakeTurnstile.start();
 
-/** Serves the window's script, and pays orders by delivering the provider's signed webhook. */
 const startPaymentWindow = async (): Promise<void> => {
   const script = readFileSync(new URL('payment-window.js', import.meta.url));
   const server = createServer((request, response) => {
@@ -140,7 +137,6 @@ const settleRefunds = async (): Promise<never> => {
 };
 void settleRefunds();
 
-/** Has the buyer pay an order, and returns the payment's id. */
 const pay = async (orderId: string): Promise<string> => {
   await deliver(fake.razorpayPays(orderId));
   return [...fake.payments.values()].findLast(({ orderRef }) => orderRef === orderId)!.id;

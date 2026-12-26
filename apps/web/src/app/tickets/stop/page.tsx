@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { StopPage } from '@/modules/tickets/pages/stop-page';
+import { StopMailsPage } from '@/modules/tickets/pages/stop-mails-page';
 
 export const metadata: Metadata = { title: 'Stop these mails' };
 
 const Page = () => {
-  return <StopPage />;
+  return <StopMailsPage />;
 };
 
 export default Page;

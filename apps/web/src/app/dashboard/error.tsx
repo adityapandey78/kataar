@@ -4,7 +4,6 @@ import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
 import { EMPTY_SIZE } from '@/common/constants/looks';
 
-/** One page broke. The bar around it still works. */
 const DashboardErrorPage = () => {
   return (
     <Page>

@@ -5,10 +5,10 @@ import { Anek_Latin, Rozha_One } from 'next/font/google';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import { Everywhere } from '@/common/components/everywhere';
-import { Going } from '@/common/components/going';
-import { Memory } from '@/common/components/memory';
+import { NavigationIndicator } from '@/common/components/navigation-indicator';
+import { QueryProvider } from '@/common/components/query-provider';
 import { WEB_URL } from '@/common/constants/web-url';
-import { BEFORE_THE_CODE } from '@/common/helpers/early-press';
+import { EARLY_PRESS_SCRIPT } from '@/common/helpers/early-press';
 
 export const metadata: Metadata = {
   metadataBase: new URL(WEB_URL),
@@ -22,12 +22,12 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
 };
 
-const display = Rozha_One({
+const displayFont = Rozha_One({
   weight: '400',
   subsets: ['latin', 'latin-ext', 'devanagari'],
   variable: '--font-rozha',
 });
-const text = Anek_Latin({
+const bodyFont = Anek_Latin({
   axes: ['wdth'],
   subsets: ['latin', 'latin-ext'],
   variable: '--font-anek',
@@ -40,16 +40,16 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
       lang="en-IN"
       data-api-url={process.env.API_URL ?? 'http://localhost:4100'}
       data-gate-url={process.env.GATE_URL ?? 'http://localhost:4200'}
-      className={`${display.variable} ${text.variable}`}
+      className={`${displayFont.variable} ${bodyFont.variable}`}
     >
       <body className="bg-canvas font-sans text-ink antialiased">
-        <script dangerouslySetInnerHTML={{ __html: BEFORE_THE_CODE }} />
+        <script dangerouslySetInnerHTML={{ __html: EARLY_PRESS_SCRIPT }} />
         {/* Before the page, so that the keyboard finds them first */}
-        <Memory>
+        <QueryProvider>
           <Everywhere />
           {children}
-          <Going />
-        </Memory>
+          <NavigationIndicator />
+        </QueryProvider>
       </body>
     </html>
   );

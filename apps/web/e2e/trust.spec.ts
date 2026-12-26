@@ -2,25 +2,23 @@ import { expect, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
 import {
   buySeat,
-  canAnswer,
+  waitUntilInteractive,
   fakeRazorpay,
-  kataarDecides,
+  runOperatorCommand,
   openDashboard,
   openEventSignedIn,
-  showOnSale,
+  createShowOnSale,
 } from '@e2e/support';
-
-// Who Explore shows, and what happens when something about an event is wrong
 
 const WHY = 'The venue does not know about this event.';
 
 test('anybody can report an event, and nothing typed is lost when it does not go out', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await page.goto(show.path);
   const open = page.getByRole('button', { name: 'Report this event' });
-  await canAnswer(open);
+  await waitUntilInteractive(open);
   await open.click();
   const sheet = page.getByRole('dialog', { name: 'What is wrong with it?' });
   const send = sheet.getByRole('button', { name: 'Send report' });
@@ -32,7 +30,6 @@ test('anybody can report an event, and nothing typed is lost when it does not go
   await sheet
     .getByRole('textbox', { name: 'What did you see?' })
     .fill('The hall is closed that week.');
-  // Out of the sheet and back in, everything is as it was
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
   await expect(open).toBeFocused();
@@ -63,11 +60,11 @@ test('a stopped event sells nothing, accuses nobody, and tells whoever has a tic
   page,
   browser,
 }) => {
-  const show = await showOnSale({ city: 'Pune' });
+  const show = await createShowOnSale({ city: 'Pune' });
   await fakeRazorpay(page);
   await openEventSignedIn(page, show);
   await buySeat(page, 'B', 2);
-  await kataarDecides('stop', show.eventId, WHY);
+  await runOperatorCommand('stop', show.eventId, WHY);
 
   await page.goto(show.path);
   await expect(page.getByRole('heading', { name: 'We are checking this event' })).toBeVisible();
@@ -84,7 +81,7 @@ test('a stopped event sells nothing, accuses nobody, and tells whoever has a tic
   await expect(stranger.locator('body')).not.toContainText(WHY);
   await stranger.close();
 
-  await kataarDecides('open', show.eventId);
+  await runOperatorCommand('open', show.eventId);
   await page.reload();
   await expect(page.getByText('You are going')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Choose your place' })).toBeVisible();
@@ -93,7 +90,7 @@ test('a stopped event sells nothing, accuses nobody, and tells whoever has a tic
 test('an organizer reads where their event stands with Explore, and what they can do about it', async ({
   page,
 }) => {
-  const show = await showOnSale({ unchecked: true });
+  const show = await createShowOnSale({ unchecked: true });
   const address = `/shows/${show.eventId}`;
   await openDashboard(page, show, address);
   const explore = page.getByRole('region', { name: 'Explore' });
@@ -104,18 +101,18 @@ test('an organizer reads where their event stands with Explore, and what they ca
   await explore.getByRole('button', { name: 'Show it on Explore' }).click();
   await expect(explore).toContainText('We are checking your store');
 
-  await kataarDecides('not-yet', show.slug, 'Nobody answered the phone.');
+  await runOperatorCommand('not-yet', show.slug, 'Nobody answered the phone.');
   await page.goto('/dashboard');
   await expect(page.getByText('Your store is not on Explore yet')).toBeVisible();
   await expect(page.getByText(/^Nobody answered the phone\. Answer our email/)).toBeVisible();
 
-  await kataarDecides('off-explore', show.eventId, WHY);
+  await runOperatorCommand('off-explore', show.eventId, WHY);
   await page.goto(`/dashboard${address}`);
   await expect(explore).toContainText(WHY);
   // Their own wish changes nothing while Kataar keeps it off
   await expect(explore.getByRole('button')).toHaveCount(0);
 
-  await kataarDecides('stop', show.eventId, 'The artist does not know about it.');
+  await runOperatorCommand('stop', show.eventId, 'The artist does not know about it.');
   await page.reload();
   await expect(page.getByText('Sales stopped by Kataar', { exact: true })).toBeVisible();
   await expect(page.getByText(/^The artist does not know about it\./)).toBeVisible();

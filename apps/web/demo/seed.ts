@@ -55,10 +55,8 @@ const CROWD = [...BUYERS, GUEST];
 
 /** Of an event that says nothing else. */
 const TICKETS_PER_ORDER = 10;
-/** Between two of the events all over India. */
 const PAUSE_MS = 150;
 
-/** Has the buyer pay an order, and returns the payment's id. */
 export type Pay = (orderId: string) => Promise<string>;
 
 export interface Sale {
@@ -67,7 +65,6 @@ export interface Sale {
   paymentId: string;
 }
 
-/** A show on sale, and where the next free places are. */
 export class Room {
   private next = 0;
   private readonly slug: string;
@@ -80,7 +77,6 @@ export class Room {
     this.pay = pay;
   }
 
-  /** Holds places together, in the first section that has them. */
   async hold(buyer: Person, count: number): Promise<{ id: string; totalMinor: number }> {
     const store = `/v1/store/${this.slug}/events/${this.eventId}`;
     const { sections } = await buyer.call<{ sections: { id: string; kind: string }[] }>(store);
@@ -150,7 +146,7 @@ const hasPassword = async (db: Database, { email }: Person) =>
     ).rowCount,
   );
 
-/** Everything the demo shows, made through the API, so tickets, ledger and audit log are true. A filled database only gets what it does not have yet. */
+/** A filled database only gets what it does not have yet. */
 export const seed = async (
   db: Database,
   fake: FakePaymentProviders,
@@ -200,7 +196,7 @@ export const seed = async (
   }
 };
 
-/** Hundreds of events all over India. It takes some minutes, so the demo does not wait for it. */
+/** It takes some minutes, so the demo does not wait for it. */
 export const fillIndia = async (db: Database, pay: Pay): Promise<void> => {
   for (const { person, shows, ...store } of indiaStores()) {
     const known = await knownShows(db, store.slug);
@@ -244,7 +240,6 @@ export const fillIndia = async (db: Database, pay: Pay): Promise<void> => {
 /** Two events can have one name in two cities. */
 const nameIn = ({ name, city }: { name: string; city: string | null }) => `${name}, ${city}`;
 
-/** The store's events with their ids. */
 const knownShows = async (db: Database, slug: string): Promise<Map<string, string>> => {
   const { rows } = await db.query<{ id: string; name: string; city: string | null }>(
     'select events.id, events.name, venues.city from events join venues on venues.id = events.venue_id join organization on organization.id = events.org_id where slug = $1',
@@ -253,7 +248,6 @@ const knownShows = async (db: Database, slug: string): Promise<Map<string, strin
   return new Map(rows.map((row) => [nameIn(row), row.id]));
 };
 
-/** Creates the store if need be, and the shows it does not have, with their first orders. */
 const openStore = async (
   db: Database,
   owner: Person,
@@ -281,7 +275,6 @@ const openStore = async (
   return (name) => rooms.get(name)!;
 };
 
-/** The new events of a store, as if they had come in over the last month. */
 const publishOverTime = async (db: Database, slug: string): Promise<void> => {
   await db.query(
     `with new as (
@@ -304,7 +297,6 @@ const sellOut = async (
   }
 };
 
-/** Events made before events had a type, a description and a city. */
 const describeOlder = async (db: Database): Promise<void> => {
   for (const { store, shows } of STORES) {
     for (const { name, type, suggestedType, description, city } of shows) {
@@ -321,7 +313,6 @@ const describeOlder = async (db: Database): Promise<void> => {
   }
 };
 
-/** A database without the demo's people. */
 const fill = async (
   db: Database,
   fake: FakePaymentProviders,
@@ -388,7 +379,6 @@ const fill = async (
   await ASHA.setPassword();
 };
 
-/** What runs out while nobody is looking, renewed at every start. */
 export const freshen = async (db: Database, pay: Pay): Promise<void> => {
   await Promise.all([MEERA.signIn(), ASHA.signIn()]);
   await MEERA.call('/v1/auth/organization/invite-member', {
@@ -457,7 +447,6 @@ export const eventNamed = async (name: string): Promise<string> => {
   return shows.find((show) => show.name === name)!.id;
 };
 
-/** Creates the show with its first groups of guests, and returns its id. */
 const openShow = async (
   owner: Person,
   show: DemoShow,
@@ -522,7 +511,6 @@ const openShow = async (
   }
   await owner.call(`/v1/events/${event.id}/publish?dates=coming`, {});
 
-  // Groups of eight next to each other, sold at the box office, spread over the house
   for (let group = 0; group < groupsSold; group++) {
     const section = created.sections[(group * 7) % created.sections.length]!;
     const { seats } = await owner.call<{ seats: { seatId: string }[] }>(
@@ -538,7 +526,6 @@ const openShow = async (
     if (!hold) {
       continue;
     } // overlaps an earlier group
-    // Every fourth group paid in cash
     if (sections[0]!.priceMinor === 0 || group % 4 === 3) {
       await owner.call(`/v1/holds/${hold.id}/confirm`, {});
     } else {
@@ -601,7 +588,6 @@ const openVenue = async (
   });
 };
 
-/** The show was three weeks ago, and its tickets sold in the weeks before. */
 const moveToPast = async (db: Database, name: string, orders: string[]): Promise<void> => {
   await db.query(
     `update events set starts_at = starts_at - interval '24 days', ends_at = ends_at - interval '24 days', doors_at = doors_at - interval '24 days', published_at = now() - interval '50 days', created_at = now() - interval '51 days'
@@ -614,7 +600,6 @@ const moveToPast = async (db: Database, name: string, orders: string[]): Promise
   );
 };
 
-/** The newest in the last minutes, the oldest three weeks ago. */
 const spreadOverTime = async (db: Database, orders: string[]): Promise<void> => {
   await db.query(
     `with placed as (select id, row_number() over (order by id desc)::float / count(*) over () as age from holds where id = any($1::uuid[]))

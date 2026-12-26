@@ -1,21 +1,19 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import type { EventSetup, Greeting, Json, NewGreeting, NewVideo } from '@kataar/shared';
 import {
-  canAnswer,
-  choose,
+  waitUntilInteractive,
+  chooseOption,
   chooseDay,
-  holdBack,
-  kataarDecides,
-  lookAway,
+  holdBackRequests,
+  runOperatorCommand,
+  setTabHidden,
   openDashboard,
   type Show,
-  showOnSale,
-  standsStill,
+  createShowOnSale,
+  waitUntilStill,
 } from '@e2e/support';
 
-// One video for an event, and greetings that performers send without an account
-
-/** A film with a tone, as a phone or a browser records it. It never says how long it is. */
+/** It never says how long it is. */
 const filmOf = async (page: Page, seconds: number, [width, height] = [320, 180]) => {
   const data = await page.evaluate(
     async ([length, wide, high]) => {
@@ -53,20 +51,18 @@ const filmOf = async (page: Page, seconds: number, [width, height] = [320, 180])
   return { name: 'film.webm', mimeType: 'video/webm', buffer: Buffer.from(data, 'base64') };
 };
 
-/** What the videos of a page are doing. */
 const film = (page: Page, which = 0) => page.locator('video').nth(which);
 const isRunning = (page: Page, which = 0) =>
   film(page, which).evaluate((video: HTMLVideoElement) => !video.paused && video.currentTime > 0);
 const pressUndo = async (page: Page) => {
   const slip = page.locator('.toast').filter({ has: page.getByRole('button', { name: 'Undo' }) });
-  await standsStill(slip);
+  await waitUntilStill(slip);
   await slip.getByRole('button', { name: 'Undo' }).click();
 };
 const visitor = async (browser: Browser) => (await browser.newContext()).newPage();
-/** The page behind the link of a performer, as it asks how things are. */
 const ITSELF = /\/v1\/greeting-links\/[^/]+$/;
 
-/** Who is on stage. Only they can be asked for a greeting. */
+/** Only who is on stage can be asked for a greeting. */
 const putOnStage = async ({ organizer, eventId }: Show, ...names: string[]): Promise<void> => {
   expect(
     (
@@ -87,7 +83,6 @@ const askFor = async ({ organizer, eventId }: Show, performer: string) => {
   ).json()) as Json<NewGreeting>;
 };
 
-/** A greeting that has arrived, sent without any page. */
 const greetingFrom = async (
   show: Show,
   performer: string,
@@ -128,7 +123,7 @@ test('an organizer adds a video, and it plays for buyers once they press play', 
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await expect(page.getByRole('heading', { name: 'No video yet' })).toBeVisible();
   await page.getByRole('button', { name: 'Change the video' }).click();
@@ -140,7 +135,6 @@ test('an organizer adds a video, and it plays for buyers once they press play', 
     buffer: Buffer.from('Bring chairs'),
   });
   await expect(page.getByText(NOT_A_VIDEO)).toBeVisible();
-  // One that only says it is a video is found out when it is opened
   await field.setInputFiles({
     name: 'film.mp4',
     mimeType: 'video/mp4',
@@ -152,7 +146,6 @@ test('an organizer adds a video, and it plays for buyers once they press play', 
   await expect(save).toBeDisabled();
 
   const made = await filmOf(page, 5);
-  // The connection is gone on the way
   await page.route('**/uploads/**', (route) => route.abort(), { times: 1 });
   await field.setInputFiles(made);
   await expect(page.getByText(/connection/)).toBeVisible();
@@ -176,14 +169,13 @@ test('an organizer adds a video, and it plays for buyers once they press play', 
     await buyer.goto(show.path);
     await expect(start).toBeVisible({ timeout: 500 });
   }).toPass();
-  await canAnswer(start);
+  await waitUntilInteractive(start);
   expect(await buyer.locator('script[type="application/ld+json"]').textContent()).toContain(
     '"VideoObject"',
   );
   await start.scrollIntoViewIfNeeded();
   expect(loaded).toEqual([]);
 
-  // It does not come, and then it does
   await buyer.route('**/video.mp4', (route) => route.abort());
   await start.click();
   const failed = buyer.getByRole('alert').filter({ hasText: 'This video did not load.' });
@@ -191,7 +183,6 @@ test('an organizer adds a video, and it plays for buyers once they press play', 
   await buyer.unroute('**/video.mp4');
   await failed.getByRole('button', { name: 'Try again' }).click();
   await expect.poll(() => isRunning(buyer)).toBe(true);
-  // The keyboard is where it stops, and its sound is on because somebody asked for it
   const pause = buyer.getByRole('button', { name: 'Pause', exact: true });
   await expect(pause).toBeFocused();
   expect(await film(buyer).evaluate((video: HTMLVideoElement) => video.muted)).toBe(false);
@@ -214,7 +205,6 @@ test('an organizer adds a video, and it plays for buyers once they press play', 
   await buyer.getByText('What is said', { exact: true }).click();
   await expect(buyer.getByText('Bring chairs.')).toBeVisible();
 
-  // It stops when it leaves the screen
   await buyer.getByRole('button', { name: 'Play', exact: true }).click();
   await expect.poll(() => isRunning(buyer)).toBe(true);
   await buyer.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -222,7 +212,6 @@ test('an organizer adds a video, and it plays for buyers once they press play', 
     .poll(() => film(buyer).evaluate((video: HTMLVideoElement) => video.paused && !video.ended))
     .toBe(true);
 
-  // Taken away, and put back from the slip of paper
   await page.getByRole('button', { name: 'Change the video' }).click();
   await page.getByRole('button', { name: 'Take the video away' }).click();
   await save.click();
@@ -232,7 +221,7 @@ test('an organizer adds a video, and it plays for buyers once they press play', 
     page.getByRole('region', { name: 'Message' }).getByText(`The video is back: ${show.name}`),
   ).toBeVisible();
   // Kataar can take it down, and then nobody puts it back
-  await kataarDecides('take-video', show.eventId);
+  await runOperatorCommand('take-video', show.eventId);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'No video yet' })).toBeVisible();
   await expect(async () => {
@@ -246,9 +235,8 @@ test('a performer sends a greeting without an account, and buyers see it once th
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, `/shows/${show.eventId}`);
-  // Nobody is on stage yet, so there is nobody to ask
   await expect(page.getByText(/^Name who is on stage first\./)).toBeVisible();
   await page.getByRole('button', { name: 'Change who is on stage and who supports it' }).click();
   for (const [place, name] of ['Asha Rao', 'Ravi'].entries()) {
@@ -261,7 +249,7 @@ test('a performer sends a greeting without an account, and buyers see it once th
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   const make = page.getByRole('button', { name: 'Make a link' });
   await expect(make).toBeDisabled();
-  await choose(page, 'Who should send a greeting?', 'Asha Rao');
+  await chooseOption(page, 'Who should send a greeting?', 'Asha Rao');
   await make.click();
   const once = page.getByRole('group', { name: 'Link for Asha Rao' });
   await expect(once).toBeFocused();
@@ -279,19 +267,17 @@ test('a performer sends a greeting without an account, and buyers see it once th
     performer.getByText('Asha Rao, Indie Nights asks you for a short video.'),
   ).toBeVisible();
   const field = performer.getByLabel('Your video');
-  const letAnswer = await holdBack(performer, ITSELF);
+  const letAnswer = await holdBackRequests(performer, ITSELF);
   await field.setInputFiles({
     name: 'film.mp4',
     mimeType: 'video/mp4',
     buffer: Buffer.from('Hello'),
   });
   await expect(performer.getByRole('heading', { name: 'Thank you' })).toBeVisible();
-  // It is no video, so the link is still good, and the page says so by itself
   letAnswer();
   await expect(performer.getByText(NOT_A_VIDEO)).toBeVisible();
   await field.setInputFiles(await filmOf(performer, 6));
   await expect(performer.getByText('Your video is there, Asha Rao.')).toBeVisible();
-  // Whom to ask who wants it back
   await expect(performer.getByText('Ask Indie Nights to delete it.')).toBeVisible();
   await expect(performer.getByRole('link', { name: 'help@kataar.test' })).toHaveAttribute(
     'href',
@@ -317,7 +303,7 @@ test('a performer sends a greeting without an account, and buyers see it once th
     await buyer.reload();
     await expect(start).toBeVisible({ timeout: 500 });
   }).toPass();
-  await canAnswer(start);
+  await waitUntilInteractive(start);
   await start.click();
   await expect.poll(() => isRunning(buyer)).toBe(true);
 
@@ -336,7 +322,7 @@ test('a performer sends a greeting without an account, and buyers see it once th
 test('a video in the form of a new event goes with one press, and comes back with another', async ({
   page,
 }) => {
-  await openDashboard(page, await showOnSale(), '/shows/new');
+  await openDashboard(page, await createShowOnSale(), '/shows/new');
   await page.getByLabel('Video, optional').setInputFiles(await filmOf(page, 2));
   const words = page.getByRole('textbox', { name: /^What is said in it/ });
   await words.fill('See you there.');
@@ -345,14 +331,13 @@ test('a video in the form of a new event goes with one press, and comes back wit
   await pressUndo(page);
   await expect(words).toHaveValue('See you there.');
 
-  // Another one is sent while the rest is filled in, and nothing is saved without it
   const field = page.getByLabel('Video, optional');
-  const letGo = await holdBack(page, '**/uploads/**');
+  const letGo = await holdBackRequests(page, '**/uploads/**');
   await field.setInputFiles(await filmOf(page, 3));
   await page.getByRole('textbox', { name: 'Event name' }).fill('Filmed Night');
-  await choose(page, 'What is it?', 'Garba and dandiya', 'dandiya');
+  await chooseOption(page, 'What is it?', 'Garba and dandiya', 'dandiya');
   await chooseDay(page, 'Date', 15, { nextMonth: true });
-  await choose(page, 'Start time', '7:00 pm');
+  await chooseOption(page, 'Start time', '7:00 pm');
   const goOn = page.getByRole('button', { name: 'Continue' });
   await goOn.click();
   await page.getByRole('radio', { name: /Rang Bhavan/ }).check();
@@ -369,7 +354,7 @@ test('a video in the form of a new event goes with one press, and comes back wit
 });
 
 test('a form is not saved while the length of a video is still read', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await page.getByRole('button', { name: 'Change the video' }).click();
   const field = page.getByLabel('Video, optional');
@@ -393,7 +378,7 @@ test('a form is not saved while the length of a video is still read', async ({ p
 test('what goes wrong on the way of a greeting is said, and nobody sends a video twice for it', async ({
   page: performer,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await putOnStage(show, 'Asha Rao');
   const { link } = await askFor(show, 'Asha Rao');
   await performer.route(ITSELF, (route) => route.abort());
@@ -433,7 +418,6 @@ test('what goes wrong on the way of a greeting is said, and nobody sends a video
   await field.setInputFiles(made);
   await expect(performer.getByText(/^We could not reach Kataar\./)).toBeVisible();
 
-  // The word that it is there gets lost, and is said again. Then the page hears nothing for a while
   sentToStorage = 0;
   await performer.route('**/sent', (route) => route.abort(), { times: 1 });
   await performer.route(ITSELF, (route) => route.abort());
@@ -448,7 +432,7 @@ test('what goes wrong on the way of a greeting is said, and nobody sends a video
 });
 
 test('the greetings of an event say what did not work', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await putOnStage(show, 'Asha Rao');
   await page.goto(show.path);
   await greetingFrom(show, 'Asha Rao', await filmOf(page, 2));
@@ -470,7 +454,6 @@ test('the greetings of an event say what did not work', async ({ page }) => {
   await page.route(list, (route) =>
     route.request().method() === 'POST' ? route.abort() : route.fallback(),
   );
-  // With one performer there is nothing to choose
   await page.getByRole('button', { name: 'Make a link' }).click();
   await expect(page.getByText(/^We could not tell whether the link was made\./)).toBeVisible();
   await page.route('**/v1/greetings/*', (route) => route.abort());
@@ -493,7 +476,7 @@ test('one video plays at a time, only while somebody looks, and an upright one c
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await putOnStage(show, 'Asha Rao', 'Ravi');
   await page.goto(show.path);
   for (const [performer, size] of [
@@ -521,7 +504,7 @@ test('one video plays at a time, only while somebody looks, and an upright one c
     await buyer.goto(show.path);
     await expect(startOf('Ravi')).toBeVisible({ timeout: 500 });
   }).toPass();
-  await canAnswer(startOf('Asha Rao'));
+  await waitUntilInteractive(startOf('Asha Rao'));
   await startOf('Asha Rao').click();
   await expect.poll(() => isRunning(buyer)).toBe(true);
   const upright = buyer.getByRole('group', { name: 'the greeting from Asha Rao' });
@@ -541,6 +524,6 @@ test('one video plays at a time, only while somebody looks, and an upright one c
   await startOf('Ravi').click();
   await expect.poll(() => isRunning(buyer, 1)).toBe(true);
   expect(await film(buyer).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
-  await lookAway(buyer, true);
+  await setTabHidden(buyer, true);
   expect(await film(buyer, 1).evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
 });

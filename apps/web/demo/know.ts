@@ -18,7 +18,6 @@ const SPOKEN: [Language, string[]][] = [
   ['as', ['Guwahati']],
   ['ne', ['Gangtok', 'Darjeeling']],
 ];
-/** Nobody has to understand a word of these. */
 const WORDLESS: EventCategory[] = [
   'music',
   'nightlife',
@@ -85,7 +84,7 @@ const termsOf = ({ category }: Told): string | null => {
   }
 };
 
-/** A shelf of a large city has room for events that say enough about themselves. Only for the demo's own words, never for what somebody typed. */
+/** Only for the demo's own words, never for what somebody typed. */
 export const sayMore = async (db: Database, descriptions: string[]): Promise<void> => {
   await db.query(
     'update events set description = description || $2 where description = any($1) and length(description) < 100',
@@ -96,7 +95,7 @@ export const sayMore = async (db: Database, descriptions: string[]): Promise<voi
   );
 };
 
-/** What buyers of the demo's events have to know. At every start, for whatever does not have it yet, so that older databases get it as well. */
+/** At every start, for whatever does not have it yet, so that older databases get it as well. */
 export const tellBuyers = async (db: Database, slugs: string[]): Promise<void> => {
   const { rows: events } = await db.query<Told>(
     `select events.id, venues.city, events.category, events.type from events join venues on venues.id = events.venue_id join organization on organization.id = events.org_id
@@ -114,13 +113,11 @@ export const tellBuyers = async (db: Database, slugs: string[]): Promise<void> =
      from jsonb_to_recordset($1::jsonb) as told(id uuid, min_age int, languages text[], terms text) where events.id = told.id`,
     [JSON.stringify(told)],
   );
-  // Three of four have said it, and the listing check asks the others
   await db.query(
     `update events set all_ages = true from organization where organization.id = events.org_id and slug = any($1)
      and min_age is null and not all_ages and abs(hashtext(events.id::text)) % 4 > 0`,
     [slugs],
   );
-  // One buyer of three had been on Explore first
   await db.query(
     `update holds set from_explore = true from organization where organization.id = holds.org_id and slug = any($1)
      and buyer_id is not null and not from_explore and abs(hashtext(holds.id::text)) % 3 = 0`,
@@ -131,7 +128,6 @@ export const tellBuyers = async (db: Database, slugs: string[]): Promise<void> =
      from organization where organization.id = venues.org_id and slug = any($1) and address is null and venues.city is not null`,
     [slugs, STREETS],
   );
-  // All of it made up
   await db.query(
     `insert into organizer_profiles (org_id, legal_name, address, email, phone, gstin, updated_at)
      select id, name || ' Private Limited', '4, Lamp Street, Mumbai 400001', 'hello@' || slug || '.test', '+91 22 5550 0100', '27ABCDE1234F1Z5', now() from organization where slug = any($1)
@@ -147,7 +143,6 @@ export const tellBuyers = async (db: Database, slugs: string[]): Promise<void> =
 };
 
 const GROUND = { latitude: 18.94252, longitude: 72.82341 };
-/** A block belongs to the gate on its side of the ground. */
 const GATES = [
   {
     name: 'Gate 1',
@@ -160,7 +155,6 @@ const GATES = [
   { name: 'Gate 4', note: 'Car park, step free', latitude: 18.94256, longitude: 72.82496 },
 ];
 
-/** The cricket ground of the demo has four gates, and every ticket leads to its own. */
 export const openGates = async (owner: Person): Promise<void> => {
   const { venues } = await owner.call<{ venues: { id: string; name: string }[] }>('/v1/venues');
   for (const { id } of venues.filter(({ name }) => name === 'Harbour Ground')) {

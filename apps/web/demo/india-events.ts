@@ -1,6 +1,5 @@
 import type { EventType } from '@kataar/shared';
 
-/** Where something like this takes place. */
 export type Place =
   | 'hall'
   | 'club'
@@ -68,7 +67,6 @@ const COAST = [
 
 /** Everything here is invented: no real artist, organizer or venue. */
 export const KINDS: Record<EventType, Kind> = {
-  // Music
   'film-and-pop': {
     place: 'lawn',
     hour: 19,
@@ -239,7 +237,6 @@ export const KINDS: Record<EventType, Kind> = {
       'Karaoke with a kind audience. The first song is always sung by everyone.',
     ],
   },
-  // Nightlife
   'club-nights': {
     place: 'club',
     hour: 22,
@@ -308,7 +305,6 @@ export const KINDS: Record<EventType, Kind> = {
       'For people who moved here this year. Swap numbers, plans and a good plumber.',
     ],
   },
-  // Comedy
   'stand-up': {
     place: 'hall',
     hour: 20,
@@ -360,7 +356,6 @@ export const KINDS: Record<EventType, Kind> = {
       'Six players, no script and a musician who follows them wherever they go.',
     ],
   },
-  // Theatre
   plays: {
     place: 'hall',
     hour: 19,
@@ -446,7 +441,6 @@ export const KINDS: Record<EventType, Kind> = {
       'A travelling company, a wooden stage and a villain you are expected to boo.',
     ],
   },
-  // Dance
   'classical-and-folk-dance': {
     place: 'hall',
     hour: 18,
@@ -492,7 +486,6 @@ export const KINDS: Record<EventType, Kind> = {
       'Two rooms, two DJs, salsa and bachata. Bring shoes that slide.',
     ],
   },
-  // Sports
   matches: {
     place: 'ground',
     hour: 16,
@@ -555,7 +548,6 @@ export const KINDS: Record<EventType, Kind> = {
       'Three levels, so beginners play beginners. Rackets can be borrowed.',
     ],
   },
-  // Outdoors
   treks: {
     place: 'trail',
     hour: 5,
@@ -662,7 +654,6 @@ export const KINDS: Record<EventType, Kind> = {
       'Eleven stops, eleven bites. Come hungry and in shoes you do not love.',
     ],
   },
-  // Festivals
   garba: {
     place: 'lawn',
     hour: 19,
@@ -836,7 +827,6 @@ export const KINDS: Record<EventType, Kind> = {
       'Three days of short films by people whose name you do not know yet.',
     ],
   },
-  // Workshops
   'art-and-craft': {
     place: 'studio',
     hour: 11,
@@ -957,7 +947,6 @@ export const KINDS: Record<EventType, Kind> = {
       'One ticket covers all three days, snacks and a show for the parents at the end.',
     ],
   },
-  // Food
   'supper-clubs': {
     place: 'kitchen',
     hour: 20,
@@ -1009,7 +998,6 @@ export const KINDS: Record<EventType, Kind> = {
       'Sit down at noon, get up at four. Seconds are the point.',
     ],
   },
-  // Talks
   lectures: {
     place: 'hall',
     hour: 18,
@@ -1079,7 +1067,6 @@ export const KINDS: Record<EventType, Kind> = {
       'Bring the book, finished or not. We do not check.',
     ],
   },
-  // Exhibitions
   'art-and-photography': {
     place: 'gallery',
     hour: 11,
@@ -1136,7 +1123,6 @@ export const KINDS: Record<EventType, Kind> = {
   },
 };
 
-/** Who sells what. */
 export const ORGANIZERS = [
   { person: 'Ishaan Dutta', name: 'Loud Monsoon Live', slug: 'loud-monsoon', category: 'music' },
   { person: 'Zoya Merchant', name: 'After Ten', slug: 'after-ten', category: 'nightlife' },
@@ -1286,7 +1272,6 @@ const HOUSES: Record<Place, string[]> = {
   centre: ['Convention Centre', 'Expo Halls', 'Campus'],
 };
 
-/** Two houses of each kind in a city, always the same ones. */
 export const venueIn = (city: string, place: Place, which: number): string => {
   const seed = [...`${city}${place}`].reduce(
     (sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 9973,

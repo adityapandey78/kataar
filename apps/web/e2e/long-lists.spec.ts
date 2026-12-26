@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import type { Json, OrderList } from '@kataar/shared';
-import { lookAway, openDashboard, popupOpened, showOnSale } from '@e2e/support';
-
-// A list that goes on: twice by itself, and then for whoever asks
+import { setTabHidden, openDashboard, waitForPopup, createShowOnSale } from '@e2e/support';
 
 const PAGE = 50;
 type Orders = Json<OrderList>;
@@ -30,7 +28,6 @@ const order = (nth: number): Orders['orders'][number] => ({
   provider: null,
 });
 
-/** An organizer with five pages of orders, and the pages after the first that were asked for. */
 const openOrders = async (
   page: Page,
 ): Promise<{ pages: Orders['orders'][]; asked: number[]; failing: Set<number> }> => {
@@ -59,7 +56,7 @@ const openOrders = async (
       },
     });
   });
-  await openDashboard(page, await showOnSale(), '/orders');
+  await openDashboard(page, await createShowOnSale(), '/orders');
   await expect(rows(page)).toHaveCount(PAGE);
   return { pages, asked, failing };
 };
@@ -73,7 +70,6 @@ test('the next page comes by itself twice, and then there is a button that leads
   page,
 }) => {
   const { asked } = await openOrders(page);
-  // Not before somebody gets near its end
   expect(asked).toEqual([]);
   await more(page).scrollIntoViewIfNeeded();
   await expect(rows(page)).toHaveCount(2 * PAGE);
@@ -102,10 +98,9 @@ test('the next page comes by itself twice, and then there is a button that leads
   await more(page).click();
   await expect(rows(page)).toHaveCount(5 * PAGE);
   await expect(more(page)).toHaveCount(0);
-  // Each page was asked for once, and coming back to the tab asks for none of them again
-  await lookAway(page, true);
+  await setTabHidden(page, true);
   const newest = page.waitForResponse((answer) => /\/v1\/orders\?/.test(answer.url()));
-  await lookAway(page, false);
+  await setTabHidden(page, false);
   await newest;
   expect(asked).toEqual([1, 2, 3, 4]);
 });
@@ -117,8 +112,8 @@ test('whoever reads further down is told of new orders, and the rows wait until 
   await more(page).scrollIntoViewIfNeeded();
   await expect(rows(page)).toHaveCount(2 * PAGE);
   pages[0]!.unshift({ ...order(0), buyer: { name: 'The Newest', email: 'newest@example.test' } });
-  await lookAway(page, true);
-  await lookAway(page, false);
+  await setTabHidden(page, true);
+  await setTabHidden(page, false);
   const tell = page.getByRole('button', { name: '1 new order' });
   await expect(tell).toBeVisible();
   await expect(rows(page)).toHaveCount(2 * PAGE);
@@ -159,12 +154,12 @@ test('a page that did not come is not asked for again by itself', async ({ page 
 test('orders and the activity can be asked for by day, and the address keeps the days', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, '/orders');
   await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible();
   const chooseDays = async () => {
     await page.getByRole('button', { name: /^Dates/ }).click();
-    const calendar = await popupOpened(page);
+    const calendar = await waitForPopup(page);
     await calendar.getByRole('button', { name: 'Previous month' }).click();
     await calendar.getByRole('gridcell', { name: /\b20\b/ }).click();
     await calendar.getByRole('gridcell', { name: /\b10\b/ }).click();

@@ -12,10 +12,9 @@ import {
 import { ASHA, QUEUE_OPENS_MS, STORE } from './seed.ts';
 
 const PEOPLE = 600;
-/** One in so many comes in when called. The others gave up, so the line goes on moving without anyone buying. */
+/** One in so many comes in when called. The others gave up, so the queue goes on moving without anyone buying. */
 const ONE_IN = 8;
 
-/** People in the waiting room of an event: they join until sales open, and are called with the visitor among them. */
 export const queue = async (eventId: string): Promise<void> => {
   const key = await importTokenKey(process.env.GATE_SECRET!);
   // The first one to ask for a pass opens the room
@@ -45,7 +44,6 @@ const join = async (key: HmacKey, eventId: string): Promise<RoomPlace> => {
   return gate<RoomPlace>(`/rooms/${eventId}/places`, { pass });
 };
 
-/** Each of them enters when called. */
 const comeIn = async (eventId: string, places: RoomPlace[]): Promise<void> => {
   let waiting: { place: string; position: number }[] | null = null;
   while (waiting?.length !== 0) {

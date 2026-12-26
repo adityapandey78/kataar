@@ -3,9 +3,7 @@ import type { Venue } from '../e2e/venues.ts';
 import { CITIES, type Kind, KINDS, ORGANIZERS, type Place, venueIn } from './india-events.ts';
 import { around, type DemoShow, inDays, INDIA_MS, nextWeekend, rowsOf } from './shows.ts';
 
-/** Of every type. 62 types make 558 events. */
 const EVENTS_PER_TYPE = 9;
-/** How far ahead the last one is. */
 const DAYS_AHEAD = 120;
 
 export interface DemoStore {
@@ -15,7 +13,7 @@ export interface DemoStore {
   shows: DemoShow[];
 }
 
-/** Hundreds of events in every corner of India, so that lists, filters and search have something to do. The same ones on every computer. */
+/** The same ones on every computer. */
 export const indiaStores = (): DemoStore[] => {
   const taken = new Set<string>();
   const nextCity = citiesInTurn();
@@ -43,7 +41,6 @@ export const indiaStores = (): DemoStore[] => {
   }));
 };
 
-/** Goes round all cities, the big ones more often, and never the same one twice in a row. */
 const citiesInTurn = () => {
   const round = Object.entries(CITIES)
     .flatMap(([city, times], i) =>
@@ -94,10 +91,8 @@ const detailsOf = (
     doorsHours: ['trail', 'cafe', 'studio', 'kitchen', 'water'].includes(kind.place) ? 0.25 : 1,
     venue,
     groupsSold: 0,
-    // Small ones nearly full, and some of them full
     boxOffice:
       places > 0 && places <= 40 && count % 2 === 0 ? places - (count % 4 === 0 ? 0 : 3) : 0,
-    // Not on sale yet
     opensInDays: startsIn > 40 && count % 8 === 0 && !kind.on ? 1 + (count % 9) : undefined,
     perPerson: count % 5 === 0 ? 10 : undefined,
   };
@@ -107,14 +102,12 @@ const startOf = ({ hour, on }: Kind, nth: number, startsIn: number): string => {
   if (on) {
     return onDay(on[(nth % 5) % on.length]!, hour);
   }
-  // Two of three on a weekend, like in life
   if (nth % 3 === 0) {
     return inDays(startsIn, hour);
   }
   return nextWeekend(nth % 3 === 1 ? 6 : 7, hour, Math.floor(startsIn / 7));
 };
 
-/** The next time this day of the year comes. */
 const onDay = (day: string, hour: number): string => {
   const today = new Date(Date.now() + INDIA_MS).toISOString().slice(0, 10);
   const year = Number(today.slice(0, 4)) + (`${today.slice(0, 4)}-${day}` > today ? 0 : 1);

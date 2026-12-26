@@ -2,22 +2,22 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { API_URL, WEB_URL } from '@e2e/addresses';
 import {
   buySeat,
-  choose,
+  chooseOption,
   chooseDay,
   fakeRazorpay,
   fillWhenReady,
-  holdBack,
+  holdBackRequests,
   holdSeat,
-  lastMailTo,
-  linkIn,
-  listNamed,
+  readLatestMail,
+  findLink,
+  findSelect,
   moveFingers,
   openDashboard,
   openEventSignedIn,
-  pickSeat,
-  pictureOf,
-  popupOpened,
-  showOnSale,
+  pressHoldForSeat,
+  drawPicture,
+  waitForPopup,
+  createShowOnSale,
   signInFromHere,
   signUp,
   typeMailedCode,
@@ -37,22 +37,21 @@ const logOut = async (page: Page) => {
   await page.getByRole('button', { name: 'Your account' }).click();
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL('/');
-  // Said before the page was left, and read on the next one
   await expect(page.locator('.toast')).toContainText('You are logged out');
   await page.goto('/login');
 };
 
-/** Follows the link in the password mail that was just asked for. */
 const choosePassword = async (page: Page, email: string, password: string) => {
-  await expect.poll(() => lastMailTo(email, 'new Kataar password')).toContain('/reset-password');
-  await page.goto(linkIn(await lastMailTo(email, 'new Kataar password')));
+  await expect
+    .poll(() => readLatestMail(email, 'new Kataar password'))
+    .toContain('/reset-password');
+  await page.goto(findLink(await readLatestMail(email, 'new Kataar password')));
   await fillWhenReady(page.getByLabel('New password'), password);
   await page.getByRole('button', { name: 'Save it' }).click();
   await page.getByRole('link', { name: 'Log in' }).click();
   await expect(page).toHaveURL('/login');
 };
 
-/** From someone who signs in with codes to someone who has a password, logged in with it. */
 const addPassword = async (page: Page, email: string) => {
   await page.goto('/dashboard/settings/security');
   await page.getByRole('button', { name: 'Email me a link' }).click();
@@ -61,7 +60,6 @@ const addPassword = async (page: Page, email: string) => {
   await expect(page).toHaveURL('/dashboard');
 };
 
-/** A new organizer, looking at their dashboard. */
 const openStore = async (page: Page) => {
   const email = uniqueEmail('owner');
   const slug = `the-back-room-${email.split(/[-@]/)[1]}`;
@@ -78,18 +76,17 @@ const openStore = async (page: Page) => {
   return { email, slug };
 };
 
-/** Someone the organizer invites, in a browser of their own. */
 const inviteAndJoin = async (page: Page, browser: Browser, role: string, name: string) => {
   const email = uniqueEmail('member');
   await page.getByRole('link', { name: 'Team', exact: true }).click();
   await page.getByRole('textbox', { name: 'Email' }).fill(email);
-  await choose(page, 'Role', role);
+  await chooseOption(page, 'Role', role);
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('heading', { name: 'Invited' })).toBeVisible();
 
   const theirs = await (await browser.newContext()).newPage();
-  await expect.poll(() => lastMailTo(email, 'on Kataar')).toContain('/invitations/');
-  await theirs.goto(linkIn(await lastMailTo(email, 'on Kataar')));
+  await expect.poll(() => readLatestMail(email, 'on Kataar')).toContain('/invitations/');
+  await theirs.goto(findLink(await readLatestMail(email, 'on Kataar')));
   await theirs.getByRole('link', { name: 'Create an account' }).click();
   await signUp(theirs, email, name);
   await expect(theirs.getByText(role, { exact: true })).toBeVisible();
@@ -103,7 +100,6 @@ test('a new organizer signs up, names the store and lands on a dashboard', async
   await expect(page.getByRole('link', { name: 'The Back Room' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'No events yet' })).toBeVisible();
   await expect(page.getByText('They stand up as you sell them.', { exact: false })).toBeVisible();
-  // Panels with nothing to say yet stay away
   await expect(page.getByRole('heading', { name: 'Latest orders' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Open store' }).click();
   await expect(page).toHaveURL(`/${slug}`);
@@ -142,14 +138,14 @@ test('an invited person joins, and sees only what their role allows', async ({ p
   // A change of role counts from the next page they open, and being removed ends it.
   await page.reload();
   const makeAdmin = async () => {
-    await choose(page, 'Role of Farah Khan', 'Admin');
+    await chooseOption(page, 'Role of Farah Khan', 'Admin');
     await page.getByRole('button', { name: 'Change the role of Farah Khan' }).click();
     await expect(page.locator('.toast')).toContainText('Role changed to Admin: Farah Khan');
   };
   await makeAdmin();
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.toast')).toContainText('Role changed back to Gate staff: Farah Khan');
-  await expect(listNamed(page, 'Role of Farah Khan')).toContainText('Gate staff');
+  await expect(findSelect(page, 'Role of Farah Khan')).toContainText('Gate staff');
   await makeAdmin();
   await gate.goto('/dashboard/team');
   await expect(gate.getByRole('button', { name: 'Send invitation' })).toBeVisible();
@@ -163,7 +159,6 @@ test('an invited person joins, and sees only what their role allows', async ({ p
   await gate.goto('/dashboard');
   await expect(gate).toHaveURL('/welcome');
 
-  // The second time is refused, and the page says why
   const email = uniqueEmail('twice');
   for (const outcome of [`Invited: ${email}`, `Not invited: ${email}`]) {
     await page.getByRole('textbox', { name: 'Email' }).fill(email);
@@ -211,7 +206,7 @@ test('someone in two organizations switches between them', async ({ page }) => {
 test('of the ways to log in only the pressed one is busy', async ({ page }) => {
   await page.goto('/login');
   await fillWhenReady(page.getByRole('textbox', { name: 'Email' }), uniqueEmail('slow'));
-  const sendCode = await holdBack(page, '**/send-verification-otp');
+  const sendCode = await holdBackRequests(page, '**/send-verification-otp');
   const code = page.getByRole('button', { name: 'Email me a code' });
   await code.click();
   await expect(code).toHaveAttribute('aria-busy', 'true');
@@ -236,7 +231,7 @@ test('the account menu shows which button is busy, until the next page is there'
   ).toBe(true);
   await page.reload();
   await page.getByRole('button', { name: 'Your account' }).click();
-  const answer = await holdBack(page, '**/set-active');
+  const answer = await holdBackRequests(page, '**/set-active');
   const nextPage = page.waitForRequest(`${WEB_URL}/dashboard`);
   // The next page never comes. One that is only late would keep Playwright from looking at this one
   await page.route(`${WEB_URL}/dashboard`, (route) => route.fulfill({ status: 204 }), { times: 1 });
@@ -269,8 +264,8 @@ test('settings change what they say they change', async ({ page }) => {
   await expect(page.locator('.toast')).toContainText('Saved: your name');
 
   await page.getByRole('link', { name: 'Preferences' }).click();
-  await choose(page, 'Theme', 'Dark');
-  await choose(page, 'Clock', '19:30');
+  await chooseOption(page, 'Theme', 'Dark');
+  await chooseOption(page, 'Clock', '19:30');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.toast')).toContainText('Saved: your preferences');
   await page.reload();
@@ -321,7 +316,7 @@ test('a passkey logs an organizer in', async ({ page }) => {
 });
 
 test('the dashboard lists events on sale, and is closed to strangers', async ({ page }) => {
-  const { email, name } = await showOnSale();
+  const { email, name } = await createShowOnSale();
   await page.goto('/dashboard/settings');
   await expect(page).toHaveURL(/\/login\?next=/);
   await fillWhenReady(page.getByRole('textbox', { name: 'Email' }), email);
@@ -332,20 +327,18 @@ test('the dashboard lists events on sale, and is closed to strangers', async ({ 
   await expect(page.getByRole('link', { name: new RegExp(name) }).first()).toBeVisible();
 });
 
-/** The first step of "Create event": what it is, and an evening of next month. */
 const describeEvent = async (page: Page, name: string, day: number): Promise<void> => {
   await page.getByRole('textbox', { name: 'Event name' }).fill(name);
-  await choose(page, 'What is it?', 'Garba and dandiya', 'dandiya');
+  await chooseOption(page, 'What is it?', 'Garba and dandiya', 'dandiya');
   await chooseDay(page, 'Date', day, { nextMonth: true });
-  await choose(page, 'Start time', '7:30 pm');
+  await chooseOption(page, 'Start time', '7:30 pm');
   await page.getByRole('button', { name: 'Continue' }).click();
 };
 
-/** A new venue, not saved yet. */
 const describeVenue = async (page: Page): Promise<void> => {
   await page.getByRole('textbox', { name: 'Venue name' }).fill('Lamp Court');
-  await listNamed(page, 'City').click();
-  await popupOpened(page);
+  await findSelect(page, 'City').click();
+  await waitForPopup(page);
   await page.getByRole('searchbox', { name: 'Search: City' }).fill('Hampi');
   await page.getByRole('option', { name: /^Hampi/ }).click();
   await page.getByRole('textbox', { name: 'Places' }).fill('40');
@@ -387,7 +380,6 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await expect(page.getByText('₹19,980 if every ticket sells')).toBeVisible();
   const limits = page.getByText('Up to 11 tickets in one order and 12 per person.');
   await expect(limits).toBeVisible();
-  // The narrowest phone has room for every button as well
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 360, height: 740 });
   await expect(page.getByRole('button', { name: 'Put on sale' })).toBeInViewport({ ratio: 0.99 });
@@ -399,7 +391,6 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await expect(page.getByText('Saved as a draft', { exact: true })).toBeVisible();
   await expect(limits).toBeVisible();
 
-  // Leaving with something typed is asked about, and staying keeps it
   await page.getByRole('link', { name: 'Change', exact: false }).first().click();
   const field = page.getByRole('textbox', { name: 'Event name' });
   await field.fill(`${name} again`);
@@ -422,10 +413,9 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
   await expect(page.getByText('Buyers can see it and buy now. Send them the link.')).toBeVisible();
   await expect(page.locator('.toast')).toContainText(`On sale: ${name} again`);
 
-  // What it is can be changed while it sells, also to a word of one's own
   await expect(page.getByText('Buyers find it under Festivals, Dance and Hampi.')).toBeVisible();
   await page.getByRole('button', { name: 'Change what this event is' }).click();
-  await choose(page, 'What is it?', 'Something else', 'zzz');
+  await chooseOption(page, 'What is it?', 'Something else', 'zzz');
   await page.getByRole('textbox', { name: 'What would you call it?' }).fill('Kite flying');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('.toast')).toContainText(`Saved: what ${name} again is`);
@@ -434,7 +424,6 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
     page.getByText('In the full list and under Hampi, but under no category.', { exact: true }),
   ).toBeVisible();
 
-  // For the next event there is a venue to choose, also after starting to add another
   await page.goto('/dashboard/shows/new');
   await describeEvent(page, 'Second night', 16);
   await page.getByRole('button', { name: 'Add a new venue' }).click();
@@ -453,7 +442,7 @@ test('an organizer creates an event, changes the draft and puts it on sale for b
 
 test('a venue and a draft are saved once, however slowly the next page comes', async ({ page }) => {
   const pressTwice = async (button: string, said: string, next: RegExp) => {
-    const showPage = await holdBack(page, next);
+    const showPage = await holdBackRequests(page, next);
     const save = page.getByRole('button', { name: button });
     await save.click();
     await expect(page.locator('.toast')).toContainText(said);
@@ -491,8 +480,8 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await page.getByRole('link', { name: 'Venues' }).click();
   await page.getByRole('link', { name: 'Add a venue' }).click();
   await page.getByRole('textbox', { name: 'Venue name' }).fill('Fan House');
-  await listNamed(page, 'City').click();
-  await popupOpened(page);
+  await findSelect(page, 'City').click();
+  await waitForPopup(page);
   await page.getByRole('option', { name: /^Pune/ }).click();
   await page.getByRole('textbox', { name: 'Places' }).fill('60');
   await page.getByRole('button', { name: 'Add a section' }).click();
@@ -510,7 +499,6 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await expect(page.getByText('Rows A to C, 10 to 12 seats: 33 places')).toBeVisible();
   await page.getByRole('button', { name: 'Save venue' }).click();
 
-  // Back does not lead to the form again, empty as if nothing had been saved
   const title = page.getByRole('heading', { level: 1 });
   await expect(title).toHaveText('Fan House');
   await expect(page.locator('.toast')).toContainText('Venue saved: Fan House');
@@ -521,7 +509,6 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await expect(title).toHaveText('Venues');
   await page.getByRole('link', { name: 'Draw the map of Fan House' }).click();
 
-  // It starts with everything in rows, and nothing on top of anything else
   const map = page.getByRole('application');
   await expect(map.getByText('Stalls')).toBeVisible();
   const overlap = page.getByText('Sections on top of each other');
@@ -543,7 +530,7 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   };
   await map.scrollIntoViewIfNeeded();
   await drag(await middleOf('Stalls'), await middleOf('Main floor'));
-  await expect(listNamed(page, 'Chosen part')).toContainText('Stalls');
+  await expect(findSelect(page, 'Chosen part')).toContainText('Stalls');
   await expect(overlap).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(overlap).toHaveCount(0);
@@ -557,7 +544,6 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await expect(across).toHaveValue(String(before + 1));
   await page.getByRole('slider', { name: 'Bend' }).fill('60');
 
-  // The handle turns it: pulled to the right of the section, it faces right
   await map.scrollIntoViewIfNeeded(); // the fields are below it on a phone
   const handle = (await map.locator('[data-turn] circle').last().boundingBox())!;
   const stallsAt = await middleOf('Stalls');
@@ -570,13 +556,12 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(turn).toHaveValue('0');
 
-  // A stage that is taken back leaves something else chosen
-  await choose(page, 'Chosen part', 'Stage');
+  await chooseOption(page, 'Chosen part', 'Stage');
   await page.getByRole('button', { name: 'Remove the stage' }).click();
   await page.getByRole('button', { name: 'Add a stage' }).click();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Stage');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(listNamed(page, 'Chosen part')).toContainText('Main floor');
+  await expect(findSelect(page, 'Chosen part')).toContainText('Main floor');
   await page.getByRole('button', { name: 'Undo' }).click();
 
   await page.getByRole('link', { name: 'All venues' }).click();
@@ -589,7 +574,7 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
     'Map saved. Buyers see it within five minutes.',
   );
   await page.reload();
-  await choose(page, 'Chosen part', 'Stalls');
+  await chooseOption(page, 'Chosen part', 'Stalls');
   await expect(page.getByRole('slider', { name: 'Bend' })).toHaveValue('60');
   await expect(across).toHaveValue(String(before + 1));
 
@@ -600,7 +585,7 @@ test('an organizer adds a venue with uneven rows and draws its map', async ({ pa
   await page.getByRole('button', { name: 'Put it back' }).click();
   await expect(page.locator('.toast')).toContainText('The map is back.');
   await page.reload();
-  await choose(page, 'Chosen part', 'Stalls');
+  await chooseOption(page, 'Chosen part', 'Stalls');
   await expect(page.getByRole('slider', { name: 'Bend' })).toHaveValue('60');
   await remove.click();
   await expect(remove).toHaveCount(0);
@@ -650,7 +635,7 @@ test('Back asks before it throws away an event, and one that could not go on sal
 });
 
 test('a sale shows up backstage, and a refund undoes it', async ({ page, browser }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const theirs = await (await browser.newContext()).newPage();
   const razorpay = await fakeRazorpay(theirs);
   await theirs.goto(show.path);
@@ -661,7 +646,6 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   const order = page.getByRole('link', { name: new RegExp(buyer) });
   await expect(order).toBeVisible();
 
-  // The box says what is searched for, also when that changes without typing
   const box = page.getByRole('searchbox', { name: 'Email or order number' });
   await box.fill('nobody@example.test');
   await expect(
@@ -676,7 +660,6 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   await expect(page.getByText('1 of 20 sold, 19 free')).toBeVisible();
   await expect(page.getByText('The first ticket is out.')).toBeVisible();
   await order.click();
-  // The buyer gave no name, and an address in type this large would break in the middle
   await expect(page.getByRole('heading', { level: 1, name: /^Order \w{8}$/ })).toBeVisible();
   await expect(page.getByText(buyer, { exact: true })).toBeVisible();
   await expect(page.getByText('Row B, seat 4')).toBeVisible();
@@ -705,7 +688,7 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   await expect(page.getByRole('main')).toBeFocused();
   await expect(page.getByRole('button', { name: 'Refund ₹2,588.50' })).toHaveCount(0);
 
-  await razorpay.refundIs('failed');
+  await razorpay.settleRefund('failed');
   const again = page.getByRole('button', { name: 'Try the refund again' });
   await expect(
     page.getByText(/^Razorpay did not send ₹2,588\.50 back, so you still owe it to the buyer\./),
@@ -730,7 +713,7 @@ test('a sale shows up backstage, and a refund undoes it', async ({ page, browser
   await expect(again).toHaveCount(0);
   await theirs.goto('/tickets');
   await expect(theirs.getByRole('heading', { name: 'Money coming back' })).toBeVisible();
-  await razorpay.refundIs('processed');
+  await razorpay.settleRefund('processed');
   await expect(page.getByText('Refunded', { exact: true })).toBeVisible();
 });
 
@@ -738,7 +721,7 @@ test('sales are closed and reopened, and the words about an event on sale put be
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const theirs = await (await browser.newContext()).newPage();
   await theirs.goto(show.path);
   await signInFromHere(theirs);
@@ -749,8 +732,7 @@ test('sales are closed and reopened, and the words about an event on sale put be
   await page.getByRole('alertdialog').getByRole('button', { name: 'Close sales' }).click();
   await expect(page.getByText('Sales closed', { exact: true })).toBeVisible();
 
-  // The buyer's page was open all along
-  await pickSeat(theirs, 'B', 4);
+  await pressHoldForSeat(theirs, 'B', 4);
   await expect(theirs.getByText('Sales have closed')).toBeVisible();
   await expect(
     theirs.getByText('The place you picked was not held, so others can take it.'),
@@ -758,7 +740,7 @@ test('sales are closed and reopened, and the words about an event on sale put be
 
   // This page was opened directly, so the code of the list is not here yet. The keyboard waits for it
   await page.getByRole('button', { name: 'Change what this event is' }).click();
-  await expect(listNamed(page, 'What is it?')).toBeFocused();
+  await expect(findSelect(page, 'What is it?')).toBeFocused();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Change what this event is' })).toBeFocused();
 
@@ -783,7 +765,7 @@ test('an organizer says where to enter, who may come and who sells, while the ev
   page,
   browser,
 }) => {
-  const show = await showOnSale({ venue: theatreWithMap });
+  const show = await createShowOnSale({ venue: theatreWithMap });
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await page.getByRole('button', { name: 'Change the age, the languages and the terms' }).click();
   const age = page.getByRole('textbox', { name: 'Youngest age' });
@@ -867,7 +849,7 @@ test('an organizer says where to enter, who may come and who sells, while the ev
 test('sales open later, with a waiting room, or as soon as the organizer says so', async ({
   page,
 }) => {
-  await openDashboard(page, await showOnSale({ free: true }));
+  await openDashboard(page, await createShowOnSale({ free: true }));
   await page.goto('/dashboard/shows/new');
   await describeEvent(page, 'Late Bells', 15);
   const goOn = page.getByRole('button', { name: 'Continue' });
@@ -882,10 +864,10 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await goOn.click();
   await expect(page.getByText('Choose the day sales open.')).toBeVisible();
   await page.getByRole('button', { name: /^Opening day/ }).click();
-  await popupOpened(page);
+  await waitForPopup(page);
   await page.getByRole('button', { name: 'Next month' }).click();
   await page.getByRole('gridcell', { name: /\b10\b/ }).click();
-  await choose(page, 'Opening time', '12:00 pm');
+  await chooseOption(page, 'Opening time', '12:00 pm');
   await goOn.click();
   await expect(page.getByText(/^Sales open \w+ 10 \w+, 12 noon$/)).toBeVisible();
   await page.getByRole('button', { name: 'Put on sale' }).click();
@@ -902,7 +884,7 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
 
   const opening = page.getByRole('heading', { name: 'Opening' });
   await page.getByRole('button', { name: 'Change when sales open' }).click();
-  await choose(page, 'Opening time', '1:00 pm');
+  await chooseOption(page, 'Opening time', '1:00 pm');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/^Opens 10 \w+, 1:00 pm$/).first()).toBeVisible();
   await page.getByRole('button', { name: 'Open sales now' }).click();
@@ -914,7 +896,6 @@ test('sales open later, with a waiting room, or as soon as the organizer says so
   await expect(page.getByText('On sale', { exact: true })).toBeVisible();
 });
 
-/** Of the picture that somebody sees now, whether it has come and stands whole. */
 const shownPicture = (page: Page) =>
   page.locator('.poster-picture').filter({ visible: true }).first();
 const hasCome = (page: Page) =>
@@ -930,7 +911,7 @@ test('an organizer puts an own picture on the poster of an event on sale, and bu
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await expect(page.getByRole('heading', { name: 'Drawn by us' })).toBeVisible();
   await page.getByRole('button', { name: 'Change the poster' }).click();
@@ -947,7 +928,6 @@ test('an organizer puts an own picture on the poster of an event on sale, and bu
   await expect(
     page.getByText('This file is not a picture we can use. Send a JPEG, PNG or WebP.'),
   ).toBeVisible();
-  // One that only says it is a picture is found out when it is opened
   await field.setInputFiles({
     name: 'poster.jpg',
     mimeType: 'image/jpeg',
@@ -959,16 +939,15 @@ test('an organizer puts an own picture on the poster of an event on sale, and bu
   ).toBeVisible();
   await expect(save).toBeDisabled();
 
-  // The connection is gone on the way
   await page.route('**/uploads/**', (route) => route.abort(), { times: 1 });
-  await field.setInputFiles(await pictureOf(page, 300, 400));
+  await field.setInputFiles(await drawPicture(page, 300, 400));
   await expect(page.getByText(/connection/)).toBeVisible();
   await expect(save).toBeDisabled();
-  await field.setInputFiles(await pictureOf(page, 300, 400));
+  await field.setInputFiles(await drawPicture(page, 300, 400));
   await expect(
     page.getByText(/^This picture is small, so buyers see it at its own size/),
   ).toBeVisible();
-  await field.setInputFiles(await pictureOf(page, 1600, 900));
+  await field.setInputFiles(await drawPicture(page, 1600, 900));
   await expect(page.getByText(/^JPEG, PNG or WebP, up to 10 MB/)).toBeVisible();
   await save.click();
   await expect(page.getByText(`Poster saved: ${show.name}`)).toBeVisible();
@@ -985,9 +964,7 @@ test('an organizer puts an own picture on the poster of an event on sale, and bu
     );
   }).toPass();
   await hasCome(buyer);
-  // Whole, whatever its shape
   await expect(shownPicture(buyer)).toHaveCSS('object-fit', 'contain');
-  // When it does not come, the poster we draw is there, with the name on it
   const sheet = buyer.locator('.poster').filter({ visible: true }).first();
   await expect(sheet).not.toContainText(show.name);
   await buyer.route('**/media/**', (route) => route.abort());
@@ -1003,30 +980,29 @@ test('an organizer puts an own picture on the poster of an event on sale, and bu
 });
 
 test('an organizer sells a festival of two days on one ticket', async ({ page, browser }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, '/shows/new');
   const goOn = page.getByRole('button', { name: 'Continue' });
   await page.getByRole('textbox', { name: 'Event name' }).fill('Two Rivers');
-  // It is sent while the rest is filled in, and is still on its way when that is done
   let letGo = () => {};
   const held = new Promise<void>((resolve) => (letGo = resolve));
   await page.route('**/uploads/**', async (route) => {
     await held;
     await route.continue();
   });
-  await page.getByLabel('Poster, optional').setInputFiles(await pictureOf(page, 800, 1000));
-  await choose(page, 'What is it?', 'Music festival', 'music fest');
-  await choose(page, 'Start time', '12:00 pm');
+  await page.getByLabel('Poster, optional').setInputFiles(await drawPicture(page, 800, 1000));
+  await chooseOption(page, 'What is it?', 'Music festival', 'music fest');
+  await chooseOption(page, 'Start time', '12:00 pm');
   // Of one date the end is filled in, of several nobody can guess it
-  await expect(listNamed(page, 'Ends at')).toContainText('3:00 pm');
+  await expect(findSelect(page, 'Ends at')).toContainText('3:00 pm');
   await page.getByRole('radio', { name: 'Several days, one ticket' }).check();
   await goOn.click();
   await expect(page.getByText('Choose the last day.')).toBeVisible();
   await expect(page.getByText('Choose when it ends.')).toBeVisible();
   await chooseDay(page, 'First day', 15, { nextMonth: true });
   await chooseDay(page, 'Last day', 16);
-  await choose(page, 'Ends at', '1:00 am'); // in the night of the last day
-  await choose(page, 'Doors open', '11:00 am');
+  await chooseOption(page, 'Ends at', '1:00 am'); // in the night of the last day
+  await chooseOption(page, 'Doors open', '11:00 am');
   await goOn.click();
   await page.getByRole('radio', { name: /Rang Bhavan/ }).check();
   await goOn.click();
@@ -1055,7 +1031,7 @@ test('an organizer sells a festival of two days on one ticket', async ({ page, b
   await expect(page.getByRole('radio', { name: 'Several days, one ticket' })).toBeChecked();
   await expect(page.getByRole('button', { name: 'Take the picture away' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Last day/ })).toContainText(/\b16\b/);
-  await expect(listNamed(page, 'Ends at')).toContainText('1:00 am');
+  await expect(findSelect(page, 'Ends at')).toContainText('1:00 am');
   for (let step = 0; step < 3; step++) {
     await goOn.click();
   }
@@ -1084,7 +1060,7 @@ test('an organizer sees who got tickets, and what the check for robots did', asy
   page,
   browser,
 }) => {
-  const show = await showOnSale({ free: true });
+  const show = await createShowOnSale({ free: true });
   const answered = page.waitForResponse('**/fairness');
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await expect(page.getByRole('heading', { name: 'By section' })).toBeVisible();
@@ -1107,7 +1083,7 @@ test('an organizer sees who got tickets, and what the check for robots did', asy
 });
 
 test('a filter that has not been answered yet cannot be continued', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const slow = Promise.withResolvers<void>();
   const continued: string[] = [];
   // The real, empty list, made to look as if it goes on
@@ -1143,7 +1119,7 @@ test('an owner says where the money goes, and sees what is still to come', async
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const theirs = await (await browser.newContext()).newPage();
   await fakeRazorpay(theirs);
   await theirs.goto(show.path);
@@ -1158,7 +1134,7 @@ test('an owner says where the money goes, and sees what is still to come', async
   );
 
   await page.getByRole('link', { name: 'Set up payouts' }).click();
-  await choose(page, 'Business type', 'LLP');
+  await chooseOption(page, 'Business type', 'LLP');
   await page.getByRole('textbox', { name: 'Legal name' }).fill('Indie Nights LLP');
   await page.getByRole('textbox', { name: 'PAN' }).fill('abcde1234');
   await page.getByRole('textbox', { name: 'Account holder' }).fill('Indie Nights');
@@ -1174,7 +1150,9 @@ test('an owner says where the money goes, and sees what is still to come', async
   await expect(page.getByText(/^No payout leaves before/)).toBeVisible();
   await expect(page.locator('.toast')).toContainText('Bank details sent to Razorpay');
   await expect(page.getByText('Indie Nights, account ending 3456')).toBeVisible();
-  await expect.poll(() => lastMailTo(show.email, 'New bank account')).toContain('ending in 3456');
+  await expect
+    .poll(() => readLatestMail(show.email, 'New bank account'))
+    .toContain('ending in 3456');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -1200,7 +1178,7 @@ test('an owner says where the money goes, and sees what is still to come', async
   expect((await download).suggestedFilename()).toMatch(/^orders-.*\.csv$/);
   await expect(page.locator('.toast')).toContainText('Orders downloaded');
   await page.screenshot({ path: test.info().outputPath('report.png'), fullPage: true });
-  await choose(page, 'Period', 'Last month');
+  await chooseOption(page, 'Period', 'Last month');
   await expect(page.getByRole('heading', { name: 'Nothing sold in these days' })).toBeVisible();
   await expect(page).toHaveURL(/period=last-month/);
 });
@@ -1237,7 +1215,7 @@ test('an owner makes a key for their software, takes it back, and finds both in 
     page.getByRole('listitem').filter({ hasText: 'revoked the API key Box office till' }),
   ).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('activity.png'), fullPage: true });
-  await choose(page, 'Kind', 'Refunds');
+  await chooseOption(page, 'Kind', 'Refunds');
   await expect(page.getByRole('heading', { name: 'Nothing like that so far' })).toBeVisible();
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByText('opened the store')).toBeVisible();

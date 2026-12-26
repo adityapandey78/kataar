@@ -8,7 +8,6 @@ const LOOKING_EVERY_MS = 300_000;
 /** The hall never sells out, or there would be nothing left to watch. */
 const STOP_BUYING_AT = 0.8;
 
-/** Buyers at Midnight Qawwali, for as long as the demo runs: seats are held, most are bought, some are let go. */
 export const crowd = async (buyers: Person[], pay: Pay): Promise<never> => {
   for (const buyer of buyers) {
     await buyer.signIn();
@@ -27,7 +26,6 @@ export const crowd = async (buyers: Person[], pay: Pay): Promise<never> => {
   }
 };
 
-/** Whether they bought. */
 const visit = async (
   room: Room,
   eventId: string,

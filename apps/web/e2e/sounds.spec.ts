@@ -1,13 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
   fakeRazorpay,
-  holdBack,
+  holdBackRequests,
   holdSeat,
   openEventSignedIn,
   openSeats,
-  showNewTicket,
-  showOnSale,
-  standsStill,
+  openNewTicket,
+  createShowOnSale,
+  waitUntilStill,
 } from '@e2e/support';
 
 const sounds = (page: Page) => page.getByRole('switch', { name: 'Sounds' });
@@ -39,7 +39,7 @@ test('what a buyer presses can be heard, unless the switch is off, which the dev
       start.call(this, when);
     };
   });
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await page.goto('/explore');
   // A phone that is set to silent may click all the same, so there it waits to be asked for
   await expect(sounds(page)).toBeChecked({ checked: !isMobile });
@@ -51,7 +51,7 @@ test('what a buyer presses can be heard, unless the switch is off, which the dev
 
   await openEventSignedIn(page, show);
   // On a phone the message slides in where the account's button is
-  await standsStill(page.locator('.toast'));
+  await waitUntilStill(page.locator('.toast'));
   await page.getByRole('button', { name: 'Close this message' }).click();
   await expect(page.locator('.toast')).toHaveCount(0);
   await chooseSeat(page, 1); // the first press after loading opens the sound output, and may be silent
@@ -77,16 +77,16 @@ test('what a buyer presses can be heard, unless the switch is off, which the dev
 test('nothing sounds while a payment window is open or an entry code shows', async ({ page }) => {
   const quiet = page.locator('[data-quiet]');
   await fakeRazorpay(page);
-  await openEventSignedIn(page, await showOnSale());
+  await openEventSignedIn(page, await createShowOnSale());
   await holdSeat(page, 'A', 1);
   const pay = page.getByRole('button', { name: /^Pay / });
   await expect(pay).toBeVisible();
   await expect(quiet).toHaveCount(0);
-  const open = await holdBack(page, 'https://checkout.razorpay.com/v1/checkout.js');
+  const open = await holdBackRequests(page, 'https://checkout.razorpay.com/v1/checkout.js');
   await pay.click();
   await expect(quiet).toHaveCount(1);
   open();
-  await showNewTicket(page);
+  await openNewTicket(page);
   await expect(page.getByRole('img', { name: 'Entry code' })).toBeVisible();
   await expect(quiet).toHaveCount(1);
 });

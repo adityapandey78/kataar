@@ -6,9 +6,9 @@ import {
   holdSeat,
   openDashboard,
   openSeats,
-  roomOf,
+  loadRoom,
   type Show,
-  showOnSale,
+  createShowOnSale,
   signInFromHere,
 } from '@e2e/support';
 import { floorOnly } from '@e2e/venues';
@@ -24,7 +24,6 @@ const datesOf = async ({ organizer, eventId }: Show) =>
   ((await (await organizer.get(`/v1/events/${eventId}/dates`)).json()) as Json<ShowDates>).shows;
 const fits = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-/** Signs a buyer in on the page of an event. */
 const signInAt = async (page: Page, path: string) => {
   await page.goto(path);
   await signInFromHere(page);
@@ -45,7 +44,7 @@ test('one date of a series is cancelled: its buyer gets the money back, and the 
   page,
   browser,
 }) => {
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     name: 'Fort Trek',
     category: 'outdoors',
     type: 'treks',
@@ -84,7 +83,6 @@ test('one date of a series is cancelled: its buyer gets the money back, and the 
     await expect(page.getByRole('button', { name: gone })).toHaveCount(0);
   }
 
-  // The buyer
   await theirs.goto(path);
   await expect(theirs.getByRole('heading', { name: 'Tue 22 Jan is cancelled' })).toBeVisible();
   await expect(
@@ -113,13 +111,12 @@ test('one date of a series is cancelled: its buyer gets the money back, and the 
     theirs.getByText('On its way. Banks usually take 5 to 7 working days.', { exact: false }),
   ).toBeVisible();
 
-  await razorpay.refundIs('processed');
+  await razorpay.settleRefund('processed');
   await expect(
     page.getByText('The order is refunded. Banks usually take 5 to 7 working days to show it.'),
   ).toBeVisible();
   expect(await fits(page)).toBe(true);
 
-  // Everybody else goes on to a date that takes place
   await theirs.goto(path);
   await theirs.getByRole('link', { name: 'See the other dates' }).click();
   await theirs.waitForURL(`/${show.slug}/events/${show.eventId}`);
@@ -136,7 +133,7 @@ test('one date of a series is cancelled: its buyer gets the money back, and the 
 test('an event is cancelled whose tickets were sold at the box office, and the organizer reads what is left to do', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const { sections } = (await (
     await show.organizer.get(`/v1/events/${show.eventId}/sales`)
   ).json()) as { sections: { id: string; name: string }[] };
@@ -181,13 +178,13 @@ test('a refund that is refused after an event was cancelled leads to its order, 
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const theirs = await (await browser.newContext()).newPage();
   const razorpay = await fakeRazorpay(theirs);
   await signInAt(theirs, show.path);
   await buySeat(theirs, 'B', 4);
   await callOff(show);
-  await razorpay.refundIs('failed');
+  await razorpay.settleRefund('failed');
 
   await openDashboard(page, show, `/shows/${show.eventId}`);
   await expect(
@@ -221,14 +218,14 @@ test('a refund that is refused after an event was cancelled leads to its order, 
   const howFar = page.getByText('0 of 1 order is refunded. 1 is underway.', { exact: false });
   await expect(howFar).toBeFocused();
   await expect(again).toHaveCount(0);
-  await razorpay.refundIs('processed');
+  await razorpay.settleRefund('processed');
   await expect(
     page.getByText('The order is refunded. Banks usually take 5 to 7 working days to show it.'),
   ).toBeVisible();
 });
 
 test('the last date leads to the pass that has to be cancelled first', async ({ page }) => {
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     venue: floorOnly,
     floorPlaces: 60,
     free: true,
@@ -257,7 +254,6 @@ test('the last date leads to the pass that has to be cancelled first', async ({ 
   const pass = (await (await show.organizer.post('/v1/events', { data })).json()) as { id: string };
   expect((await show.organizer.post(`/v1/events/${pass.id}/publish`)).ok()).toBe(true);
 
-  // The other date is cancelled elsewhere while this page stands open
   await openDashboard(page, show, `/shows/${last!.id}`);
   const button = page.getByRole('button', { name: 'Cancel this date' });
   await expect(button).toBeVisible();
@@ -285,7 +281,7 @@ test('the last date leads to the pass that has to be cancelled first', async ({ 
 });
 
 test('without a connection nothing looks cancelled, and pressing again works', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const asked = '**/v1/events/*/cancellation';
   await page.route(asked, (route) => route.abort());
   await openDashboard(page, show, `/shows/${show.eventId}`);
@@ -317,7 +313,7 @@ test('without a connection nothing looks cancelled, and pressing again works', a
 
 test('on the narrowest phone, and with nothing but a keyboard', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     name: 'Fort Trek',
     free: true,
     startsAt: TUESDAYS[0],
@@ -361,7 +357,7 @@ test('on the narrowest phone, and with nothing but a keyboard', async ({ page })
 test('whoever had just paid as the event was cancelled reads that it is off, and not that they were late', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const razorpay = await fakeRazorpay(page, { confirms: 'later' });
   await signInAt(page, show.path);
   await holdSeat(page, 'B', 4);
@@ -370,7 +366,7 @@ test('whoever had just paid as the event was cancelled reads that it is off, and
     page.getByRole('heading', { level: 1, name: 'Confirming your payment' }),
   ).toBeVisible();
   await callOff(show);
-  await razorpay.confirm();
+  await razorpay.confirmPayment();
   await expect(page.getByRole('heading', { level: 1, name: 'Refund on its way' })).toBeVisible();
   await expect(
     page.getByText(
@@ -383,7 +379,7 @@ test('whoever had just paid as the event was cancelled reads that it is off, and
 test('a page that stands open says that the event is off as soon as somebody wants tickets', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await signInAt(page, show.path);
   await openSeats(page);
   await page.getByRole('gridcell', { name: /^Row B, seat 4\b/ }).click();
@@ -399,13 +395,16 @@ test('a page that stands open says that the event is off as soon as somebody wan
 test('whoever waits for sales to open is told that the event is off, without loading the page again', async ({
   page,
 }) => {
-  const show = await showOnSale({ waitingRoom: true, salesOpenAt: '2030-01-10T06:30:00.000Z' });
+  const show = await createShowOnSale({
+    waitingRoom: true,
+    salesOpenAt: '2030-01-10T06:30:00.000Z',
+  });
   await page.clock.install();
   await signInAt(page, show.path);
   await page.getByRole('button', { name: 'Join the waiting room' }).click();
   await expect(page.getByRole('heading', { name: 'You are in the draw' })).toBeVisible();
   await callOff(show);
-  await expect.poll(async () => (await roomOf(show)).state).toBe('closed');
+  await expect.poll(async () => (await loadRoom(show)).state).toBe('closed');
   // The gate says only that it is closed. Why is told by the event, which a crowd asks for over half a minute
   await expect(async () => {
     await page.clock.fastForward(32_000);
@@ -418,7 +417,7 @@ test('whoever waits for sales to open is told that the event is off, without loa
 test('whoever is about to pay as the event is cancelled reads that it is off, and is not asked for money again', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await signInAt(page, show.path);
   await holdSeat(page, 'B', 4);
   await expect(page.getByRole('button', { name: /^Pay / })).toBeVisible();
@@ -432,7 +431,7 @@ test('whoever is about to pay as the event is cancelled reads that it is off, an
 });
 
 test('somebody with free tickets reads on their order that the event is off', async ({ page }) => {
-  const show = await showOnSale({ free: true });
+  const show = await createShowOnSale({ free: true });
   await signInAt(page, show.path);
   await page
     .getByRole('group', { name: 'Tickets for Floor' })

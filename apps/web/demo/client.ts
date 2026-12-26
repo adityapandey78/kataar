@@ -12,7 +12,6 @@ export const until = async (works: () => Promise<boolean>): Promise<void> => {
   }
 };
 
-/** One person using the API as their browser would. */
 export class Person {
   readonly name: string;
   /** Addresses ending in .test receive nothing outside Mailpit. */

@@ -2,28 +2,26 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import { API_URL } from '@e2e/addresses';
 import {
   buySeat,
-  canAnswer,
+  waitUntilInteractive,
   fakeRazorpay,
-  holdBack,
-  holdBackCode,
+  holdBackRequests,
+  holdBackScripts,
   holdSeat,
-  lastMailTo,
-  linkIn,
+  readLatestMail,
+  findLink,
   openEventSignedIn,
   openSeats,
-  pickSeat,
-  sayInTitle,
-  showOnSale,
+  pressHoldForSeat,
+  changeTitleWord,
+  createShowOnSale,
   signInWithCode,
   signUp,
   uniqueEmail,
+  loseAnswerOnce,
 } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
 
-// What someone sees while a page waits for an answer, and when none comes
-
 const PASSWORD = 'browser-test-password';
-/** Fills in a form and presses Enter. */
 const typeInto = async (form: Locator) => {
   for (const field of await form.locator('input').all()) {
     await field.fill(
@@ -36,7 +34,7 @@ const says = (page: Page, words: string | RegExp) => expect(page.getByText(words
 
 for (const path of ['/login', '/signup', '/sign-in', '/reset-password?token=made-up']) {
   test(`what is typed at ${path} before the code is there goes nowhere`, async ({ page }) => {
-    const release = await holdBackCode(page);
+    const release = await holdBackScripts(page);
     await page.goto(path, { waitUntil: 'commit' });
     const form = page.locator('form').first();
     await expect(form).toBeVisible();
@@ -55,7 +53,7 @@ for (const path of ['/login', '/signup', '/sign-in', '/reset-password?token=made
     await expect(page.locator('body')).toHaveAttribute('data-kept', 'true');
     // Nor later: whoever pressed may think differently by then
     release();
-    await canAnswer(form);
+    await waitUntilInteractive(form);
     expect(sent).toEqual([]);
     await page.unrouteAll({ behavior: 'wait' }); // code still on its way would fail with the page gone
   });
@@ -77,7 +75,7 @@ test.describe('in a browser that runs no code of ours', () => {
 test('without a connection a buyer stays with their tickets, and can try again', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await page.goto('/tickets');
   await signInWithCode(page);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
@@ -112,7 +110,7 @@ test('a part that failed shows that it tries again, and does so by itself when t
     'We could not reach Kataar',
   );
   await page.unroute('**/v1/account/tickets');
-  const release = await holdBack(page, '**/v1/account/tickets');
+  const release = await holdBackRequests(page, '**/v1/account/tickets');
   await page.getByRole('button', { name: 'Try again' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Trying again' })).toBeFocused();
@@ -133,7 +131,7 @@ test('a part that failed shows that it tries again, and does so by itself when t
 test('somebody who has only been to events before is not told that they never had a ticket', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await fakeRazorpay(page);
   await openEventSignedIn(page, show);
   await buySeat(page, 'A', 1);
@@ -159,9 +157,9 @@ test.describe('an event whose seat map is slow', () => {
   const SEAT_MAP = '**/v1/store/*/events/*/seatmap';
 
   test('keeps its place, and seats can be looked at before the map is here', async ({ page }) => {
-    const show = await showOnSale({ venue: theatreWithMap });
+    const show = await createShowOnSale({ venue: theatreWithMap });
     await openEventSignedIn(page, show);
-    const release = await holdBack(page, SEAT_MAP);
+    const release = await holdBackRequests(page, SEAT_MAP);
     await page.reload();
     const pick = page.getByRole('button', { name: 'Pick seats in Stalls' });
     await expect(pick).toBeVisible();
@@ -181,8 +179,8 @@ test.describe('an event whose seat map is slow', () => {
   test('stays where a buyer back from signing in has scrolled to, when its code comes', async ({
     page,
   }) => {
-    const show = await showOnSale({ venue: theatreWithMap });
-    const release = await holdBackCode(page);
+    const show = await createShowOnSale({ venue: theatreWithMap });
+    const release = await holdBackScripts(page);
     await page.goto(`${show.path}#sections`, { waitUntil: 'commit' });
     const where = () => page.evaluate(() => Math.round(window.scrollY));
     await expect.poll(where).toBeGreaterThan(0); // the browser itself goes to the seats
@@ -196,9 +194,9 @@ test.describe('an event whose seat map is slow', () => {
   });
 
   test('opens the seats that were pressed before the page could answer', async ({ page }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await openEventSignedIn(page, show);
-    const release = await holdBackCode(page);
+    const release = await holdBackScripts(page);
     await page.reload({ waitUntil: 'commit' });
     await page.getByRole('button', { name: 'Pick seats in Stalls' }).click();
     release();
@@ -212,7 +210,7 @@ test.describe('an event whose seat map is slow', () => {
   test('does not wait for a map that an older copy of the seats does not have', async ({
     page,
   }) => {
-    const show = await showOnSale({ venue: theatreWithMap });
+    const show = await createShowOnSale({ venue: theatreWithMap });
     await page.route(SEAT_MAP, async (route) => {
       const answer = await route.fetch();
       const { sections, ...rest } = (await answer.json()) as { sections: object[] };
@@ -228,7 +226,7 @@ test.describe('an event whose seat map is slow', () => {
   });
 
   test('says so when the map does not come, and still sells from the list', async ({ page }) => {
-    const show = await showOnSale({ venue: theatreWithMap });
+    const show = await createShowOnSale({ venue: theatreWithMap });
     await openEventSignedIn(page, show);
     await page.route(SEAT_MAP, (route) => route.abort());
     await page.reload();
@@ -253,8 +251,8 @@ test('a store that does not exist says so, under a title', async ({ page }) => {
 });
 
 test('nobody is asked to sign in before it is known who they are', async ({ page }) => {
-  const show = await showOnSale();
-  const release = await holdBack(page, '**/v1/auth/get-session');
+  const show = await createShowOnSale();
+  const release = await holdBackRequests(page, '**/v1/auth/get-session');
   await page.goto(show.path);
   await expect(page.getByRole('button', { name: 'Pick seats in Stalls' })).toBeVisible();
   await says(page, 'Only 20 left');
@@ -266,10 +264,10 @@ test('nobody is asked to sign in before it is known who they are', async ({ page
 test('somebody of whom it is not known who they are can choose, and is asked to sign in when they hold seats', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await page.route('**/v1/auth/get-session', (route) => route.abort());
   await page.goto(show.path);
-  await pickSeat(page, 'A', 1);
+  await pressHoldForSeat(page, 'A', 1);
   await page.waitForURL('**/sign-in**');
 });
 
@@ -287,7 +285,7 @@ const slowPages = async (page: Page, url: RegExp) => {
 };
 
 test('pressing an event shows its poster at once', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await page.goto(`/${show.slug}`, { waitUntil: 'networkidle' });
   const release = await slowPages(page, new RegExp(`${show.path}\\?`));
   await page
@@ -304,7 +302,7 @@ test('pressing an event shows its poster at once', async ({ page }) => {
 test('a pressed link answers until the next page is there, and not for a filter', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await page.goto(show.path, { waitUntil: 'networkidle' });
   let release = await slowPages(page, new RegExp(`/${show.slug}\\?`));
   const store = page.getByRole('link', { name: 'See everything they sell' });
@@ -317,11 +315,10 @@ test('a pressed link answers until the next page is there, and not for a filter'
 
   await page.goto('/explore', { waitUntil: 'networkidle' });
   release = await slowPages(page, /\/explore[?/]/);
-  await sayInTitle(page, 'any day', 'Next weekend');
+  await changeTitleWord(page, 'any day', 'Next weekend');
   await says(page, 'Looking');
   await expect(page.getByText('Opening the page')).toHaveCount(0);
-  // The title says at once what was chosen, and the events follow
-  await sayInTitle(page, 'across India', 'Kohima', 'kohi');
+  await changeTitleWord(page, 'across India', 'Kohima', 'kohi');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'Next weekend in Kohima, all events',
   );
@@ -331,7 +328,7 @@ test('a pressed link answers until the next page is there, and not for a filter'
 test('Explore opens with its search and filters, and a filter never brings blank cards back', async ({
   page,
 }) => {
-  const { name, slug } = await showOnSale({ name: 'Raga at Dusk', city: 'Kohima' });
+  const { name, slug } = await createShowOnSale({ name: 'Raga at Dusk', city: 'Kohima' });
   await page.goto(`/${slug}`, { waitUntil: 'networkidle' });
   let release = await slowPages(page, /\/explore[?/]/);
   await page
@@ -348,7 +345,7 @@ test('Explore opens with its search and filters, and a filter never brings blank
 
   await page.unrouteAll();
   release = await slowPages(page, /\/explore[?/]/);
-  await sayInTitle(page, 'across India', 'Kohima', 'kohi');
+  await changeTitleWord(page, 'across India', 'Kohima', 'kohi');
   await says(page, 'Looking');
   await expect(page.getByText('Loading events')).toHaveCount(0);
   await expect(page.locator('.explore-results li').first()).toBeVisible();
@@ -364,7 +361,7 @@ test('Explore opens with its search and filters, and a filter never brings blank
 test('no to an invitation is asked about first, because it cannot be taken back', async ({
   page,
 }) => {
-  const { organizer } = await showOnSale();
+  const { organizer } = await createShowOnSale();
   const email = uniqueEmail('invited');
   expect(
     (
@@ -373,7 +370,7 @@ test('no to an invitation is asked about first, because it cannot be taken back'
       })
     ).ok(),
   ).toBe(true);
-  await page.goto(linkIn(await lastMailTo(email, 'on Kataar')));
+  await page.goto(findLink(await readLatestMail(email, 'on Kataar')));
   await page.getByRole('link', { name: 'Create an account' }).click();
   // Too many requests is no answer about the invitation
   await page.route(
@@ -400,7 +397,7 @@ test('no to an invitation is asked about first, because it cannot be taken back'
 });
 
 test('an invitation for somebody else offers to change accounts', async ({ page }) => {
-  const { organizer } = await showOnSale();
+  const { organizer } = await createShowOnSale();
   const email = uniqueEmail('invited');
   expect(
     (
@@ -412,7 +409,7 @@ test('an invitation for somebody else offers to change accounts', async ({ page 
   await page.goto('/tickets');
   await signInWithCode(page);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
-  await page.goto(linkIn(await lastMailTo(email, 'on Kataar')));
+  await page.goto(findLink(await readLatestMail(email, 'on Kataar')));
   await expect(
     page.getByRole('heading', { level: 1, name: 'This invitation is for someone else' }),
   ).toBeVisible();
@@ -425,7 +422,7 @@ test('a wait that takes long says so', async ({ page }) => {
   await signInWithCode(page);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
   await page.clock.install();
-  const release = await holdBack(page, '**/v1/account/tickets');
+  const release = await holdBackRequests(page, '**/v1/account/tickets');
   await page.reload();
   await expect(page.getByText('Loading your tickets')).toBeAttached();
   await expect(page.getByText(/^Still getting/)).toHaveCount(0);
@@ -437,16 +434,16 @@ test('a wait that takes long says so', async ({ page }) => {
 
 test.describe('at the checkout', () => {
   const HOLD = '**/v1/store/*/holds/*';
+  const CHECKOUT = `${HOLD}/checkout`;
 
   test('a lost connection is said out loud, and the page goes on by itself', async ({ page }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await page.clock.install();
     await openEventSignedIn(page, show);
     await holdSeat(page, 'A', 4);
     await expect(page.getByRole('button', { name: /^Pay / })).toBeVisible();
 
     await page.route(HOLD, (route) => route.abort());
-    // What is on the screen stays there
     await expect(async () => {
       await page.clock.fastForward(15_000);
       await expect(page.getByText('No connection right now')).toBeVisible({ timeout: 500 });
@@ -459,7 +456,7 @@ test.describe('at the checkout', () => {
   });
 
   test('a payment window that does not open charges nothing, and says so', async ({ page }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await openEventSignedIn(page, show);
     await holdSeat(page, 'A', 5);
     const script = 'https://checkout.razorpay.com/v1/checkout.js';
@@ -476,7 +473,7 @@ test.describe('at the checkout', () => {
   test('somebody who has paid is not asked to pay again while it is being confirmed', async ({
     page,
   }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     const razorpay = await fakeRazorpay(page, { confirms: 'later' });
     await page.clock.install();
     await openEventSignedIn(page, show);
@@ -489,19 +486,89 @@ test.describe('at the checkout', () => {
     await expect(page.getByRole('button', { name: /pay/i })).toHaveCount(0);
     await page.clock.fastForward(31_000);
     await says(page, /Still waiting for Razorpay/);
-    await razorpay.confirm();
+    await razorpay.confirmPayment();
     await page.clock.fastForward(3_000);
+    await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
+  });
+
+  test('money that left the account before the window was closed still brings the tickets', async ({
+    page,
+  }) => {
+    const razorpay = await fakeRazorpay(page, { closeFirst: true });
+    await page.clock.install();
+    await openEventSignedIn(page, await createShowOnSale());
+    await holdSeat(page, 'A', 7);
+    await page.getByRole('button', { name: /^Pay / }).click();
+    await says(page, /^The payment window is closed\./);
+    await razorpay.confirmPayment();
+    await page.clock.fastForward(16_000);
+    await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
+  });
+
+  test('whoever may have paid already is not told that nothing was charged', async ({ page }) => {
+    await fakeRazorpay(page, { closeFirst: true });
+    await openEventSignedIn(page, await createShowOnSale());
+    await holdSeat(page, 'A', 8);
+    const pay = page.getByRole('button', { name: /^Pay / });
+    await pay.click();
+    await says(page, /^The payment window is closed\./);
+    await page.locator('.toast').getByRole('button', { name: 'Close' }).click();
+
+    await loseAnswerOnce(page, CHECKOUT);
+    await pay.click();
+    await expect(page.locator('.toast')).toContainText('No payment has reached us');
+    await says(page, /do not pay again/);
+    await expect(page.getByText(/Nothing was charged/)).toHaveCount(0);
+  });
+
+  test('a payment that did not start because the answer got lost can be started again', async ({
+    page,
+  }) => {
+    await fakeRazorpay(page);
+    await openEventSignedIn(page, await createShowOnSale());
+    await holdSeat(page, 'A', 9);
+    await loseAnswerOnce(page, CHECKOUT);
+    const pay = page.getByRole('button', { name: /^Pay / });
+    await pay.click();
+    await says(page, 'The payment window did not open');
+    await pay.click();
+    await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
+  });
+
+  test('free tickets whose answer got lost show up by themselves', async ({ page }) => {
+    await openEventSignedIn(page, await createShowOnSale({ free: true }));
+    await holdSeat(page, 'A', 1);
+    await loseAnswerOnce(page, '**/v1/store/*/holds/*/claim');
+    await page.getByRole('button', { name: 'Get tickets' }).click();
+    await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
+  });
+
+  test('free tickets that are theirs are not called missing when the page cannot look at once', async ({
+    page,
+  }) => {
+    await openEventSignedIn(page, await createShowOnSale({ free: true }));
+    await holdSeat(page, 'A', 1);
+    const getTickets = page.getByRole('button', { name: 'Get tickets' });
+    await expect(getTickets).toBeVisible();
+    let looks = 0;
+    await page.route(HOLD, (route) => {
+      looks++;
+      return route.abort();
+    });
+    await getTickets.click();
+    await expect.poll(() => looks).toBeGreaterThan(2);
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await page.unroute(HOLD);
     await expect(page.getByRole('link', { name: 'Show ticket' })).toBeVisible();
   });
 
   test('the seats, the way out and what happened are on the screen at every step, on a phone too', async ({
     page,
   }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await fakeRazorpay(page, { closeFirst: true });
     await openEventSignedIn(page, show);
     await holdSeat(page, 'B', 7);
-    // On the pay card of a phone, on the ticket elsewhere
     await expect(
       page
         .getByText(/^(Stalls B7|Row B, seat 7)$/)
@@ -532,7 +599,7 @@ test.describe('at the checkout', () => {
   test('somebody who was signed out in another tab can sign in again and go on paying', async ({
     page,
   }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await openEventSignedIn(page, show);
     await holdSeat(page, 'B', 1);
     await expect(page.locator('.toast')).toContainText(/^1 ticket held for you until /);
@@ -556,7 +623,7 @@ test.describe('at the checkout', () => {
   });
 
   test('letting tickets go is said on the page it leads to', async ({ page }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await openEventSignedIn(page, show);
     await holdSeat(page, 'B', 3);
     await page.getByRole('button', { name: 'Let these tickets go' }).click();
@@ -568,7 +635,7 @@ test.describe('at the checkout', () => {
   test('an order that the organizer refunded does not say that its tickets are ready', async ({
     page,
   }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await fakeRazorpay(page);
     await openEventSignedIn(page, show);
     const paid = page.waitForResponse(/\/checkouts\/[^/]+$/);
@@ -584,7 +651,7 @@ test.describe('at the checkout', () => {
   });
 
   test('a page that breaks does not say that the held tickets are safe', async ({ page }) => {
-    const show = await showOnSale();
+    const show = await createShowOnSale();
     await openEventSignedIn(page, show);
     await holdSeat(page, 'A', 9);
     // An answer this page cannot draw

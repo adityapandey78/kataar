@@ -151,13 +151,17 @@ needs to know about an event comes from Valkey; Postgres is asked for the store'
 | File | Does |
 |---|---|
 | `helpers/room.ts` | The rules, without React: where the buyer stands (`roomStep`), how long it may take, when to ask the gate again |
-| `hooks/use-room.ts` | Asks the gate, joins, works out the position, trades the place for an admission when it is called |
+| `hooks/use-room.ts` | The waiting room for one page: puts the hooks below together and says which step the buyer is at |
+| `hooks/use-room-polling.ts` | Asks the gate, and when to ask it again |
+| `hooks/use-join-room.ts` | Joins, after the bot check |
+| `hooks/use-drawn-position.ts` | Works out the position after the draw |
+| `hooks/use-room-entry.ts` | Trades the place for an admission when it is called |
 | `hooks/use-opening.ts` | The countdown of an event without a waiting room. Asks the API once a minute whether the time has moved |
 | `hooks/use-event.ts` | The event as it is now, asked for from the API without loading the page again (D14) |
 | `helpers/place-store.ts` | Keeps the place on the device, with the account it belongs to and the hash of its draw |
-| `components/waiting-room.tsx`, `line-picture.tsx` | What each step says and shows |
-| `hooks/use-check.tsx` | Sends a request, and once more with a solved check when the API asks for one (D31) |
-| `services/turnstile.ts`, `components/check.tsx` | Cloudflare's part of the page, and the dialog it gets when it wants something of the buyer |
+| `components/waiting-room.tsx`, `queue-picture.tsx` | What each step says and shows |
+| `common/hooks/use-bot-check.tsx` | Sends a request, and once more with a solved check when the API asks for one (D31) |
+| `common/services/turnstile.ts`, `common/components/bot-check.tsx` | Cloudflare's part of the page, and the dialog it gets when it wants something of the buyer |
 
 | The room is | The page asks again after |
 |---|---|
@@ -267,8 +271,8 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 ### D15. A page that waits is one picture, not many small ones
 - **Problem:** each part of a page showed its own sign of waiting. One line moved while the rest stood still, which looked broken, and loaders stood wherever the text would have started.
 - **Decision:** if the layout is known, all of it stands there as bars that glow together. If nothing is known, our loader stands alone in the middle. Never one after the other.
-  `Loading` and `Waiting` (`common/components/waiting.tsx`) decide it from one thing: whether they were given a layout.
-- **How the bars keep step:** CSS starts each animation when its element appears, so parts that come later would glow out of time. `one-light.ts` sets the start of each to the page's own clock,
+  `Loading` and `LoadingOrError` (`common/components/waiting.tsx`) decide it from one thing: whether they were given a layout.
+- **How the bars keep step:** CSS starts each animation when its element appears, so parts that come later would glow out of time. `blank-shimmer.ts` sets the start of each to the page's own clock,
   moved by where the part stands. Without JavaScript they still glow, all at the same moment.
 - **How two waits become one:** `wait-clock.ts` remembers when the wait began. The next page goes on from there instead of hiding for another 400 ms.
 - **Cost:** only opacity and position change, which a phone's graphics chip does alone. It was tried with a processor made six times slower, not on a real cheap phone.
@@ -276,7 +280,7 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 
 ### D16. A press is answered before the server is
 - **Problem:** Next.js keeps the old page until the first part of the new one has arrived. On 3G that took 0.6 to 1.5 seconds in which nothing changed, as if the press had not counted.
-- **Decision:** one listener for the whole site (`going.tsx`) marks the pressed link at once, and after 300 ms a sign hangs from the top edge. It ends with the new address, or after 20 seconds.
+- **Decision:** one listener for the whole site (`navigation-indicator.tsx`) marks the pressed link at once, and after 300 ms a sign hangs from the top edge. It ends with the new address, or after 20 seconds.
 - **Alternatives:** `useLinkStatus` of Next.js needs a component inside every link, and there are hundreds. Preloading every page costs people on 3G data they did not ask for.
 
 ### D17. "We could not ask" is not "no"
@@ -286,11 +290,14 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 
 ### D18. Every operation says what became of it
 - **Problem:** most operations ended without a word, or with one line far from the button. After a lost connection some said "failed" although the change had been made.
-- **Decision:** `useAction` and `ConfirmButton` take the words with the action (`Says`: done, failed, unsure), and `operation.ts` decides which of them is true. Three answers and not two: a refusal of
+- **Decision:** `useAction` and `ConfirmButton` take the words with the action (`ActionMessages`: `success`, `failure`, `unknownOutcome`), and `announce-result.ts` decides which of them is true. Three answers and not two: a refusal of
   the API means "not done", no answer means "we could not tell", and then the words say whether a second press is safe.
-- **One owner of the words:** `helpers/says.ts` of each module. They are plain functions, so unit tests read them, and a page cannot make up its own.
+- **One owner of the words:** `helpers/<module>-messages.ts` of each module. They are plain functions, so unit tests read them, and a page cannot make up its own.
+- **A lost answer is not a no.** Tickets whose answer got lost may be held already, and then they turn up as taken. So they stay picked, nobody is told that somebody else took them, and the page asks which
+  tickets are theirs. The box office asks again with the same key until it has a real answer, also when a gateway answered in place of the API or the first request is still running. And whoever has had
+  the payment window open before is never told that nothing was charged, because the money may be on its way.
 - **The slip repeats, it never tells alone:** it goes by itself, so the page says the same thing where the button is. A failed one leaves a stub, because those who looked away need it most.
-- **The pressed button turns until it is over,** which means until the next page is there when the action leads to one (`leave` in `useAction`). Before, it answered again as soon as the API had, and a second press made a second draft.
+- **The pressed button turns until it is over,** which means until the next page is there when the action leads to one (`navigate` in `useAction`). Before, it answered again as soon as the API had, and a second press made a second draft.
 - **It survives a change of page** for ten seconds in the tab's own storage, because signing in or creating an event leads elsewhere. Only its words and its
   drawing are kept, never something to press.
 - **Alternatives:** a library (Sonner and others) brings its own look, its own timing and no third answer. Kataar's needs one component and one list.
@@ -332,7 +339,7 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 ### D24. Sounds are made in the browser, and belong to the device
 - **Decision:** soft keys, barely there, on every raised button, and a ticket that two hands tear off. Only "your turn" is louder, because somebody waits for it. The owner chose them in Storybook from nine characters that were measured to be equally loud, after wood and steel turned out
   too hard for daily use. `constants/sounds.ts` lists the parts of each sound, `helpers/sound.ts` plays them. One listener answers raised buttons. A result has its sound in the same place as its words
-  (`says.ts`), so a refund cannot get one by accident.
+  (`<module>-messages.ts`), so a refund cannot get one by accident.
 - **Start:** on with a mouse, off on a phone. On Android web sound follows the media volume, so a phone on silent could click in a theatre.
 - **Alternative:** recorded files. They have to be loaded before the first press, and sound the same each time.
 - **Cost:** opening the sound output can stop a page for a third of a second, so it is opened after the first press, and that one may be silent.
@@ -465,7 +472,8 @@ Nobody inside asks at all. The chance keeps a crowd that saw the same countdown 
 | The loader is the only one on the screen and stands in the middle, all blank parts glow in step, and nothing moves with reduced motion | Browser test, phone and desktop (`apps/web/e2e/loading.spec.ts`) |
 | Without a connection nobody is told that they are signed out or have no tickets, and each page can be tried again | Browser tests (`states.spec.ts`, `organizer-states.spec.ts`) |
 | A pressed link answers until the next page is there | `states.spec.ts` |
-| Refused, no answer and done each say something else, and a repaired failure takes its old slip away | Unit tests (`operation.spec.ts`, `toast.spec.ts`), and `says.spec.ts` of each module |
+| Refused, no answer and done each say something else, and a repaired failure takes its old slip away | Unit tests (`announce-result.spec.ts`, `toast.spec.ts`), and `<module>-messages.spec.ts` of each module |
+| A hold, a sale, a payment or free tickets whose answer got lost are neither called taken nor held twice, and nobody is told that nothing was charged who may have paid | Browser tests (`buy-tickets.spec.ts`, `organizer-tools.spec.ts`, `states.spec.ts`) |
 | A slip stops its time under the mouse and goes by itself, a failed one leaves a stub that gives its words back | Browser test, phone and desktop (`apps/web/e2e/toasts.spec.ts`) |
 | Copying says so on the button without moving it, and works without a clipboard | `apps/web/e2e/copy.spec.ts` |
 | Lists open from below on a phone and at their field on a wide screen, and the page moves up when there is too little room | `apps/web/e2e/lists.spec.ts`, unit tests of `drop-place.ts` |

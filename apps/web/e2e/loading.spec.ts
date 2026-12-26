@@ -2,15 +2,13 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   fakeRazorpay,
   buySeat,
-  holdBack,
+  holdBackRequests,
   holdSeat,
   openEventSignedIn,
-  showOnSale,
+  createShowOnSale,
   signInWithCode,
 } from '@e2e/support';
 import { theatreWithMap } from '@e2e/venues';
-
-// How waiting looks: one loader in the middle, or a blank page that glows as one
 
 const middleOf = async (thing: Locator) => {
   const { x, y, width, height } = (await thing.boundingBox())!;
@@ -40,10 +38,10 @@ const lights = (page: Page) =>
 test('an order that is not known yet has one loader, in the middle of the screen', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openEventSignedIn(page, show);
   await holdSeat(page, 'A', 3);
-  const release = await holdBack(page, /\/holds\//);
+  const release = await holdBackRequests(page, /\/holds\//);
   await page.reload();
   const loader = page.locator('.loader');
   await expect(loader).toBeVisible();
@@ -61,8 +59,8 @@ test('an order that is not known yet has one loader, in the middle of the screen
 });
 
 test('a box that waits has the loader in its own middle', async ({ page }) => {
-  const show = await showOnSale({ venue: theatreWithMap });
-  const release = await holdBack(page, '**/v1/store/*/events/*/seatmap');
+  const show = await createShowOnSale({ venue: theatreWithMap });
+  const release = await holdBackRequests(page, '**/v1/store/*/events/*/seatmap');
   await page.goto(show.path);
   const loader = page.locator('.loader-box .loader');
   await expect(loader).toBeVisible();
@@ -78,9 +76,8 @@ test('every blank part of a page glows, slowly and in step', async ({ page }) =>
   await page.goto('/tickets');
   await signInWithCode(page);
   await expect(page.getByRole('heading', { level: 1, name: 'No tickets yet' })).toBeVisible();
-  // The blank ticket beside those words waits for nothing
   expect((await lights(page)).filter(({ runs }) => runs)).toEqual([]);
-  const release = await holdBack(page, '**/v1/account/tickets');
+  const release = await holdBackRequests(page, '**/v1/account/tickets');
   await page.reload();
   await expect(page.locator('.strokes').first()).toBeVisible();
   await expect.poll(async () => (await lights(page)).every(({ runs }) => runs)).toBe(true);
@@ -101,7 +98,7 @@ test('blank parts break nothing in a tab that has no width yet', async ({ page }
   page.on('pageerror', (error) => errors.push(error));
   // What a browser reports for a tab that was opened in the background and never shown
   await page.addInitScript(() => Object.defineProperty(window, 'innerWidth', { get: () => 0 }));
-  const release = await holdBack(page, '**/v1/account/tickets');
+  const release = await holdBackRequests(page, '**/v1/account/tickets');
   await page.reload();
   await expect(page.locator('.strokes').first()).toBeVisible();
   release();
@@ -111,8 +108,8 @@ test('blank parts break nothing in a tab that has no width yet', async ({ page }
 
 test('nothing moves for somebody who asked for less movement', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const show = await showOnSale({ venue: theatreWithMap });
-  const release = await holdBack(page, '**/v1/store/*/events/*/seatmap');
+  const show = await createShowOnSale({ venue: theatreWithMap });
+  const release = await holdBackRequests(page, '**/v1/store/*/events/*/seatmap');
   await page.goto(show.path);
   await expect(page.getByText('Getting the map')).toBeVisible();
   const moving = await page.evaluate(
@@ -131,11 +128,11 @@ test('nothing moves for somebody who asked for less movement', async ({ page }) 
 });
 
 test('a ticket does not move when its details arrive', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await fakeRazorpay(page);
   await openEventSignedIn(page, show);
   await buySeat(page, 'A', 1);
-  const release = await holdBack(page, '**/v1/account/tickets');
+  const release = await holdBackRequests(page, '**/v1/account/tickets');
   await page.goto('/tickets');
   const ticket = page.getByRole('main').locator('.ticket').first();
   await expect(page.locator('.strokes').first()).toBeVisible();
