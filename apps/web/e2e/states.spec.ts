@@ -484,6 +484,10 @@ test.describe('at the checkout', () => {
     ).toBeVisible();
     await says(page, /Do not pay again/);
     await expect(page.getByRole('button', { name: /pay/i })).toHaveCount(0);
+    // Whoever waits for something loads the page again
+    await page.reload();
+    await says(page, /Do not pay again/);
+    await expect(page.getByRole('button', { name: /pay/i })).toHaveCount(0);
     await page.clock.fastForward(31_000);
     await says(page, /Still waiting for Razorpay/);
     await razorpay.confirmPayment();

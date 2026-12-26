@@ -28,6 +28,7 @@ import {
   isSettling,
 } from '@/modules/checkout/helpers/checkout-state';
 import { countTickets } from '@/modules/checkout/helpers/order';
+import { readPaymentWindow, rememberPaid } from '@/modules/checkout/helpers/paid-storage';
 import {
   claimHold,
   getCheckout,
@@ -65,7 +66,9 @@ const pollDelay = (misses: number, isAnswerNear: boolean): number => {
 
 export const useCheckoutOrder = (storeSlug: string, holdId: string, email: string | undefined) => {
   const [order, setOrder] = useState<Order | null>(null);
-  const [paymentWindow, setPaymentWindow] = useState<PaymentWindow>(PAYMENT_WINDOW.CLOSED);
+  const [paymentWindow, setPaymentWindow] = useState<PaymentWindow>(() =>
+    readPaymentWindow(holdId),
+  );
   const [problem, setProblem] = useState<Problem | null>(null);
   const [isUnreachable, setIsUnreachable] = useState(false);
   // Fetched once: all that can change during a checkout is that it is cancelled
@@ -133,10 +136,12 @@ export const useCheckoutOrder = (storeSlug: string, holdId: string, email: strin
       email: payerEmail,
     });
     setPaymentWindow(isPaid ? PAYMENT_WINDOW.PAID : PAYMENT_WINDOW.CLOSED);
-    if (!isPaid) {
-      setProblem(WINDOW_CLOSED);
-      toastFailed(WINDOW_CLOSED.title, { icon: SIGN.ALERT, operation: PURCHASE });
+    if (isPaid) {
+      rememberPaid(holdId);
+      return;
     }
+    setProblem(WINDOW_CLOSED);
+    toastFailed(WINDOW_CLOSED.title, { icon: SIGN.ALERT, operation: PURCHASE });
   };
 
   const showFailure = ({ hold, event }: Order, isFree: boolean, error: unknown) => {
