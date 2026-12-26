@@ -1,10 +1,13 @@
 import { ValidationPipe } from '@nestjs/common';
-import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { Redis } from 'ioredis';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { registerHttpProtections } from '@/common/http/http-protections.js';
 import { RefuseNulPipe } from '@/common/validation/refuse-nul.pipe.js';
 import { ENV, type Env } from '@/config/env.js';
+
+export const createHttpAdapter = ({ TRUSTED_PROXIES }: Pick<Env, 'TRUSTED_PROXIES'>) =>
+  new FastifyAdapter({ trustProxy: TRUSTED_PROXIES ?? false });
 
 export const configureApp = (app: NestFastifyApplication): void => {
   const env = app.get<Env>(ENV);

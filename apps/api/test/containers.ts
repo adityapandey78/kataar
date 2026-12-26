@@ -1,14 +1,20 @@
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Pool } from 'pg';
 import { GenericContainer, Wait } from 'testcontainers';
 
 const initSql = fileURLToPath(
   new URL('../../../infra/postgres/initdb/01-roles.sql', import.meta.url),
 );
-const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url));
+const migrate = fileURLToPath(new URL('../scripts/migrate.ts', import.meta.url));
+
+/** As before a deploy. */
+export const bringUpToDate = (ownerDatabaseUrl: string) =>
+  promisify(execFile)(process.execPath, [migrate], {
+    env: { ...process.env, DATABASE_OWNER_URL: ownerDatabaseUrl },
+    timeout: 60_000,
+  });
 
 /** A migrated Postgres (same roles and migrations as production) and a Valkey, both real and both throwaway. */
 export const startStores = async () => {
@@ -28,9 +34,7 @@ export const startStores = async () => {
 
   const address = `${postgres.getHost()}:${postgres.getMappedPort(5432)}`;
   const ownerDatabaseUrl = `postgres://kataar_owner:kataar_owner@${address}/kataar`;
-  const pool = new Pool({ connectionString: ownerDatabaseUrl });
-  await migrate(drizzle(pool), { migrationsFolder });
-  await pool.end();
+  await bringUpToDate(ownerDatabaseUrl);
 
   return {
     ownerDatabaseUrl,

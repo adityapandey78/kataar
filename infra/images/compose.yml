@@ -1,0 +1,103 @@
+# The images as production runs them, on a network of their own and with nothing published. `pnpm images:try` starts it, asks each of them, and takes it down.
+name: kataar-images
+
+x-keys: &keys
+  GATE_SECRET: ${KEY_FOR_ONCE}
+  WEB_URL: http://web:3100
+  VALKEY_URL: redis://valkey:6379
+x-api: &api
+  <<: *keys
+  API_URL: http://api:4100
+  TRUSTED_PROXIES: 172.16.0.0/12
+  DATABASE_URL: postgres://kataar_app:kataar_app@postgres:5432/kataar
+  BETTER_AUTH_SECRET: ${KEY_FOR_ONCE}
+  TICKET_SIGNING_KEY: ${KEY_FOR_ONCE}
+  WEBHOOK_SIGNING_KEY: ${KEY_FOR_ONCE}
+  SMTP_URL: smtp://nobody:1025
+  MAIL_FROM: Kataar <tickets@kataar.example>
+  SUPPORT_EMAIL: help@kataar.example
+  KAFKA_BROKERS: 127.0.0.1:1
+  OTEL_SDK_DISABLED: 'true'
+# As long as servers usually give. A worker that waits for a broker needs up to ten seconds
+x-grace: &grace 30s
+x-ask: &ask 'fetch(process.env.ASK).then(({ ok }) => process.exit(ok ? 0 : 1))'
+x-asks: &asks
+  interval: 2s
+  timeout: 3s
+  retries: 30
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+    tmpfs: /var/lib/postgresql
+    volumes:
+      - ../postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      <<: *asks
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U kataar_owner -d kataar']
+
+  valkey:
+    image: valkey/valkey:9.2-alpine
+    healthcheck:
+      <<: *asks
+      test: ['CMD', 'valkey-cli', 'ping']
+
+  migrate:
+    build: { context: ../.., target: api }
+    command: ['node', 'scripts/migrate.ts']
+    environment:
+      DATABASE_OWNER_URL: postgres://kataar_owner:kataar_owner@postgres:5432/kataar
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ../.., target: api }
+    stop_grace_period: *grace
+    environment:
+      <<: *api
+      ASK: http://127.0.0.1:4100/readyz
+    depends_on: &ready
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+    healthcheck:
+      <<: *asks
+      test: ['CMD', 'node', '-e', *ask]
+
+  worker:
+    build: { context: ../.., target: worker }
+    stop_grace_period: *grace
+    environment: *api
+    depends_on: *ready
+
+  gate:
+    build: { context: ../.., target: gate }
+    stop_grace_period: *grace
+    environment:
+      <<: *keys
+      ASK: http://127.0.0.1:4200/readyz
+    depends_on:
+      valkey: { condition: service_healthy }
+    healthcheck:
+      <<: *asks
+      test: ['CMD', 'node', '-e', *ask]
+
+  web:
+    build:
+      context: ../..
+      target: web
+      # From the shell, for whoever reaches Google's fonts only through one
+      args: [HTTPS_PROXY]
+    stop_grace_period: *grace
+    environment:
+      WEB_URL: http://web:3100
+      API_URL: http://api:4100
+      GATE_URL: http://gate:4200
+      # Fails when the API does not answer the website
+      ASK: http://127.0.0.1:3100/sitemap.xml
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      <<: *asks
+      test: ['CMD', 'node', '-e', *ask]

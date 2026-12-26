@@ -69,6 +69,23 @@
       }
     },
     {
+      "files": ["apps/web/src/app/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@/common/services/api",
+                "importNames": ["api"],
+                "message": "Ask with getForVisitor (common/services/visitor.ts), or all visitors share the website's limit."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": [
         "apps/web/src/common/components/aria/**",
         "apps/web/src/common/components/controls.tsx",

@@ -155,7 +155,7 @@ Created once by `infra/postgres/initdb/01-roles.sql` (local dev and the test con
 
 | Role | Can | Cannot | Used by |
 |---|---|---|---|
-| `kataar_owner` | Own the schema, run DDL, bypass RLS as table owner | | `drizzle-kit migrate` (`DATABASE_OWNER_URL`), test setup |
+| `kataar_owner` | Own the schema, run DDL, bypass RLS as table owner | | `apps/api/scripts/migrate.ts` (`DATABASE_OWNER_URL`), test setup |
 | `kataar_app` (`NOBYPASSRLS`) | `SELECT, INSERT, UPDATE, DELETE` on tables, `USAGE, SELECT` on sequences (default privileges granted by the owner) | DDL, `ALTER TABLE ... DISABLE ROW LEVEL SECURITY`, bypass RLS | The running API (`DATABASE_URL`) |
 
 The init script also creates the `kataar` database owned by `kataar_owner`. (A later change, for Phase 1 performance
@@ -302,7 +302,7 @@ are a `400`.
 | `PORT` | positive integer | `4100` |
 | `API_URL`, `WEB_URL` | URLs | `http://localhost:4100`, `http://localhost:3100` |
 | `DATABASE_URL` | URL, as `kataar_app` | port `5442` |
-| `DATABASE_OWNER_URL` | used only by `drizzle.config.ts` | as `kataar_owner` |
+| `DATABASE_OWNER_URL` | used only by `apps/api/scripts/migrate.ts` | as `kataar_owner` |
 | `VALKEY_URL` | URL | port `6400` |
 | `BETTER_AUTH_SECRET` | at least 32 characters | dev-only value |
 | `SMTP_URL`, `MAIL_FROM` | URL, string | Mailpit on `1030` |

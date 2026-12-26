@@ -126,6 +126,8 @@ In a second terminal, the API pointed at the fake (these are the fake's own test
 cd apps/api && RATE_LIMIT_PER_MINUTE=0 NODE_ENV=production RAZORPAY_API_URL=http://127.0.0.1:4600 RAZORPAY_KEY_ID=rzp_test_fake RAZORPAY_KEY_SECRET=rzp_secret_fake RAZORPAY_WEBHOOK_SECRET=rzp_whsec_fake node --env-file=../../.env dist/main.js
 ```
 
+In production the API now refuses the keys of `.env.example` (`docs/decisions/phase-8.md`, D6): put keys of your own, a `SUPPORT_EMAIL` and `TRUSTED_PROXIES=none` into `.env` first.
+
 In a third:
 
 ```bash

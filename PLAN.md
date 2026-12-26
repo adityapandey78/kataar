@@ -382,6 +382,7 @@ Built 2026-12-25: B1 to B13 for buyers and O1 to O10 for organizers in `docs/dec
 - **DoD:** an event is moved to another day and every buyer hears of it once; a cancelled event of 1,000 orders is refunded in full, also when the provider fails halfway; places that come back reach whoever asked for them.
 
 ### Phase 8: Production (before Phase 7)
+Started 2026-12-26. Its steps, what is built, and hosting compared: `docs/decisions/phase-8.md`.
 - Hosting decision, infrastructure as code, Postgres point-in-time recovery, backups restored in a drill.
 - Status page, SLOs and alerts, security review, dependency and secret scanning.
 - PCI scope minimized (hosted payment fields only), GST invoicing, DPDP privacy notice and data export/delete.

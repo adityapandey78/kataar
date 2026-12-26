@@ -1,0 +1,17 @@
+# Only this is there for a build. What gets into an image is named in the Dockerfile, folder by folder
+*
+!apps
+!packages
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+
+**/.env*
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+**/test-results*
+**/playwright-report
+**/storybook-static

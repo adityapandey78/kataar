@@ -401,9 +401,6 @@ Scanning gets its permission with its feature (Phase 6).
   working; giving it an owner again is a support task until there is a platform admin.
 - Audit events for members are written after the library's change, not in its transaction. A crash between the two loses the event.
 - Someone who chose the light theme sees a dark page while their account loads.
-- Pages the web server renders (Explore, stores) reach the API from the web server's address, so all visitors share one
-  rate limit of 1,200 requests a minute there. Before launch the web server has to pass on each visitor's address in a
-  way nobody else can, which depends on what stands in front of it.
 - When two people draw the same map at once, the last one to save wins. The activity shows both.
 - A venue's name, city, timezone, sections and seats cannot be changed, and a venue cannot be deleted. Add another one instead.
 - The browser's form makes venues in India's timezone, with rows named A, B, C. The API takes others.

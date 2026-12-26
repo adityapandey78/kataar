@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { api, apiUrl } from '@/common/services/api';
+import { apiUrl } from '@/common/services/api';
+import { getForVisitor } from '@/common/services/visitor';
 import { DocsPage } from '@/modules/docs/pages/docs-page';
 import type { ApiDocument } from '@/modules/docs/types/docs';
 
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
 };
 
 const Page = async () => {
-  return <DocsPage document={await api.get<ApiDocument>('/v1/openapi.json')} apiUrl={apiUrl} />;
+  const document = await getForVisitor<ApiDocument>('/v1/openapi.json');
+  return <DocsPage document={document} apiUrl={apiUrl} />;
 };
 
 export default Page;

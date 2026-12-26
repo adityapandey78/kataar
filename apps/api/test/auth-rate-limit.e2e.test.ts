@@ -11,7 +11,10 @@ describe('sign-in rate limit (e2e)', () => {
   let testApp: TestApp;
 
   beforeAll(async () => {
-    testApp = await createTestApp([], { NODE_ENV: 'development' });
+    testApp = await createTestApp([], {
+      NODE_ENV: 'development',
+      TRUSTED_PROXIES: ['10.0.0.0/8'],
+    });
   });
 
   afterAll(() => testApp.app.close());
@@ -25,9 +28,12 @@ describe('sign-in rate limit (e2e)', () => {
       payload: { email: 'nobody@kataar.test', password: 'wrong-password-123' },
     });
 
-  const useUpAttempts = async (remoteAddress: string): Promise<void> => {
+  const useUpAttempts = async (
+    remoteAddress: string,
+    headers?: Record<string, string>,
+  ): Promise<void> => {
     for (let i = 0; i < ATTEMPTS_ALLOWED; i++) {
-      expect((await signIn(remoteAddress)).statusCode).not.toBe(429);
+      expect((await signIn(remoteAddress, headers)).statusCode).not.toBe(429);
     }
   };
 
@@ -44,5 +50,15 @@ describe('sign-in rate limit (e2e)', () => {
     await useUpAttempts(attacker);
 
     expect((await signIn(attacker, { 'x-forwarded-for': '192.0.2.99' })).statusCode).toBe(429);
+  });
+
+  it('limits each client behind a load balancer on its own', async () => {
+    const loadBalancer = '10.0.0.1';
+    const attacker = { 'x-forwarded-for': clientAddress() };
+    await useUpAttempts(loadBalancer, attacker);
+
+    expect((await signIn(loadBalancer, attacker)).statusCode).toBe(429);
+    const somebodyElse = { 'x-forwarded-for': clientAddress() };
+    expect((await signIn(loadBalancer, somebodyElse)).statusCode).not.toBe(429);
   });
 });

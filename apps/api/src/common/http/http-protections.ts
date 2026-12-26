@@ -39,9 +39,7 @@ export const registerHttpProtections = (
     reply.headers(headers);
   });
 
-  // API keys have a limit of their own as well, in PrincipalGuard. Behind a load balancer, set Fastify's trustProxy so
-  // request.ip is the real client. Pages rendered by the web server all count as its one address: before launch it has
-  // to pass on the visitor's, with proof.
+  // API keys have a limit of their own as well, in PrincipalGuard. Who asks stands in request.ip, as TRUSTED_PROXIES say it.
   fastify.addHook('onRequest', async (request, reply) => {
     const path = request.url.split('?', 1)[0] ?? '';
     if (UNLIMITED_PATHS.has(path)) {

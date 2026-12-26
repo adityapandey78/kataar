@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '@/config/env.js';
 
@@ -70,6 +72,60 @@ describe('loadEnv: the address people write to', () => {
     expect(() => loadEnv(production)).toThrow(/an address that somebody reads/);
     expect(() => loadEnv({ ...production, SUPPORT_EMAIL: 'help@kataar.example' })).not.toThrow(
       /an address that somebody reads/,
+    );
+  });
+});
+
+describe('loadEnv: keys', () => {
+  const example = parseEnv(
+    readFileSync(new URL('../../../../../.env.example', import.meta.url), 'utf8'),
+  );
+  const ours = ['BETTER_AUTH_SECRET', 'GATE_SECRET', 'TICKET_SIGNING_KEY', 'WEBHOOK_SIGNING_KEY'];
+  const production = {
+    ...example,
+    SUPPORT_EMAIL: 'help@kataar.example',
+    TRUSTED_PROXIES: 'none',
+    ...Object.fromEntries(ours.map((name) => [name, 'k'.repeat(43)])),
+  };
+  /** As a container has it: the image says that this is production, unless the settings say something else. */
+  const inContainer = (settings: Record<string, string | undefined>) => () =>
+    loadEnv({ NODE_ENV: 'production', ...settings });
+
+  it('starts in production with keys of its own', () => {
+    expect(inContainer(production)).not.toThrow();
+  });
+
+  it.each(ours)('refuses the %s that everybody can read in .env.example', (name) => {
+    expect(inContainer({ ...production, [name]: example[name] })).toThrow(name);
+  });
+});
+
+describe('loadEnv: what stands in front of the API', () => {
+  it('trusts nobody by default, and otherwise the addresses and networks it is given', () => {
+    expect(loadEnv(required).TRUSTED_PROXIES).toBeUndefined();
+    expect(loadEnv({ ...required, TRUSTED_PROXIES: 'none' }).TRUSTED_PROXIES).toEqual([]);
+    expect(
+      loadEnv({ ...required, TRUSTED_PROXIES: '10.0.0.0/8, 192.0.2.7,2001:db8::/32' })
+        .TRUSTED_PROXIES,
+    ).toEqual(['10.0.0.0/8', '192.0.2.7', '2001:db8::/32']);
+  });
+
+  it.each(['everybody', '10.0.0.0/33', '0.0.0.0/0', '10.0.0.0/8,::/0', ''])(
+    'refuses "%s", which would let visitors choose their own address, or means nothing',
+    (proxies) => {
+      expect(() => loadEnv({ ...required, TRUSTED_PROXIES: proxies })).toThrow(/TRUSTED_PROXIES/);
+    },
+  );
+
+  it('does not start in production before somebody has said it, or a whole sale would share one limit', () => {
+    const production = {
+      ...required,
+      NODE_ENV: 'production',
+      SUPPORT_EMAIL: 'help@kataar.example',
+    };
+    expect(() => loadEnv(production)).toThrow(/TRUSTED_PROXIES/);
+    expect(() => loadEnv({ ...production, TRUSTED_PROXIES: 'none' })).not.toThrow(
+      /TRUSTED_PROXIES/,
     );
   });
 });

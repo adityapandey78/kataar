@@ -180,6 +180,11 @@ flowchart LR
 The rules are in `scripts/boundaries.ts` and `scripts/docs.ts`, with tests beside them. `CLAUDE.md` and `.claude` tell coding
 agents the same rules and run the checks as they work.
 
+## On a server
+
+One `Dockerfile` makes four images: `api`, `worker`, `gate` and `web`. They keep the folders of the repository, because Node runs `packages/shared` as it is. The `api` image also brings the database
+up to date before a deploy (`apps/api/scripts/migrate.ts`). `pnpm images:try` runs them together (`infra/images/compose.yml`). Design and reasons: `docs/decisions/phase-8.md`.
+
 ## Why it is like this
 
 - **Tables stay together** in `common/db/schema`. They reference each other (tickets to bookings to holds to events), so
