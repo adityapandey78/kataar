@@ -6,7 +6,7 @@ import { ConflictError } from '@/common/errors/domain-error.js';
 import type { Tx } from '@/common/types/db.js';
 import type { RoomRequest, WishTable } from '@/modules/wishes/types/helpers.js';
 
-/** Refuses one more than somebody can keep. Before the insert, and in the same transaction. */
+/** Call it before the insert, and in the same transaction. */
 export const makeRoom = async (
   tx: Tx,
   table: WishTable,

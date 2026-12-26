@@ -20,9 +20,8 @@ export type LedgerAccount = ValueOf<typeof LEDGER_ACCOUNT>;
 export const LEDGER_ACCOUNTS = valuesOf(LEDGER_ACCOUNT);
 
 export const JOURNAL_ENTRY_KIND = {
-  // A captured payment that became a booking.
   SALE: 'sale',
-  // What the buyer of that booking paid on top of its price. An entry of its own: it is no part of the organizer's sale.
+  // An entry of its own: it is no part of the organizer's sale.
   BOOKING_FEE: 'booking_fee',
   // A sold booking being refunded: what the sale credited is now owed back to the buyer.
   SALE_REVERSAL: 'sale_reversal',
@@ -34,7 +33,6 @@ export const JOURNAL_ENTRY_KIND = {
   REFUND: 'refund',
   // The buyer's bank sent a paid refund back: it is owed to them again.
   REFUND_RETURNED: 'refund_returned',
-  // An organizer's share was sent to their bank account.
   PAYOUT: 'payout',
   // A payout did not leave, so the organizer is owed it again.
   PAYOUT_RETURNED: 'payout_returned',

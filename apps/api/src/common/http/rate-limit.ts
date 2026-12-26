@@ -36,14 +36,14 @@ export const countRequest = async (
   }
 };
 
-/** What a refused caller reads. Goes with status 429 and a `retry-after` header. */
+/** Goes with status 429 and a `retry-after` header. */
 export const tooManyRequests = (message: string) => ({
   statusCode: 429,
   code: 'rate_limited',
   message,
 });
 
-/** Refuses what one caller does too often. Off together with the limit for everything (`RATE_LIMIT_PER_MINUTE=0`). */
+/** Off together with the limit for everything (`RATE_LIMIT_PER_MINUTE=0`). */
 export const assertNotTooOften = async (
   valkey: Redis,
   env: Pick<Env, 'RATE_LIMIT_PER_MINUTE'>,

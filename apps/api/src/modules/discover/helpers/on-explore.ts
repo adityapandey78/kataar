@@ -2,17 +2,17 @@ import { addHours } from 'date-fns';
 import { and, eq, gt, gte, inArray, lt, or, type SQL, sql } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { EVENT_STATUS, NIGHT_ENDS_HOUR } from '@kataar/shared';
-import { stillSelling } from '@/common/db/event-times.js';
+import { salesNotEnded } from '@/common/db/event-times.js';
 import { mayBeOnExplore } from '@/common/db/explore-state.js';
 import { events, venues } from '@/common/db/schema/index.js';
 import { citySpellings } from '@/modules/discover/domain/suggestions.js';
 
-/** What Explore shows at all. A pass stands on the page of its series. */
+/** A pass stands on the page of its series. */
 export const isOnExplore = (now: Date): SQL | undefined =>
   and(
     eq(events.status, EVENT_STATUS.ON_SALE),
     eq(events.isPass, false),
-    stillSelling(now),
+    salesNotEnded(now),
     mayBeOnExplore,
   );
 
@@ -38,7 +38,6 @@ export const isOnBetween = (from: Date | undefined, to: Date | undefined): SQL |
   );
 
 export const cityKey = sql<string>`lower(${venues.city})`;
-/** However its organizer wrote the city, and however it is asked for. */
 export const isInCity = (city: string): SQL => inArray(cityKey, citySpellings(city));
 
 /** By how words begin: "art" is no part of a party. A term has only letters, digits and spaces, so nothing in it means anything to the pattern, and "Don't" is dont. */

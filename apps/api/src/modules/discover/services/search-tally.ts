@@ -24,7 +24,6 @@ const MAX_A_DAY = 2_000;
 const KEPT_MS = 90 * DAY_MS;
 const MAX_REPORTED = 25;
 
-/** Counts how often Explore finds nothing, and what was looked for then. */
 @Injectable()
 export class SearchTally implements OnModuleInit, OnApplicationShutdown {
   private readonly log = new Logger(SearchTally.name);
@@ -63,7 +62,7 @@ export class SearchTally implements OnModuleInit, OnApplicationShutdown {
     }
   }
 
-  /** Adds what was counted since the last time to the day. It is a count and no promise, so a failure loses it and stops nobody. */
+  /** A count is no promise, so a failure loses it and stops nobody. */
   async flush(): Promise<void> {
     if (this.asked === 0) {
       return;

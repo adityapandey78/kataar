@@ -6,7 +6,7 @@ import { AUDIT_ACTION, DAY_MS, plural } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { ORGANIZER_CHECK_STATE } from '@/common/constants/trust.js';
 import { DB } from '@/common/db/db.js';
-import { stillSelling } from '@/common/db/event-times.js';
+import { salesNotEnded } from '@/common/db/event-times.js';
 import {
   auditEvents,
   events,
@@ -25,7 +25,7 @@ import { GreetingsService } from '@/modules/greetings/services/greetings.service
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 import { EventReportsService } from '@/modules/trust/services/event-reports.service.js';
 import { OPERATOR_COMMAND } from '@/operator/constants/commands.js';
-import { inWords } from '@/operator/helpers/numbers.js';
+import { toReportText } from '@/operator/helpers/numbers.js';
 import type { Command } from '@/operator/types/domain.js';
 
 const FOUR_WEEKS_MS = 28 * DAY_MS;
@@ -49,7 +49,6 @@ export class OperatorService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** Answers what to print. */
   async run(command: Command): Promise<string> {
     switch (command.name) {
       case OPERATOR_COMMAND.LIST:
@@ -110,7 +109,7 @@ export class OperatorService {
     const { searches, words, ...figures } = await this.figures.loadSince(
       subMilliseconds(this.clock.now(), FOUR_WEEKS_MS),
     );
-    return inWords({
+    return toReportText({
       ...figures,
       searches: { ...searches, missing: searches.missing.map(onOneLine) },
       words: words.map(onOneLine),
@@ -187,7 +186,7 @@ export class OperatorService {
     );
   }
 
-  /** Each series once, with the last thing done to it since. An organizer can change what somebody liked, and only whoever looks again notices. */
+  /** Each series once, with the last thing done to it since: an organizer can change what somebody liked, and only whoever looks again notices. */
   private async picks(): Promise<string[]> {
     const dates = await this.tenantDb.asPublic((tx) =>
       tx
@@ -203,7 +202,7 @@ export class OperatorService {
         .from(events)
         .innerJoin(venues, eq(venues.id, events.venueId))
         .innerJoin(organization, eq(organization.id, events.orgId))
-        .where(and(isNotNull(events.pickedAt), stillSelling(this.clock.now())))
+        .where(and(isNotNull(events.pickedAt), salesNotEnded(this.clock.now())))
         .orderBy(asc(events.startsAt), asc(events.id)),
     );
     const datesOfSeries = Map.groupBy(dates.map(onOneLine), ({ id, seriesId }) => seriesId ?? id);

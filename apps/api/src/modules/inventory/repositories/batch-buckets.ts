@@ -50,7 +50,7 @@ export const countMostInOneBucket = async (tx: Tx, batchId: string): Promise<num
   return emptiest!.left;
 };
 
-/** Whether a batch is full. Asked when a bucket has none left, and when one that had none gets some back. */
+/** Asked when a bucket has none left, and when one that had none gets some back. */
 const updateBatchFullAt = async (tx: Tx, batchId: string, now: Date): Promise<void> => {
   await tx
     .select({ id: ticketBatches.id })
@@ -140,7 +140,7 @@ export const settleBatchHolds = async (
   }
 };
 
-/** Free tickets of each batch with a number. By way of the batches, because the buckets have no index by event. */
+/** By way of the batches, because the buckets have no index by event. */
 export const countFreeInBatches = async (tx: Tx, eventId: string): Promise<Map<string, number>> => {
   const counts = await tx
     .select({

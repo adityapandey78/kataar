@@ -35,10 +35,7 @@ const FINISH = `
   end
   redis.call('DEL', KEYS[2])`;
 
-/**
- * Which seats of a watched event are free, as one bit each in Valkey, for showing to viewers. Postgres decides who
- * gets a seat; this copy only has to be recent. It is rebuilt every few seconds, so a lost update corrects itself.
- */
+/** Postgres decides who gets a seat; this copy only has to be recent. It is rebuilt every few seconds, so a lost update corrects itself. */
 @Injectable()
 export class LiveSeats {
   private readonly logger = new Logger('LiveSeats');
@@ -68,7 +65,7 @@ export class LiveSeats {
     return this.valkey.getBuffer(seatsKey(eventId));
   }
 
-  /** Replaces the copy with what `readFromDatabase` returns. One rebuild at a time per event (the caller's lock). */
+  /** One rebuild at a time per event (the caller's lock). */
   async rebuild(eventId: string, readFromDatabase: () => Promise<Buffer>): Promise<void> {
     const keys = [seatsKey(eventId), changesKey(eventId)] as const;
     await this.valkey.eval(BEGIN, 2, ...keys, TTL_MS);

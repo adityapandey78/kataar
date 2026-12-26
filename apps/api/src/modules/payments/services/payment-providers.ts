@@ -6,7 +6,6 @@ import { RazorpayProvider } from '@/modules/payments/providers/razorpay.js';
 import { StripeProvider } from '@/modules/payments/providers/stripe.js';
 import type { PaymentProvider } from '@/modules/payments/types/providers.js';
 
-/** The payment providers this deployment has credentials for. */
 @Injectable()
 export class PaymentProviders {
   private readonly enabled = new Map<PaymentProviderName, PaymentProvider>();

@@ -35,7 +35,6 @@ import type { About, MailSenderQueued } from '@/worker/types/services.js';
 const COUNT_GOOD_FOR_MS = 5_000;
 const NO_VIDEOS: MailContext['videos'] = { ofEvent: false, greetings: [] };
 
-/** Reads what a queued mail is written from, as it is at this moment. */
 @Injectable()
 export class MailContextLoader {
   private lastCount: { eventId: string; at: Date; vacancy: Vacancy | undefined } | null = null;
@@ -72,7 +71,6 @@ export class MailContextLoader {
     };
   }
 
-  /** What this buyer has for the event, and for the pass that includes it. */
   private async loadTickets(
     tx: Tx,
     queued: MailSenderQueued,
@@ -251,7 +249,7 @@ const findVideos = async (tx: Tx, eventId: string): Promise<MailContext['videos'
   return { ofEvent: event.videoId !== null, greetings };
 };
 
-/** Of an account, or of everybody at the box office who left the address of this booking. */
+/** At the box office: of everybody who left the address of this booking. */
 const ordersOfBuyer = ({ userId, bookingId }: MailSenderQueued): SQL | null => {
   if (userId !== null) {
     return eq(holds.buyerId, userId);
@@ -262,7 +260,6 @@ const ordersOfBuyer = ({ userId, bookingId }: MailSenderQueued): SQL | null => {
   return sql`${holds.buyerId} is null and lower(${bookings.buyerEmail}) = (select lower(told.buyer_email) from ${bookings} told where told.id = ${bookingId})`;
 };
 
-/** Of the orders for a pass that lets people in on this date too. */
 const isPassForDate = (eventId: string): SQL =>
   sql`${holds.eventId} in (select pass.id from ${events} pass join ${events} date on date.series_id = pass.series_id where date.id = ${eventId} and pass.is_pass and pass.cancelled_at is null)`;
 

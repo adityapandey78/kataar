@@ -41,7 +41,6 @@ export const resizeBuckets = (takenPerBucket: number[], quantity: number): numbe
   });
 };
 
-/** Fills `quantity` from the buckets in the order given, or returns null if they hold too few. */
 export const allocateAcrossBuckets = (
   available: BucketAvailability[],
   quantity: number,

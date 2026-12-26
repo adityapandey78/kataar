@@ -25,7 +25,6 @@ export const assertIsDraft = (status: EventStatus): void => {
   }
 };
 
-/** Only what has been published has sales to close or open again. */
 export const assertPublished = (status: EventStatus): void => {
   if (status === EVENT_STATUS.DRAFT) {
     throw new ConflictError(

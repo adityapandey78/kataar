@@ -1,7 +1,7 @@
 import type { OtherDates } from '@kataar/shared';
 import type { ComingDate } from '@/modules/discover/types/domain.js';
 
-/** What a card says about a series besides the date it shows: what else one could go to. Only when nothing is left it is about all of them. */
+/** About the dates that one could still go to, and about all of them only when nothing is left. */
 export const summarizeOtherDates = (
   shown: Pick<ComingDate, 'id' | 'day'>,
   dates: ComingDate[],

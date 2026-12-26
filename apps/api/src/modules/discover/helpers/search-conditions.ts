@@ -82,7 +82,6 @@ const toDate = (moment: string | undefined) =>
 export const matchesAll = ({ always, inPeriod, filters }: SearchConditions): SQL | undefined =>
   and(always, inPeriod, ...Object.values(filters));
 
-/** Every term is found somewhere. */
 const isAbout = (terms: SearchTerm[]): SQL | undefined =>
   terms.length > 0 ? and(...terms.map(isFound)) : sql`false`;
 

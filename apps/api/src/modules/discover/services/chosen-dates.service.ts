@@ -20,7 +20,7 @@ const MAX_REMEMBERED = 10_000;
 /** The first question, and once more when it answered with a date that is sold out. The third is for one that sold out in between. */
 const MAX_ROUNDS = 3;
 
-/** Which date stands for its series on a card: the first with places. How many are left is no public fact, so no query can ask for it. */
+/** How many places are left is no public fact, so no query can ask for it. */
 @Injectable()
 export class ChosenDatesService {
   /** Dates of series without a place. In each process: it costs one more question after a restart. */
@@ -64,7 +64,6 @@ export class ChosenDatesService {
     }
   }
 
-  /** All coming dates of these events' series. */
   private async findDatesOfSeries(shown: ShownEvent[]) {
     const seriesIds = [...new Set(shown.flatMap(({ seriesId }) => seriesId ?? []))];
     if (seriesIds.length === 0) {

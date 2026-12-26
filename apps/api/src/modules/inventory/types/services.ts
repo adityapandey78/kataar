@@ -19,7 +19,6 @@ export interface HoldAttempt extends WantedHold {
   isLastTry: boolean;
 }
 
-/** What is asked for of each ticket type, at the price of its batch, and the batches it could not be from. */
 export interface PricedLines {
   lines: TypeLine[];
   skippedBatches: SkippedBatch[];
@@ -36,12 +35,10 @@ export interface SalesMoment {
   now: Date;
 }
 
-/** What somebody at the box office said about the buyer. */
 export type BoxOfficeSale = Required<
   Pick<typeof bookings.$inferSelect, 'paidBy' | 'buyerName' | 'buyerEmail'>
 >;
 
-/** Of a hold that becomes a booking. */
 export interface Confirmation {
   orgId: string;
   holdId: string;

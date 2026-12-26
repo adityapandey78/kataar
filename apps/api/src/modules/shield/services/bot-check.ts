@@ -24,10 +24,9 @@ import { BOT_CHECK_VERDICT, type BotCheckVerdict } from '@/modules/shield/consta
 import type { TurnstileService } from '@/modules/shield/types/services.js';
 
 /** How long a buyer who has solved it is not asked again for the same event. */
-const PASSED_SECONDS = HOUR_SECONDS;
+const PASS_REMEMBERED_SECONDS = HOUR_SECONDS;
 /** Cloudflare takes a token for five minutes. */
 const TOKEN_MS = 5 * MINUTE_MS;
-/** Valkey's answer when it has written a key. */
 const WAS_SET = 'OK';
 const MAX_TOKEN_LENGTH = 2048;
 /** Of one account. A person needs two, and a script must not use up our memory, or what Cloudflare answers us. */
@@ -67,10 +66,7 @@ const checkKeys = (eventId: string) => ({
 
 type CheckKeys = ReturnType<typeof checkKeys>;
 
-/**
- * Makes an account cost something: before a buyer queues or holds, their browser solves Cloudflare's check (Turnstile), which most
- * people never see. Without keys it is off.
- */
+/** Without keys it is off. */
 @Injectable()
 export class BotCheck implements OnModuleInit {
   private readonly logger = new Logger('BotCheck');
@@ -128,7 +124,7 @@ export class BotCheck implements OnModuleInit {
         throw new DomainError(SHIELD_ERROR.CHECK_FAILED, 'The check did not work. Try again.');
       case BOT_CHECK_VERDICT.SOLVED:
         await this.tryValkey(
-          () => this.valkey.set(keys.passed(buyerId), '1', 'EX', PASSED_SECONDS),
+          () => this.valkey.set(keys.passed(buyerId), '1', 'EX', PASS_REMEMBERED_SECONDS),
           null,
         );
         return this.countThrough(keys, buyerId, keys.through);

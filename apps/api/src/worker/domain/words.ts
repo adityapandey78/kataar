@@ -1,7 +1,6 @@
 import { daysOf } from '@kataar/shared';
 import type { When } from '@/worker/types/domain.js';
 
-/** "Tuesday, 15 January 2030 at 8:00 pm". */
 export const formatDateTime = (at: Date, timezone: string): string =>
   new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'full',
@@ -9,7 +8,6 @@ export const formatDateTime = (at: Date, timezone: string): string =>
     timeZone: timezone,
   }).format(at);
 
-/** The start, the end when it is on another day, and the doors. */
 export const whenLines = ({ startsAt, endsAt, doorsAt, timezone }: When): string[] => {
   const { first, last } = daysOf({ startsAt, endsAt }, timezone);
   return [

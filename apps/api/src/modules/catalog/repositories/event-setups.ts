@@ -14,7 +14,7 @@ import {
 import type { Tx } from '@/common/types/db.js';
 import type { EventPrices } from '@/modules/catalog/types/repositories.js';
 
-/** The soonest first. An event's version is made of these columns in this order (`computeEventVersion`), so a new one goes to the end. */
+/** An event's version is made of these columns in this order (`computeEventVersion`), so a new one goes to the end. */
 export const findEventRows = (tx: Tx, eventIds: string[]) =>
   tx
     .select({
@@ -57,7 +57,6 @@ export const findEventRows = (tx: Tx, eventIds: string[]) =>
     .where(inArray(events.id, eventIds))
     .orderBy(events.startsAt, events.id);
 
-/** What each of these events sells, and for how much. */
 export const findPrices = async (
   tx: Tx,
   eventIds: string[],

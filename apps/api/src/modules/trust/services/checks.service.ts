@@ -22,7 +22,7 @@ export class ChecksService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** For an event that wants to be on Explore. Only the first one of an organizer asks. */
+  /** Only the first one of an organizer asks. */
   async requestCheck(tx: Tx, orgId: string, eventId: string): Promise<void> {
     const now = this.clock.now();
     const [firstRequest] = await tx
@@ -73,7 +73,6 @@ export class ChecksService {
     });
   }
 
-  /** Who has waited longest comes first. */
   listWaiting(): Promise<{ orgId: string; askedAt: Date }[]> {
     return this.tenantDb.asOperator((tx) =>
       tx

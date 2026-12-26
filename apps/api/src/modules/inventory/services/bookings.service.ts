@@ -54,7 +54,6 @@ import type {
 } from '@/modules/inventory/types/services.js';
 import { cancelTickets, issueTickets } from '@/modules/tickets/services/issue-tickets.js';
 
-/** Turns holds into sold bookings, and cancelled bookings back into inventory on sale. */
 @Injectable()
 export class BookingsService {
   constructor(
@@ -133,7 +132,6 @@ export class BookingsService {
     });
   }
 
-  /** Confirms a buyer's hold on free tickets, which has nothing to check out. */
   claimFree(buyer: Buyer, holdId: string) {
     return this.tenantDb.withTenant(buyer.orgId, async (tx) => {
       const hold = await lockHold(tx, holdId, buyer.userId);
@@ -162,7 +160,7 @@ export class BookingsService {
     });
   }
 
-  /** Cancels a sold booking and puts its seats and places back on sale, once. False if it was already cancelled. */
+  /** Once: false if it was already cancelled. */
   async cancelBooking(tx: Tx, bookingId: string): Promise<boolean> {
     const booking = firstOrNotFound(
       await tx
@@ -276,7 +274,7 @@ const withPlaces = (
   generalAdmission: quantitiesBySection(places),
 });
 
-/** An order that still stands and was not paid through Kataar. Waits for whoever is selling the same hold. */
+/** Waits for whoever is selling the same hold. */
 const findEarlierSale = async (tx: Tx, holdId: string) => {
   const { status, checkoutId, seatIds } = await lockHold(tx, holdId, null);
   if (status !== HOLD_STATUS.CONFIRMED || checkoutId !== null) {
@@ -316,7 +314,6 @@ const insertBooking = async (
   );
 };
 
-/** What the buyers of an event have heard since this one chose their places. */
 const queueMailsAboutChanges = async (
   tx: Tx,
   now: Date,

@@ -23,7 +23,6 @@ const REFUND_NEWS_MS = 30 * DAY_MS;
 // ponytail: the 20 stores bought from last, read one after another; page by store when buyers have more.
 const MAX_STORES = 20;
 
-/** What one person has bought or is buying, whichever store sold it. */
 @Injectable()
 export class MyTicketsService {
   constructor(
@@ -77,7 +76,6 @@ export class MyTicketsService {
   }
 }
 
-/** Places that wait to be paid for. */
 const findHoldsToPay = (tx: Tx, userId: string, now: Date) =>
   tx
     .select({
@@ -103,7 +101,6 @@ const findHoldsToPay = (tx: Tx, userId: string, now: Date) =>
     )
     .orderBy(asc(holds.expiresAt));
 
-/** Money on its way back, or back since a short time. */
 const findRecentRefunds = (tx: Tx, userId: string, now: Date) =>
   tx
     .select({

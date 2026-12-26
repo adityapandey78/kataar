@@ -9,7 +9,6 @@ export class PageDto {
   @Max(100)
   limit = 50;
 
-  /** The id of the last row already seen. */
   @IsOptional()
   @IsUUID()
   cursor?: string;

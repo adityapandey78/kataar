@@ -1,14 +1,10 @@
 export interface CityEntry {
   /** Where events are, as organizers write it on a ticket. The city's own name alone unless it says. */
   places?: readonly string[];
-  /** Other names and spellings that people type. */
   also?: readonly string[];
 }
 
-/**
- * Where people go out, by state and union territory. One city is what somebody would travel across for an evening, so Thane belongs to Mumbai.
- * A city that is not here works everywhere too, by the name its organizer wrote.
- */
+/** One city is what somebody would travel across for an evening, so Thane belongs to Mumbai. A city that is not here works everywhere too, by the name its organizer wrote. */
 export const CITIES_BY_STATE: Readonly<Record<string, Readonly<Record<string, CityEntry>>>> = {
   'Andaman and Nicobar': {
     'Port Blair': {

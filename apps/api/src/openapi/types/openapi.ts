@@ -2,10 +2,7 @@ import type { ShelfMiss } from '@kataar/shared';
 import type { EventInventoryController } from '@/modules/inventory/controllers/event-inventory.controller.js';
 import type { HoldsController } from '@/modules/inventory/controllers/holds.controller.js';
 
-/**
- * A JSON schema that knows the TypeScript type it stands for. The types are compared exactly, so an answer or a request
- * that changes without its description fails the typecheck.
- */
+/** The types are compared exactly, so an answer or a request that changes without its description fails the typecheck. */
 export interface Schema<T> {
   json: Record<string, unknown>;
   /** Only for the compiler. A function of T both ways, so neither a wider nor a narrower type fits. */
@@ -36,23 +33,18 @@ export type Hold = Answer<EventInventoryController, 'placeHold'>;
 export type Booking = Answer<HoldsController, 'confirm'>;
 
 export interface Described {
-  /** The class the request is checked with, and what it says. */
   dto: abstract new (...args: never[]) => object;
   schema: Schema<never>;
 }
 
 export interface About<T> {
-  /** `group.method`, as in the SDK. */
   name: `${string}.${string}`;
   summary: string;
   description?: string;
-  /** Ids in the query that a pipe checks instead of a class. */
   queryIds?: string[];
   query?: Omit<Described, 'schema'> & { schema: { json: Record<string, unknown> } };
   body?: Omit<Described, 'schema'> & { schema: { json: Record<string, unknown> } };
-  /** The request may come without a body at all. */
   bodyIsOptional?: true;
-  /** Statuses besides the usual one, with the same answer. */
   alsoStatus?: number;
   answer: Schema<T>;
 }

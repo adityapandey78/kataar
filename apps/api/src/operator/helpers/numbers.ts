@@ -1,7 +1,6 @@
 import type { Figures } from '@/modules/discover/types/services.js';
 
-/** What `pnpm operator numbers` prints. */
-export const inWords = ({ sold, fromExplore, searches, listings, words }: Figures): string => {
+export const toReportText = ({ sold, fromExplore, searches, listings, words }: Figures): string => {
   return [
     'The last four weeks',
     `Tickets got online: ${sold}, of which ${share(fromExplore, sold)} began on Explore`,

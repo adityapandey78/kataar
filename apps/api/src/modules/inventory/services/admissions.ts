@@ -14,7 +14,6 @@ const FINISH = `
   redis.call('HDEL', KEYS[1], ARGV[1])
   redis.call('HDEL', KEYS[2], ARGV[1])`;
 
-/** Whom the gate let in from an event's waiting room. */
 @Injectable()
 export class Admissions {
   private readonly logger = new Logger('Admissions');
@@ -28,7 +27,7 @@ export class Admissions {
     this.key = importTokenKey(env.GATE_SECRET);
   }
 
-  /** When this buyer was let in, or null. An admission is signed for one buyer and one event, so nobody else's helps. */
+  /** An admission is signed for one buyer and one event, so nobody else's helps. */
   async verifyAdmission(
     admission: string | undefined,
     eventId: string,
@@ -47,7 +46,7 @@ export class Admissions {
     return isTheirs ? new Date(note.until - ADMISSION_MS) : null;
   }
 
-  /** Whoever has seats makes room for the next. Never fails or delays the caller: the admission ends by itself. */
+  /** Never fails or delays the caller: the admission ends by itself. */
   leaveRoom(eventId: string, buyerId: string): void {
     this.valkey
       .zrem(roomKeys(eventId).inside, buyerId)

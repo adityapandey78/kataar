@@ -56,7 +56,7 @@ const RULES: Readonly<Record<MediaKind, FileRules>> = {
   },
 };
 
-/** What pictures and videos have in common from the first word about a file until nobody uses it. Whoever calls has checked who asks. */
+/** Whoever calls has checked who asks. */
 @Injectable()
 export class FilesService {
   constructor(
@@ -64,7 +64,6 @@ export class FilesService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** A place for one file, empty until the file is sent. */
   async reserve(tx: Tx, orgId: string, kind: MediaKind): Promise<string> {
     await lockUntilCommit(tx, orgId);
     const { maxFiles, unsentMs, messages } = RULES[kind];
@@ -92,7 +91,6 @@ export class FilesService {
     return id;
   }
 
-  /** The address to send it to. */
   async createUpload(
     kind: MediaKind,
     id: string,
@@ -106,7 +104,7 @@ export class FilesService {
     };
   }
 
-  /** The file is there, so the worker can check it. Said twice, it is checked once. */
+  /** A file that is reported twice is checked once. */
   async markArrived(tx: Tx, orgId: string, kind: MediaKind, id: string): Promise<MediaRow> {
     await lockUntilCommit(tx, orgId);
     const [arrived] = await tx
@@ -138,7 +136,7 @@ export class FilesService {
     return file;
   }
 
-  /** For somebody who is about to show it. Holds the file until the end of the transaction, so that the worker does not delete it meanwhile. */
+  /** Holds the file until the end of the transaction, so that the worker does not delete it meanwhile. */
   async takeReady(tx: Tx, kind: MediaKind, id: string): Promise<MediaRow> {
     await tx
       .select({ id: mediaFiles.id })
@@ -175,7 +173,6 @@ export class FilesService {
       .where(eq(mediaFiles.id, id));
   }
 
-  /** Tells the worker to look at it after this long. */
   private async scheduleCheck(
     tx: Tx,
     orgId: string,

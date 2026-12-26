@@ -32,16 +32,13 @@ export const savedEvents = pgTable(
   (table) => [primaryKey({ columns: [table.userId, table.eventId] }), personOwns(table.userId)],
 );
 
-/** Who wants to hear when places of a sold out event come back. */
 export const ticketWaits = pgTable(
   'ticket_waits',
   {
-    /** Whose event it is, for the worker that counts its places. */
     orgId: tenantOrgId(),
     eventId: uuid('event_id').notNull(),
     userId: userId(),
     askedAt: timestamp('asked_at', { withTimezone: true }).notNull(),
-    /** The last time. Null: never. */
     toldAt: timestamp('told_at', { withTimezone: true }),
     /** Their turn is still to come. Off from the moment they are told until the event has been sold out again. */
     waits: boolean('waits').notNull().default(true),

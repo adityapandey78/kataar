@@ -43,7 +43,6 @@ export interface BucketAllocation {
 }
 
 export interface BuyerRecord {
-  /** Bought and not given back. */
   tickets: number;
   boughtInTurn: boolean;
   /**
@@ -53,7 +52,6 @@ export interface BuyerRecord {
   unpaid: number;
 }
 
-/** Moments as they are in the table, or as numbers, as the gate is told them. */
 export interface SalesEnd {
   startsAt: Date | number;
   /** Null: when the event starts. */
@@ -88,7 +86,7 @@ export interface TypeLine extends PriceLine {
   ticketTypeId: string;
 }
 
-/** A time in which at least one ticket type is on sale. In milliseconds: the first can begin before all time, and the last has no end. */
+/** In milliseconds: the first can begin before all time, and the last has no end. */
 export interface SalesWindow {
   from: number;
   to: number;
@@ -102,6 +100,5 @@ export interface CountedBatch extends BatchSchedule {
 export interface Opening {
   /** Null: since the event is on sale. */
   at: Date | null;
-  /** Nobody can have bought before it. */
   isFirst: boolean;
 }

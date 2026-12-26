@@ -30,7 +30,7 @@ import { BATCH_BUCKET_SIZE, planBuckets } from '@/modules/inventory/domain/ga-bu
 import { resizeBatch } from '@/modules/inventory/repositories/batch-buckets.js';
 import type { SalesMoment, TicketTypeOfEvent } from '@/modules/inventory/types/services.js';
 
-/** Writes batches that `catalog` has checked, after the `firstPosition` ones that the type has already. */
+/** `catalog` has checked them. */
 export const insertBatches = async (
   tx: Tx,
   type: TicketTypeOfEvent,
@@ -46,7 +46,7 @@ export const insertBatches = async (
   }
 };
 
-/** The batches of one date of a series for others, whose ticket types have the same names. Their times keep their distance to the start. */
+/** The times keep their distance to the start of the event. */
 export const copyBatches = async (
   tx: Tx,
   fromEventId: string,
@@ -67,7 +67,7 @@ export const copyBatches = async (
 const hasHoldWhere = (condition: SQL) =>
   sql<boolean>`exists (select 1 from hold_batches part join holds hold on hold.id = part.hold_id where part.batch_id = ticket_batches.id and hold.status in ('active', 'confirmed') and ${condition})`;
 
-/** The batches that match, in the order they sell, each with what of it can still change. A hold that was let go takes nothing. */
+/** A hold that was let go takes nothing. */
 const loadWithChanges = async (tx: Tx, condition: SQL, { salesOpenAt, now }: SalesMoment) => {
   const batches = await tx
     .select({
@@ -88,7 +88,6 @@ const loadWithChanges = async (tx: Tx, condition: SQL, { salesOpenAt, now }: Sal
 
 type SavedBatch = Awaited<ReturnType<typeof loadWithChanges>>[number];
 
-/** The batches of an event on sale that have not opened online, of all its types: `changeBatches` can still give them other times at least. */
 export const loadUnopenedBatches = async (
   tx: Tx,
   eventId: string,
@@ -98,11 +97,7 @@ export const loadUnopenedBatches = async (
   return batches.filter(({ mayChange }) => !hasOpenedOnline(mayChange));
 };
 
-/**
- * Other batches for a ticket type of an event that is on sale. `requestedBatches` are all of them, and `check` is asked about them with what of each can still change. Those that
- * nobody has tickets of are made anew: whoever is taking one at this moment is asked to try again, because the new ones are other rows. Holds that ran out are to be
- * taken back before.
- */
+/** `requestedBatches` are all of them, and `check` is asked about them with what of each can still change. Those that nobody has tickets of are made anew: whoever is taking one at this moment is asked to try again, because the new ones are other rows. Holds that ran out are to be taken back before. */
 export const changeBatches = async (
   tx: Tx,
   type: TicketTypeOfEvent,
@@ -210,7 +205,7 @@ const deleteBatches = async (tx: Tx, eventId: string, batches: SavedBatch[]): Pr
   await tx.delete(ticketBatches).where(inArray(ticketBatches.id, batchIds));
 };
 
-/** Gives every batch with a number the buckets that count its tickets. Those that have some already keep them. */
+/** Batches that have buckets already keep them. */
 export const stockBatches = async (tx: Tx, eventId: string): Promise<void> => {
   const unstocked = await tx
     .select({

@@ -15,7 +15,7 @@ export interface CreatePaymentRequest {
 }
 
 export interface ProviderPayment {
-  /** Razorpay order id or Stripe PaymentIntent id: what the buyer pays against, and what webhooks refer to. */
+  /** Razorpay order id or Stripe PaymentIntent id. */
   providerOrderRef: string;
   /** What the storefront hands the provider's checkout script. Never secret. */
   clientParams: Record<string, string>;
@@ -33,7 +33,6 @@ export interface ProviderRefund {
   status: typeof REFUND_STATUS.SUCCEEDED | typeof REFUND_STATUS.PENDING;
 }
 
-/** Money the provider has taken from a buyer. */
 export interface CapturedPayment {
   providerOrderRef: string;
   providerPaymentId: string;
@@ -64,18 +63,16 @@ export type PaymentEvent = PaymentCapturedEvent | PaymentFailedEvent | RefundEve
 
 export interface CapturedPaymentPage {
   payments: CapturedPayment[];
-  /** Pass back for the next page; null on the last one. */
+  /** Null on the last page. */
   nextCursor: string | null;
 }
 
 export type WebhookHeaders = Record<string, string | string[] | undefined>;
 
-/** What Razorpay and Stripe both do for us. */
 export interface PaymentProvider {
   readonly name: PaymentProviderName;
   createPayment(request: CreatePaymentRequest): Promise<ProviderPayment>;
   refund(request: RefundRequest): Promise<ProviderRefund>;
-  /** One page of the payments captured between `from` and `to` that belong to an order or PaymentIntent. */
   listCapturedPayments(from: Date, to: Date, cursor: string | null): Promise<CapturedPaymentPage>;
   /** Verifies the signature, then reads the event. Returns null for events Kataar does not act on. */
   parseWebhook(rawBody: Buffer, headers: WebhookHeaders, now: Date): PaymentEvent | null;

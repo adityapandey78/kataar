@@ -19,7 +19,7 @@ export const callRazorpay = async <T>(
   return readResponse(PAYMENT_PROVIDER.RAZORPAY, schema, answer);
 };
 
-/** What we wrote onto a refund or a transfer, to know it again. Razorpay sends an empty array when there is nothing. */
+/** Razorpay sends an empty array when there is nothing. */
 export const notesSchema = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]);
 
 export const readNote = (

@@ -11,10 +11,9 @@ import {
 } from '@kataar/shared';
 import type { EventOnExplore, ShelvedEvent } from '@/modules/discover/types/domain.js';
 
-/** That somebody chose it is the best of them. */
 const BEST_SHELF_FIRST = [SHELF_NAME.PICKED, SHELF_NAME.WEEKEND, SHELF_NAME.FRESH] as const;
 
-/** On which shelf at the top of its city's page an event stands, or why it does not. By what is on the shelves (`selectForShelf`), so that this can never say something else than the page. */
+/** By what is on the shelves (`selectForShelf`), so that this can never say something else than the page. */
 export const explainShelfPlace = (facts: EventOnExplore): ShelfPlace | null => {
   const shownOn = BEST_SHELF_FIRST.find((name) => isOnShelf(facts.event, facts.shelves[name]));
   if (shownOn) {

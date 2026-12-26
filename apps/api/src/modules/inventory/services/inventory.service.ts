@@ -40,7 +40,7 @@ export class InventoryService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** Called inside the publish transaction: one sellable row per reserved seat, and counter buckets per general admission section and per batch with a number. */
+  /** Called inside the publish transaction. */
   async stockEvent(tx: Tx, orgId: string, eventId: string): Promise<void> {
     await tx.execute(sql`
       insert into event_seats (org_id, event_id, seat_id, section_id, ticket_type_id, seat_index)
@@ -105,7 +105,6 @@ export class InventoryService {
     });
   }
 
-  /** How many seats `stockEvent` would write for these events together. */
   async countSeats(tx: Tx, eventIds: string[]): Promise<number> {
     const [counted] = await tx
       .select({ seats: sql<number>`count(*)`.mapWith(Number) })
@@ -142,7 +141,7 @@ export class InventoryService {
     });
   }
 
-  /** The venue's sections with their rows by seat index, and where they sit on its map. Only the places on the map can change once the event is published. */
+  /** Only the places on the map can change once the event is published. */
   loadSeatMap(orgId: string, eventId: string): Promise<SeatMap> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const [venue] = await tx
@@ -185,7 +184,7 @@ export class InventoryService {
     });
   }
 
-  /** The seat ids to hold, for one section in seat index order. */
+  /** In seat index order. */
   loadSeatIds(orgId: string, eventId: string, sectionId: string) {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const seats = await tx
@@ -217,7 +216,6 @@ export class InventoryService {
     });
   }
 
-  /** Places left per general admission section, and the batches without a ticket left. */
   loadRemainingPlaces(orgId: string, eventId: string): Promise<Omit<AvailabilityState, 'seats'>> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const sections = await countPlaces(tx, eventId);
@@ -265,7 +263,7 @@ export class InventoryService {
 const isFree = (now: Date) =>
   sql`(${eventSeats.status} = 'available' or (${eventSeats.status} = 'held' and ${eventSeats.holdExpiresAt} <= ${now}))`;
 
-/** Of each general admission section. Counts places in expired holds as taken until they are reclaimed. */
+/** Counts places in expired holds as taken until they are reclaimed. */
 const countPlaces = (tx: Tx, eventId: string) => {
   return tx
     .select({
@@ -281,7 +279,6 @@ const countPlaces = (tx: Tx, eventId: string) => {
     .groupBy(gaBuckets.sectionId);
 };
 
-/** What is free in the sections of each ticket type together. */
 const countFreeByType = async (
   tx: Tx,
   eventId: string,

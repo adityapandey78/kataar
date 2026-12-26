@@ -118,7 +118,6 @@ const paidLine = (booking: EmailedBooking): string => {
     : `Paid: ${paid}. That includes Kataar's booking fee of ${formatMoney(bookingFeeMinor, currency)}, with GST.`;
 };
 
-/** One line per seat, then one per standing section with its count. */
 const ticketLines = (tickets: EmailedBooking['tickets'], showGates: boolean): string[] => {
   const enterBy = (gate: string | null | undefined) =>
     showGates && gate ? `. Enter by ${gate.replaceAll(/\s+/g, ' ')}` : '';

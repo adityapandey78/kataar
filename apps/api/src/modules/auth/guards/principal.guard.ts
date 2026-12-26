@@ -23,10 +23,6 @@ import { ENV, type Env } from '@/config/env.js';
 import { ApiKeyVerifier } from '@/modules/auth/services/api-key-verifier.js';
 import { API_KEY_PREFIX, AUTH, type Auth } from '@/modules/auth/services/auth.js';
 
-/**
- * Resolves the caller to an organization: either an org API key (`Authorization: Bearer kt_...`)
- * or a signed-in user acting in their active organization.
- */
 @Injectable()
 export class PrincipalGuard implements CanActivate {
   constructor(

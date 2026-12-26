@@ -31,7 +31,6 @@ export const organizerChecks = pgTable(
     state: text('state', { enum: ORGANIZER_CHECK_STATES })
       .notNull()
       .default(ORGANIZER_CHECK_STATE.WAITING),
-    /** For the organizer, as they read it. */
     reason: text('reason'),
     askedAt: timestamp('asked_at', { withTimezone: true }).notNull(),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
@@ -65,7 +64,6 @@ export const eventReports = pgTable(
     /** Null: they want no answer. */
     email: text('email'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
-    /** Null: nobody has settled it yet. */
     answer: text('answer', { enum: REPORT_ANSWERS }),
     answerText: text('answer_text'),
     answeredAt: timestamp('answered_at', { withTimezone: true }),

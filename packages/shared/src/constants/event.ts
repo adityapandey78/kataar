@@ -18,7 +18,7 @@ export const STAGE_SHAPE = { RECTANGLE: 'rectangle', ELLIPSE: 'ellipse' } as con
 export type StageShape = ValueOf<typeof STAGE_SHAPE>;
 export const STAGE_SHAPES = valuesOf(STAGE_SHAPE);
 
-/** Where an event stands. One each, and it follows from its type (`event-types.ts`); `other` for what does not say. In the order people see them. */
+/** One each, and it follows from its type (`event-types.ts`); `other` for what does not say. In the order people see them. */
 export const EVENT_CATEGORY = {
   MUSIC: 'music',
   NIGHTLIFE: 'nightlife',
@@ -66,6 +66,6 @@ export const BATCH_CHANGE = {
 export type BatchChange = ValueOf<typeof BATCH_CHANGE>;
 export const BATCH_CHANGES = valuesOf(BATCH_CHANGE);
 
-/** Whether buyers could already have this batch online, so its name, price and opening stay. */
+/** Buyers could already have a batch that opened online, so its name, price and opening stay. */
 export const hasOpenedOnline = (change: BatchChange): boolean =>
   change === BATCH_CHANGE.NOTHING || change === BATCH_CHANGE.QUANTITY_AND_END;

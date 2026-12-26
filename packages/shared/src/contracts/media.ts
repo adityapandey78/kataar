@@ -4,7 +4,6 @@ import {
   type PictureProblem,
 } from '../constants/media.ts';
 
-/** A picture as we drew it anew, upright and whole. */
 export interface Picture {
   id: string;
   width: number;

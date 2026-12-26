@@ -3,6 +3,5 @@ import { PayoutsController } from '@/modules/payouts/controllers/payouts.control
 import { PayoutAccountsService } from '@/modules/payouts/services/payout-accounts.service.js';
 import { PayoutsService } from '@/modules/payouts/services/payouts.service.js';
 
-/** Organizers' shares on their way to their bank accounts. */
 @Module({ controllers: [PayoutsController], providers: [PayoutsService, PayoutAccountsService] })
 export class PayoutsModule {}

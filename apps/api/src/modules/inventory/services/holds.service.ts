@@ -40,7 +40,6 @@ import { alreadyHoldingError, placeHold } from '@/modules/inventory/services/pla
 import type { WantedHold } from '@/modules/inventory/types/services.js';
 import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
-/** How often one request takes back holds that ran out and may be in its way, and tries again. */
 const TRIES_AGAIN = 2;
 /** Whoever may not hold anything costs as little as possible: they hear why, and nothing is taken back or looked up for them. */
 const FINAL_REFUSALS: ReadonlySet<string> = new Set([
@@ -56,7 +55,6 @@ const FINAL_REFUSALS: ReadonlySet<string> = new Set([
   HOLD_ERROR.TOO_FEW_IN_BATCH,
   HOLD_ERROR.PRICE_CHANGED,
 ]);
-/** How many expired holds one transaction takes back, and how many of those one call does at most. */
 const RECLAIM_AT_ONCE = 100;
 const MAX_RECLAIM_ROUNDS = 20;
 
@@ -103,7 +101,6 @@ export class HoldsService {
     return hold;
   }
 
-  /** When expired holds may be what is in the way, takes them back and tries again. */
   private async placeWithRetries(wanted: WantedHold) {
     for (let triesLeft = TRIES_AGAIN; ; triesLeft--) {
       const isLastTry = triesLeft === 0;
@@ -133,7 +130,6 @@ export class HoldsService {
     return hold;
   }
 
-  /** Takes back the expired holds that may be the reason for this refusal. */
   private async canRetryAfterReclaiming(
     { orgId, eventId, buyerId }: WantedHold,
     refusal: ConflictError,
@@ -216,10 +212,7 @@ export class HoldsService {
     });
   }
 
-  /**
-   * Locks a hold a checkout is starting for, and says which checkout already owns it. A hold no checkout owns yet must
-   * still be confirmable.
-   */
+  /** A hold that no checkout owns yet must still be confirmable. */
   async lockForCheckout(tx: Tx, holdId: string, buyerId: string | null) {
     const hold = await lockHold(tx, holdId, buyerId);
     const { stopped, cancelled } = await loadSalesState(tx, hold.eventId, holdId);
@@ -272,10 +265,7 @@ export class HoldsService {
     }
   }
 
-  /**
-   * Marks expired holds (all of the event's, or one buyer's) as expired and gives their seats and general admission
-   * places back. Returns how many it took back, at most RECLAIM_AT_ONCE.
-   */
+  /** Returns how many it took back, at most RECLAIM_AT_ONCE. */
   private reclaimExpiredHolds(
     orgId: string,
     eventId: string,

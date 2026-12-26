@@ -24,11 +24,7 @@ const MAX_BUFFERED_BYTES = 256 * 1024;
 const PREPARE_ATTEMPTS = 20;
 const PREPARE_PAUSE_MS = 100;
 
-/**
- * Streams what is free to everyone looking at an event. Each process compares the shared copy in Valkey with what it
- * last sent and sends the difference, so there are no messages between processes to lose, and the cost of an event
- * does not grow with how many processes sell it.
- */
+/** Each process compares the shared copy in Valkey with what it last sent and sends the difference, so there are no messages between processes to lose, and the cost of an event does not grow with how many processes sell it. */
 @Injectable()
 export class LiveAvailability implements BeforeApplicationShutdown {
   private readonly logger = new Logger('LiveAvailability');
@@ -46,7 +42,6 @@ export class LiveAvailability implements BeforeApplicationShutdown {
     return sumBy([...this.channels.values()], ({ viewers }) => viewers.size);
   }
 
-  /** Waits until this event's availability is known here. Throws if it cannot be read. */
   async prepare(orgId: string, eventId: string): Promise<void> {
     const channel = this.channels.get(eventId) ?? this.openChannel(orgId, eventId);
     for (let attempt = 0; attempt < PREPARE_ATTEMPTS; attempt++) {
@@ -64,7 +59,7 @@ export class LiveAvailability implements BeforeApplicationShutdown {
     }
   }
 
-  /** Sends the snapshot, then every change until `leave`. Call right after `prepare`. */
+  /** Call right after `prepare`. */
   join(orgId: string, eventId: string, viewer: ViewerStream): () => void {
     const channel = this.channels.get(eventId) ?? this.openChannel(orgId, eventId);
     const { state } = channel;

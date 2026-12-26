@@ -25,7 +25,7 @@ import {
 } from '@kataar/shared';
 import { Trim } from '@/common/validation/trim.js';
 
-/** A few short things, each once. An empty list takes them away, and null is no list. */
+/** An empty list takes them away, and null is no list. */
 const Things = () =>
   applyDecorators(
     ValidateIf((_, value) => value !== undefined),
@@ -41,7 +41,7 @@ const Things = () =>
     Length(1, MAX_THING, { each: true }),
   );
 
-/** What somebody has to know who takes part or drops in. What is left out stays as it is, and null takes an answer back. */
+/** What is left out stays as it is, and null takes an answer back. */
 export class VisitDto implements Partial<Visit> {
   /** Any word is taken for any type, because the type can change after it. Buyers read only one that fits (`levelOf`). */
   @IsOptional()
@@ -61,7 +61,6 @@ export class VisitDto implements Partial<Visit> {
   @IsIn(WEATHER_PLANS)
   weather?: WeatherPlan | null;
 
-  /** In the organizer's own words, closed days too. */
   @IsOptional()
   @Trim()
   @IsString()
@@ -72,13 +71,11 @@ export class VisitDto implements Partial<Visit> {
   @IsIn(SETTINGS)
   setting?: Setting | null;
 
-  /** Made for them, not only allowed. */
   @IsOptional()
   @IsBoolean()
   forChildren?: boolean | null;
 }
 
-/** What was said, by itself. */
 export const definedVisitFields = ({
   level,
   included,

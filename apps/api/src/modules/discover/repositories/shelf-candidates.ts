@@ -16,7 +16,6 @@ const MAX_CANDIDATES = 20;
 /** Of one organizer, or one city, before the limit: else somebody with many events would leave no candidates for the others. One to spare, for when another is sold out. */
 const MAX_OF_ONE = Math.max(MOST_OF_ORGANIZER, MOST_OF_CITY) + 1;
 
-/** Name, poster, what happens, and where: enough to know what one is going to. */
 const isComplete = sql<boolean>`(${events.posterId} is not null and length(coalesce(${events.description}, '')) >= ${TELLING_DESCRIPTION} and ${venues.address} is not null)`;
 /** Those that have everything first, or a shelf of a large city could miss them behind many that do not. */
 const bestFirst = sql`${isComplete} desc, ${events.startsAt}, ${events.id}`;
@@ -25,7 +24,6 @@ const rankWithin = (group: SQLWrapper) =>
 
 export type CandidateRow = Awaited<ReturnType<typeof findShelfCandidates>>[number];
 
-/** `limitCities`: for a shelf that is about more than one city. */
 export const findShelfCandidates = (
   tx: Tx,
   where: SQL | undefined,

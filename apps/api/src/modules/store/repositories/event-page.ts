@@ -121,7 +121,6 @@ export const findBatches = (tx: Tx, eventId: string) =>
     .where(eq(ticketBatches.eventId, eventId))
     .orderBy(asc(ticketBatches.ticketTypeId), asc(ticketBatches.position));
 
-/** Only those its organizer has said yes to. */
 export const findShownGreetings = (tx: Tx, event: { id: string; seriesId: string | null }) =>
   tx
     .select({

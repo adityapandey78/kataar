@@ -15,7 +15,6 @@ export interface OrganizationPluginDeps {
   findRole: (userId: string, orgId: string) => Promise<string | undefined>;
 }
 
-/** What somebody sends to create or change an organization. */
 export interface OrganizationSettings {
   name?: string;
   slug?: string;

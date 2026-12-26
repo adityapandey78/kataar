@@ -41,7 +41,6 @@ const toLibraryRole = (role: OrgRole) =>
       : [],
   });
 
-/** Organizations, their members and invitations: our roles, our limits, and an audit event for every change. */
 export const organizationPlugin = ({
   webUrl,
   sendMail,

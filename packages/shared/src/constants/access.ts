@@ -1,7 +1,6 @@
 import { valuesOf } from '../helpers/values-of.ts';
 import type { ValueOf } from '../types/helpers.ts';
 
-/** What someone may do in an organization. A person has exactly one role in each. */
 export const ORG_ROLE = {
   OWNER: 'owner',
   ADMIN: 'admin',
@@ -13,25 +12,18 @@ export const ORG_ROLE = {
 export type OrgRole = ValueOf<typeof ORG_ROLE>;
 export const ORG_ROLES = valuesOf(ORG_ROLE);
 
-/** Every action the API refuses to some members. Reading venues and events is open to the whole team. */
+/** Reading venues and events is open to the whole team. */
 export const PERMISSION = {
-  // The organization's name.
   ORGANIZATION_UPDATE: 'organization.update',
-  // Invite, remove, change roles, and see who is on the team.
   TEAM_MANAGE: 'team.manage',
   API_KEY_MANAGE: 'api_key.manage',
-  // Which addresses hear about bookings.
   WEBHOOK_MANAGE: 'webhook.manage',
   AUDIT_READ: 'audit.read',
-  // Venues, events and prices.
   CATALOG_WRITE: 'catalog.write',
-  // Hold seats and take payment for a buyer.
   SALE_OPERATE: 'sale.operate',
-  // Any buyer's holds and checkouts.
   ORDER_READ: 'order.read',
   ORDER_REFUND: 'order.refund',
   PAYOUT_READ: 'payout.read',
-  // Which bank account the money goes to.
   PAYOUT_ACCOUNT_MANAGE: 'payout_account.manage',
 } as const;
 export type Permission = ValueOf<typeof PERMISSION>;

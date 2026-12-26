@@ -8,7 +8,6 @@ import {
   UpstreamError,
 } from '@/common/errors/domain-error.js';
 
-/** Answers a domain error with its status (see `statusOf`) and its stable code. */
 @Catch(DomainError)
 export class DomainErrorFilter implements ExceptionFilter<DomainError> {
   catch(error: DomainError, host: ArgumentsHost): void {

@@ -28,7 +28,7 @@ import { WebhookFanOut } from '@/worker/services/webhook-fan-out.js';
 import { WebhookSender } from '@/worker/services/webhook-sender.js';
 import { WebhookTransport } from '@/worker/services/webhook-transport.js';
 
-/** Starts the relay and the consumers, and lets each finish what it is doing on shutdown. */
+/** Lets each finish what it is doing on shutdown. */
 @Injectable()
 export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger('WorkerRuntime');

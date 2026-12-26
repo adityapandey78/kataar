@@ -9,7 +9,6 @@ import { queueDelivery } from '@/common/webhooks/queue-delivery.js';
 import { ENV, type Env } from '@/config/env.js';
 import { followBookingEvents } from '@/worker/helpers/follow-booking-events.js';
 
-/** Writes down, for each booking event, a message to every address that wants to hear of it. `WebhookSender` sends them. */
 @Injectable()
 export class WebhookFanOut {
   private readonly logger = new Logger('WebhookFanOut');

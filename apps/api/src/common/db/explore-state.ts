@@ -13,7 +13,7 @@ export const mayBeOnExplore: SQL = and(
 const ofCheck = (column: SQL) =>
   sql`(select ${column} from ${organizerChecks} where ${organizerChecks.orgId} = ${events.orgId})`;
 
-/** The same in a word, and why, for its organizer. A pass is never there by itself, only on the pages of its dates. */
+/** A pass is never there by itself, only on the pages of its dates. */
 export const exploreColumns = {
   state: sql<ExploreState>`case
     when ${events.takenOffBecause} is not null then 'taken_off'

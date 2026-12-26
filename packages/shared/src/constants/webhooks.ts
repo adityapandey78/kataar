@@ -1,7 +1,6 @@
 import { valuesOf } from '../helpers/values-of.ts';
 import type { ValueOf } from '../types/helpers.ts';
 
-/** What an organizer's software can hear about. */
 export const WEBHOOK_EVENT = {
   BOOKING_CONFIRMED: 'booking.confirmed',
   BOOKING_CANCELLED: 'booking.cancelled',
@@ -9,7 +8,6 @@ export const WEBHOOK_EVENT = {
 export type WebhookEvent = ValueOf<typeof WEBHOOK_EVENT>;
 export const WEBHOOK_EVENTS = valuesOf(WEBHOOK_EVENT);
 
-/** A made-up booking, sent when someone asks for it. */
 export const WEBHOOK_TEST = 'test';
 export const WEBHOOK_MESSAGE_TYPE = { ...WEBHOOK_EVENT, TEST: WEBHOOK_TEST } as const;
 export type WebhookMessageType = ValueOf<typeof WEBHOOK_MESSAGE_TYPE>;

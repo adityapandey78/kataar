@@ -27,7 +27,7 @@ export const seatsStillHeldBy = (eventId: string, heldSeats: HeldSeats[]) => {
   );
 };
 
-/** Gives back the seats and general admission places of holds that will not be confirmed. Returns the freed seats' indexes. */
+/** Returns the freed seats' indexes. */
 export const giveBackHeldInventory = async (
   tx: Tx,
   eventId: string,
@@ -71,7 +71,6 @@ export const loadHeldPlaces = (tx: Tx, holdIds: string[]) => {
     .orderBy(gaBuckets.sectionId, holdGaItems.bucketId);
 };
 
-/** What a ticket of each type costs in this hold: the price of the batch it is from, or that of the type. */
 export const loadTicketPrices = async (
   tx: Tx,
   eventId: string,

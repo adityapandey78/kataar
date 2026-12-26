@@ -36,12 +36,10 @@ import {
 import { ChosenDatesService } from '@/modules/discover/services/chosen-dates.service.js';
 import { ResponseCache } from '@/modules/discover/services/response-cache.service.js';
 
-/** So long an event is new. */
 export const NEW_MS = 7 * DAY_MS;
 const MAX_OF_DAY = 4;
 const MAX_IN_ROW = 5;
 
-/** The few events at the top of Explore. */
 @Injectable()
 export class ShelvesService {
   constructor(
@@ -52,7 +50,6 @@ export class ShelvesService {
     private readonly storage: MediaStorage,
   ) {}
 
-  /** Without a city they are for all of India. */
   loadShelves(city?: string): Promise<Shelves> {
     // By our name for it, so that nobody fills the memory with ways to write one
     const cityName = city === undefined ? undefined : (cityNamed(city)?.name ?? city.toLowerCase());
@@ -161,5 +158,4 @@ const startDay = ({ startsAt }: Pick<CandidateRow, 'startsAt'>) => indiaDay(star
 const cityOf = ({ venue }: Pick<CandidateRow, 'venue'>) =>
   cityNamed(venue.city ?? '')?.name ?? venue.city ?? '';
 
-/** One of its dates stands for a series. */
 const seriesOrEventId = ({ id, seriesId }: Pick<CandidateRow, 'id' | 'seriesId'>) => seriesId ?? id;

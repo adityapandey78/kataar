@@ -21,7 +21,6 @@ import { sumWhere } from '@/common/db/sum-where.js';
 import type { Tx } from '@/common/types/db.js';
 import type { Period } from '@/modules/sales/types/domain.js';
 
-/** A moment's day in the sales report. */
 export const reportDay = (moment: typeof journalEntries.createdAt | typeof bookings.createdAt) =>
   sql<string>`(${moment} at time zone ${sql.raw(`'${REPORT_TIMEZONE}'`)})::date::text`;
 
@@ -36,7 +35,6 @@ export const isBoxOfficeOrder = sql`(${bookings.id} is not null and ${holds.chec
 
 export const isSoldOutsideKataar: SQL = and(isNull(bookings.cancelledAt), isPaidOutsideKataar)!;
 
-/** Every ledger line that belongs to an order, with whose it is. */
 const orderLedger = (tx: Tx) =>
   tx
     .select({
@@ -85,7 +83,6 @@ const receiptColumns = (lines: OrderLines) => ({
   yoursMinor: sumCredits(lines, LEDGER_ACCOUNT.ORGANIZER_PAYABLE),
 });
 
-/** What each show brought in, one row per currency, from the ledger. */
 // ponytail: reads every ledger line of the organization, also for one show: 177 ms at 17,600 orders, and an open show
 // page asks every 15 seconds. Keep running balances per show when an organizer grows past that.
 export const loadReceiptsByShow = (
@@ -105,7 +102,6 @@ export const loadReceiptsByShow = (
     .groupBy(lines.eventId, lines.currency);
 };
 
-/** The same for each day of a period. */
 export const loadReceiptsByDay = (
   tx: Tx,
   { start, end }: Period,
@@ -130,7 +126,6 @@ export const loadReceiptsByDay = (
     .groupBy(lines.day, lines.eventId, lines.currency);
 };
 
-/** What some orders brought in so far, by checkout. */
 export const loadReceiptsByCheckout = async (
   tx: Tx,
   checkoutIds: string[],
@@ -147,7 +142,7 @@ export const loadReceiptsByCheckout = async (
   return new Map(rows.map(({ checkoutId, ...receipt }) => [checkoutId, receipt]));
 };
 
-/** One checkout's share for Kataar, the state and the organizer. All zero when it never became a sale. */
+/** All zero when it never became a sale. */
 export const loadSaleSplit = async (
   tx: Tx,
   checkoutId: string,
@@ -164,7 +159,6 @@ export const loadSaleSplit = async (
   return split!;
 };
 
-/** What a receipt says about its show, by id. */
 export const loadShows = async (tx: Tx, eventIds: string[]) => {
   const rows = await tx
     .select({

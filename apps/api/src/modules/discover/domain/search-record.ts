@@ -24,7 +24,7 @@ export const isSearch = ({
     (part) => part !== undefined,
   );
 
-/** People type all sorts of things into a search. What could tell who somebody is does not get into the table, and the search is still counted. */
+/** What could tell who somebody is does not get into the table, and the search is still counted. */
 export const toSearchRecord = ({
   q = '',
   city = '',

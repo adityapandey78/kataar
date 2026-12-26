@@ -10,14 +10,10 @@ import type { Clock } from '@/common/types/clock.js';
 import { toPlacesLeft } from '@/modules/discover/domain/places-left.js';
 import type { EventCapacity } from '@/modules/discover/types/services.js';
 
-/** An event is counted at most about once in this time, however many people are looking. */
 const REMEMBER_SECONDS = 30;
 const keyOf = (eventId: string) => `discover:left:${eventId}`;
 
-/**
- * Whether there is room, in a word. Holds and bookings are not public, so they are counted inside each organization.
- * Every page of a store asks for this, so without Valkey it counts each time instead of failing.
- */
+/** Holds and bookings are not public, so they are counted inside each organization. Every page of a store asks for this, so without Valkey it counts each time instead of failing. */
 @Injectable()
 export class PlacesLeftService {
   private readonly counting = new InFlightLoads<PlacesLeft>();

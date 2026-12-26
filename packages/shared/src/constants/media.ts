@@ -1,7 +1,6 @@
 import { valuesOf } from '../helpers/values-of.ts';
 import type { ValueOf } from '../types/helpers.ts';
 
-/** What somebody can send us. */
 export const MEDIA_KIND = { PICTURE: 'picture', VIDEO: 'video' } as const;
 export type MediaKind = ValueOf<typeof MEDIA_KIND>;
 export const MEDIA_KINDS = valuesOf(MEDIA_KIND);
@@ -19,7 +18,6 @@ export const UPLOAD_SECONDS: Readonly<Record<MediaKind, number>> = {
   [MEDIA_KIND.VIDEO]: 3_600,
 };
 
-/** `waiting` for the file, then `checking` it. `removed` is on its way out and is shown to nobody. */
 export const MEDIA_FILE_STATUS = {
   WAITING: 'waiting',
   CHECKING: 'checking',

@@ -4,12 +4,9 @@ import type { RoomRefusal } from '../constants/room.ts';
 import type { Rooms } from '../rooms.ts';
 
 export interface QueueState {
-  /** Not called yet. */
   waiting: number;
-  /** Choosing seats now. */
   inside: number;
-  /** Called a moment ago and not here yet. */
-  expected: number;
+  calledNotYetHere: number;
   placesLeft: number;
   /** People a second, as far as we know what the API can take. */
   rate: number;
@@ -17,13 +14,11 @@ export interface QueueState {
   slowestHoldMs: number | null;
 }
 
-/** What this process last read of a room. Every question a waiting browser asks is answered from it. */
 export interface Room {
   event: RoomEvent;
   /** Nobody may know it before the draw. */
   seed: string;
   commitment: string;
-  /** How many are in the draw. Null until there is one. */
   size: number | null;
   called: number;
 }

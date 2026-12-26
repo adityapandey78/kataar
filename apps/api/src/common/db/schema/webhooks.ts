@@ -19,7 +19,7 @@ import {
 } from '@kataar/shared';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
-/** Where an organization's own software hears about bookings. Its signing secret is computed, not stored. */
+/** The signing secret is computed, not stored. */
 export const webhookEndpoints = pgTable(
   'webhook_endpoints',
   {

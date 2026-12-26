@@ -24,7 +24,7 @@ const MAX_REPORTS_PER_HOUR = 5;
 /** Of one event for one reason in an hour, whoever sends them. All of them are kept, and the first ones say enough. */
 const MAX_MAILS_PER_HOUR = 5;
 
-/** What people tell us about events. Its organizer never sees any of it. */
+/** The organizer of an event never sees any of it. */
 @Injectable()
 export class EventReportsService {
   constructor(
@@ -81,7 +81,7 @@ export class EventReportsService {
     );
   }
 
-  /** Settles a report, and tells whoever wanted to hear. Its first answer stands. */
+  /** The first answer stands. */
   async answer(reportId: string, answer: ReportAnswer, text: string | null): Promise<void> {
     const { orgId, eventId, email } = firstOrNotFound(
       await this.tenantDb.asOperator((tx) =>

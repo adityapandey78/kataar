@@ -76,7 +76,6 @@ export class OrdersFileService {
     return Readable.from(pages());
   }
 
-  /** `lastId` is where the next page starts, if there is one. */
   // ponytail: every page adds up the whole ledger, so 20,000 orders take some seconds.
   // Make the file in a workflow and mail a link when an organizer has more.
   private readPage(orgId: string, search: OrderSearch) {

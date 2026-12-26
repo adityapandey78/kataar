@@ -25,7 +25,7 @@ import { PicturesService } from '@/modules/media/services/pictures.service.js';
 
 const WITHOUT_PICTURE = { pictureId: null, pictureWidth: null, pictureHeight: null };
 
-/** Who is on stage and who pays for it: the only writer of `event_people`, and of the names that Explore reads. */
+/** The only writer of `event_people`, and of the names that Explore reads. */
 @Injectable()
 export class PeopleService {
   constructor(
@@ -104,7 +104,6 @@ export class PeopleService {
       where person.event_id = ${fromId}`);
   }
 
-  /** Everybody on an event who has a picture, performers first, in the order of the bill. */
   async findWithPicture(
     tx: Tx,
     eventId: string,
@@ -120,7 +119,6 @@ export class PeopleService {
     );
   }
 
-  /** Nobody of this organization shows the picture any more. Answers on which events somebody did. */
   async removePicture(tx: Tx, pictureId: string): Promise<string[]> {
     const rows = await tx
       .update(eventPeople)
@@ -199,7 +197,6 @@ export class PeopleService {
     }
   }
 
-  /** The list as it is saved, with a picture for everybody who chose one or had one. */
   private async takePictures(tx: Tx, entries: (SponsorDto & { id: string })[], saved: PersonRow[]) {
     const savedPictureIds = new Map(saved.map(({ id, pictureId }) => [id, pictureId]));
     const chosenIds = new Set<string>();
@@ -261,7 +258,6 @@ const upsertPeople = async (tx: Tx, people: (typeof eventPeople.$inferInsert)[])
     });
 };
 
-/** Who stands on these events at this moment, as Activity keeps it. */
 const peopleForAudit = async (tx: Tx, eventIds: string[]) => {
   const { eventId, kind, name, link, pictureId, position } = eventPeople;
   const people = await tx

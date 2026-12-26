@@ -54,7 +54,6 @@ export class GateDto {
   @Length(1, MAX_GATE_NOTE)
   note!: string | null;
 
-  /** Whose tickets say "Enter by" this gate. */
   @IsArray()
   @ArrayMaxSize(MAX_SECTIONS)
   @IsUUID('all', { each: true })

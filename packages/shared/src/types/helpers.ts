@@ -4,7 +4,6 @@ import type { Language } from '../constants/languages.ts';
 import type { TokenPurpose } from '../constants/waiting-room.ts';
 import type { Visit } from '../contracts/visit.ts';
 
-/** The type of one value of a constant such as `HOLD_STATUS`. */
 export type ValueOf<Constant> = Constant[keyof Constant];
 
 // Written with the web's own crypto, which Node, browsers and edge workers all have.
@@ -13,7 +12,6 @@ export interface TokenPayload {
   purpose: TokenPurpose;
   eventId: string;
   buyerId: string;
-  /** Order of arrival, in a place. */
   number: number | null;
   /** In milliseconds since 1970. */
   until: number;
@@ -27,7 +25,7 @@ export interface Draw {
   size: number;
 }
 
-/** What of a batch decides whether it sells. Moments as they come: from the database, or in an answer of the API. */
+/** Moments as they come: from the database, or in an answer of the API. */
 export interface BatchTimes {
   opensAt: Date | string | null;
   endsAt: Date | string | null;
@@ -43,13 +41,10 @@ export interface Price {
 export interface City {
   name: string;
   state: string;
-  /** What an event's own city can say when it is here. */
   places: readonly string[];
-  /** Everything that people call it, its places too. */
   names: readonly string[];
 }
 
-/** What decides which questions an event is asked. */
 export interface EventKind {
   type: EventType | null;
   category: EventCategory;
@@ -60,12 +55,10 @@ export interface ListingFacts extends Pick<Visit, 'level' | 'weather'> {
   category: EventCategory;
   suggestedType: string | null;
   hasPoster: boolean;
-  /** Letters of its description. */
   aboutLength: number;
   address: string | null;
   /** It has an end that somebody has said, and no form has guessed. */
   endIsSaid: boolean;
-  /** An age, or that all may come. */
   ageIsSaid: boolean;
   languages: Language[];
 }

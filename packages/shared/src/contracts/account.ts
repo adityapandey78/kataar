@@ -8,10 +8,8 @@ export interface Membership {
   role: OrgRole;
 }
 
-/** Everything the organizer app needs to know about who is using it. */
 export interface AccountView {
   user: { id: string; name: string; email: string };
-  /** False for someone who has only ever signed in with a code or a passkey. */
   hasPassword: boolean;
   preferences: Preferences;
   organizations: Membership[];
@@ -28,6 +26,5 @@ export interface TeamView {
     role: OrgRole;
     joinedAt: Date;
   }[];
-  /** Sent, not yet accepted and not expired. */
   invitations: { id: string; email: string; role: OrgRole; expiresAt: Date }[];
 }

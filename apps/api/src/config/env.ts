@@ -30,7 +30,6 @@ const envSchema = z
     GATE_SECRET: z.string().min(32),
     SMTP_URL: z.url(),
     MAIL_FROM: z.string().min(3),
-    /** Where Kataar reads its mail: reports, organizers to check, and answers to mails that say a person reads them. */
     SUPPORT_EMAIL: z.email().default(LOCAL_SUPPORT_EMAIL),
     /** Requests per minute from one client address, and as many with one API key; 0 turns both limits off (load tests). */
     RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(0).default(1200),
@@ -98,7 +97,6 @@ const envSchema = z
 
 export type Env = z.infer<typeof envSchema>;
 
-/** Injection token for the validated environment. */
 export const ENV = Symbol('ENV');
 
 export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {

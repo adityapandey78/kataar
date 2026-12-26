@@ -16,7 +16,6 @@ import type { AuthDeps } from '@/modules/auth/types/services.js';
 /** Mails of one kind to one address, whoever asks for them. For sign-in codes it is also what bounds guessing. */
 const MAIL_LIMIT = { max: 5, windowSeconds: 600 };
 
-/** What we refuse before the auth library sees a request. */
 export const beforeRequest = (storage: AuthDeps['storage']) =>
   createAuthMiddleware(async ({ request, path, query, body }) => {
     // Server-side calls (no HTTP request) reach every endpoint.
@@ -49,7 +48,6 @@ export const beforeRequest = (storage: AuthDeps['storage']) =>
     }
   });
 
-/** What we do once the auth library has carried a request out. */
 export const afterRequest = ({
   env,
   sendMail,

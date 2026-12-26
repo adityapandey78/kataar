@@ -15,7 +15,6 @@ import { assertMayReturn } from '@/modules/checkout/domain/returns.js';
 import { RefundRequestsService } from '@/modules/checkout/services/refund-requests.service.js';
 import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
 
-/** What a buyer gives back without asking anybody, because the event was given another date after they chose it. */
 @Injectable()
 export class ReturnsService {
   constructor(

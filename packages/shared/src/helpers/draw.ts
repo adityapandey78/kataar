@@ -3,10 +3,7 @@ import type { Draw, HmacKey } from '../types/helpers.ts';
 const ROUNDS = 6;
 const encoder = new TextEncoder();
 
-/**
- * Where a number stands in the queue. The draw is a shuffle that can be worked out for one number at a time (a Feistel
- * network), so nobody has to sort or store the order of millions, and anyone with the seed can repeat it.
- */
+/** A Feistel network: a shuffle worked out for one number at a time, so nobody sorts or stores the order of millions, and anyone with the seed can repeat it. */
 export const positionOf = async (number: number, { seed, size }: Draw): Promise<number> => {
   if (number > size) {
     return number;

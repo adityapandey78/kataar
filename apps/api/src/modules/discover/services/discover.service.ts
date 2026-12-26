@@ -31,7 +31,6 @@ import { SearchTally } from '@/modules/discover/services/search-tally.js';
 import type { CursorPosition } from '@/modules/discover/types/domain.js';
 import type { CardAvailability, CardRow } from '@/modules/discover/types/helpers.js';
 
-/** The list of Explore, by what somebody asks for. */
 @Injectable()
 export class DiscoverService {
   constructor(
@@ -54,7 +53,6 @@ export class DiscoverService {
     return answer;
   }
 
-  /** Null for the first page. */
   private readLastEvent({ cursor, sort }: DiscoverQueryDto): CursorPosition | null {
     if (cursor === undefined) {
       return null;

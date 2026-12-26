@@ -10,7 +10,6 @@ import {
 } from '@/modules/discover/repositories/filter-counts.js';
 import type { SearchConditions } from '@/modules/discover/types/services.js';
 
-/** How many events each choice of the filters beside a list would find. */
 @Injectable()
 export class FilterCountsService {
   constructor(private readonly tenantDb: TenantDb) {}

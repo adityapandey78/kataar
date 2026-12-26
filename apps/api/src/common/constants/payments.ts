@@ -1,6 +1,5 @@
 import type { ValueOf } from '@kataar/shared';
 
-/** What a payment provider tells us. */
 export const PAYMENT_EVENT_KIND = {
   PAYMENT_CAPTURED: 'payment_captured',
   PAYMENT_FAILED: 'payment_failed',

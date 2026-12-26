@@ -1,23 +1,17 @@
 import { valuesOf } from '../helpers/values-of.ts';
 import type { ValueOf } from '../types/helpers.ts';
 
-/** Whether an organizer's bank account can be paid. */
 export const PAYOUT_ACCOUNT_STATUS = {
-  // The payment provider is still looking at the details.
   CHECKING: 'checking',
   ACTIVE: 'active',
-  // The provider refuses to pay it until something is corrected.
   NEEDS_ATTENTION: 'needs_attention',
 } as const;
 export type PayoutAccountStatus = ValueOf<typeof PAYOUT_ACCOUNT_STATUS>;
 export const PAYOUT_ACCOUNT_STATUSES = valuesOf(PAYOUT_ACCOUNT_STATUS);
 
 export const PAYOUT_STATUS = {
-  // Written down, and being handed to the provider.
   PENDING: 'pending',
-  // The provider has it and is paying the bank.
   SENT: 'sent',
-  // The bank has it.
   PAID: 'paid',
   // It never left. The money is part of the next payout.
   FAILED: 'failed',
@@ -25,7 +19,7 @@ export const PAYOUT_STATUS = {
 export type PayoutStatus = ValueOf<typeof PAYOUT_STATUS>;
 export const PAYOUT_STATUSES = valuesOf(PAYOUT_STATUS);
 
-/** What kind of business is paid. The names are the payment provider's. */
+/** The names are the payment provider's. */
 export const BUSINESS_TYPE = {
   INDIVIDUAL: 'individual',
   PROPRIETORSHIP: 'proprietorship',
@@ -43,7 +37,6 @@ export const BUSINESS_TYPE = {
 export type BusinessType = ValueOf<typeof BUSINESS_TYPE>;
 export const BUSINESS_TYPES = valuesOf(BUSINESS_TYPE);
 
-/** Payouts are in this currency only. */
 export const PAYOUT_CURRENCY = 'INR';
 /** An event is paid out this long after it ends (`endOf`), which leaves time to refund one that did not take place. */
 export const PAYOUT_DELAY_DAYS = 2;

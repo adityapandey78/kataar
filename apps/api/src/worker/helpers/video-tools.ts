@@ -67,7 +67,7 @@ const pathIn = (name: string): string | null => {
   }
 };
 
-/** Why no video can be made with them, or null when all is there. Some builds of ffmpeg leave out what we need. */
+/** Some builds of ffmpeg leave out what we need. */
 export const whatIsMissing = async (
   { ffmpeg, ffprobe }: VideoTools,
   signal: AbortSignal,

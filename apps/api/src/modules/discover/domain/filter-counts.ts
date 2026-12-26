@@ -10,7 +10,6 @@ import {
 } from '@kataar/shared';
 import type { ChoiceCounts } from '@/modules/discover/types/domain.js';
 
-/** The choices as people see them: with our names for cities and the full price, and the fullest first. */
 export const toDiscoveryCounts = (
   { total, byCity, byCategory, byType, byLanguage, visits, prices }: ChoiceCounts,
   chosenCategory: EventCategory | undefined,

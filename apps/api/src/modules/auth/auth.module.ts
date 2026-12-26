@@ -64,7 +64,6 @@ export class AuthModule implements OnModuleInit {
     private readonly adapterHost: HttpAdapterHost,
   ) {}
 
-  /** Mounts the auth library's own routes (sign-up, sign-in, organizations) under /v1/auth. */
   onModuleInit(): void {
     const { httpAdapter } = this.adapterHost;
     // The operator's commands run without a server

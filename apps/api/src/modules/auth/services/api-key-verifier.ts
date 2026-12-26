@@ -20,7 +20,7 @@ const CACHE_TTL_MS = 10_000;
  */
 @Injectable()
 export class ApiKeyVerifier {
-  /** Key hash -> one shared lookup. Concurrent requests with the same key wait for the same database read. */
+  /** Concurrent requests with the same key wait for the same database read. */
   private readonly cache = new Map<
     string,
     { lookup: Promise<VerifiedKey | null>; trustedUntil: number }

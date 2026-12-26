@@ -34,7 +34,6 @@ import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import type { WhichDates } from '@/modules/catalog/types/services.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 
-/** What is said about an event at any time, also while it sells: nobody bought a ticket at a wording. */
 @Injectable()
 export class DetailsService {
   constructor(

@@ -18,7 +18,6 @@ import type { DeliveryAttempt, WebhookSenderQueued } from '@/worker/types/servic
 
 const IDLE_MS = 250;
 const BATCH = 20;
-/** Messages on their way at once: in all, for one organization, and to one address, so that one that hangs leaves room for the others. */
 // ponytail: hanging addresses of five organizations together can still fill the room; add workers, or pause an address that keeps
 // hanging, when the waiting time of the queue shows it.
 const MAX_ON_THE_WAY = 400;
@@ -27,7 +26,6 @@ const MAX_TO_ONE_ADDRESS = 20;
 /** Longer than any try takes. A worker that dies with a message in hand leaves it to the next one after this. */
 const LEASE_MS = MINUTE_MS;
 
-/** Sends what is due, and decides after each try whether it arrived, is tried again, or is given up. */
 @Injectable()
 export class WebhookSender {
   private readonly logger = new Logger('WebhookSender');

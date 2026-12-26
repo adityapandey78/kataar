@@ -25,7 +25,6 @@ import {
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 import { NEW_MS, ShelvesService } from '@/modules/discover/services/shelves.service.js';
 
-/** Tells an organizer where people find one of their events on Explore, and why it is not at the top. */
 @Injectable()
 export class ExplorePlaceService {
   constructor(
@@ -95,7 +94,6 @@ const findEvent = async (tx: Tx, eventId: string, now: Date) => {
   return event;
 };
 
-/** Without a city, in all of India. */
 const countEventsIn = async (tx: Tx, city: string | null, now: Date): Promise<number> => {
   const [counted] = await tx
     .select({ events: countOfSeries })

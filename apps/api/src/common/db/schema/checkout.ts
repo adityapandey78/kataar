@@ -32,7 +32,7 @@ export const paymentProvider = pgEnum('payment_provider', PAYMENT_PROVIDER_NAMES
 export const refundReason = pgEnum('refund_reason', REFUND_REASONS);
 export const refundStatus = pgEnum('refund_status', REFUND_STATUSES);
 
-/** A buyer paying for one hold. Its id is also the id of the workflow that drives it. */
+/** Its id is also the id of the workflow that drives it. */
 export const checkouts = pgTable(
   'checkouts',
   {
@@ -65,7 +65,6 @@ export const checkouts = pgTable(
     uniqueIndex('checkouts_open_hold_unique')
       .on(table.holdId)
       .where(sql`${table.status} <> 'failed'`),
-    // The orders that took money and gave no booking, newest first.
     index('checkouts_unsold_idx')
       .on(table.orgId, table.holdId)
       .where(sql`${table.bookingId} is null and ${table.status} in ('refunding', 'refunded')`),

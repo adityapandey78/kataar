@@ -16,7 +16,6 @@ import type { Clock } from '@/common/types/clock.js';
 import { toCard, cardColumns } from '@/modules/discover/helpers/cards.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
-/** What somebody has saved or waits for, whichever store it is in. */
 @Injectable()
 export class WishesService {
   constructor(
@@ -40,7 +39,6 @@ export class WishesService {
     });
   }
 
-  /** Only what is not over. Nobody has to tidy up here. */
   async listEvents(userId: string): Promise<WishedEvents> {
     const now = this.clock.now();
     const { saved, waits } = await this.list(userId);

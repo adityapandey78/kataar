@@ -34,12 +34,10 @@ export interface WebhookDeliveries {
   nextCursor: string | null;
 }
 
-/** What is sent to the address, as JSON. */
 export interface WebhookMessage {
   /** The same for every try and every "Send again", so it tells a repeat from something new. */
   id: string;
   type: WebhookMessageType;
-  /** When it happened. */
   createdAt: Date;
   data: {
     bookingId: string;

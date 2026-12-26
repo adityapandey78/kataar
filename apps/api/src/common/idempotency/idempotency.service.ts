@@ -69,7 +69,6 @@ export class IdempotencyService {
     });
   }
 
-  /** Forget the claim so the client can retry (used when the request failed unexpectedly). */
   release(orgId: string, key: string): Promise<void> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       await tx

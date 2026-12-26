@@ -24,7 +24,6 @@ import { Trim } from '@/common/validation/trim.js';
 const MAX_CURSOR = 120;
 
 export class DiscoverQueryDto {
-  /** Every word must be found: in the name of the event, its venue, city or organizer, or in what kind of event it is. */
   @IsOptional()
   @Trim()
   @IsString()
@@ -39,7 +38,6 @@ export class DiscoverQueryDto {
   @IsIn(EVENT_TYPES)
   type?: EventType;
 
-  /** By any name of the city or of a suburb. */
   @IsOptional()
   @Trim()
   @IsString()
@@ -56,7 +54,7 @@ export class DiscoverQueryDto {
   @IsMoment()
   to?: string;
 
-  /** The cheapest ticket costs at most this, in the currency's smallest unit. 0 finds free events. */
+  /** In the currency's smallest unit. 0 finds free events. */
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -64,12 +62,10 @@ export class DiscoverQueryDto {
   @Max(Number.MAX_SAFE_INTEGER)
   maxPriceMinor?: number;
 
-  /** Spoken or sung there. */
   @IsOptional()
   @IsIn(LANGUAGES)
   language?: Language;
 
-  /** One that is both is found by either. */
   @IsOptional()
   @IsIn(ASKED_SETTINGS)
   setting?: AskedSetting;
@@ -78,17 +74,16 @@ export class DiscoverQueryDto {
   @IsIn([QUERY_FLAG.TRUE])
   forChildren?: typeof QUERY_FLAG.TRUE;
 
-  /** How hard an outing is. Nothing else is found by it. */
+  /** Only outings are found by it. */
   @IsOptional()
   @IsIn(OUTING_LEVELS)
   level?: OutingLevel;
 
-  /** What a person at Kataar chose. */
   @IsOptional()
   @IsIn([QUERY_FLAG.TRUE])
   picked?: typeof QUERY_FLAG.TRUE;
 
-  /** Of each day, the first so many. Only for a list by date. */
+  /** Only for a list by date. */
   @IsOptional()
   @Type(() => Number)
   @IsInt()

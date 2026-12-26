@@ -13,7 +13,6 @@ import { BuyerGuard, CurrentBuyer } from '@/modules/store/guards/buyer.guard.js'
 export class RoomsController {
   constructor(private readonly rooms: RoomsService) {}
 
-  /** What a signed-in buyer shows the gate to join the event's waiting room. */
   @Post('room-pass')
   @IdempotencyExempt()
   @Header('cache-control', 'no-store')

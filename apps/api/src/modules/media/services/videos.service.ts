@@ -21,7 +21,6 @@ import type { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
 import { FilesService } from '@/modules/media/services/files.service.js';
 import type { MediaRow } from '@/modules/media/types/services.js';
 
-/** Videos on their way in, as pictures are. The worker makes each anew, if it has the programs for it. */
 @Injectable()
 export class VideosService {
   private readonly logger = new Logger('Videos');
@@ -86,7 +85,6 @@ export class VideosService {
     return this.files.reserve(tx, orgId, MEDIA_KIND.VIDEO);
   }
 
-  /** What its sender is told about a place: the address to send the video to. */
   async createUpload(id: string, { type, bytes }: NewVideoDto): Promise<NewVideo> {
     return {
       id,
@@ -105,7 +103,6 @@ export class VideosService {
     return this.toVideoFile(await this.files.find(tx, MEDIA_KIND.VIDEO, id));
   }
 
-  /** For somebody who is about to show it. */
   async takeReady(tx: Tx, id: string): Promise<void> {
     await this.files.takeReady(tx, MEDIA_KIND.VIDEO, id);
   }

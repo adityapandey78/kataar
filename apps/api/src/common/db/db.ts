@@ -1,14 +1,11 @@
-/** Injection tokens. */
 export const PG_POOL = Symbol('PG_POOL');
 export const DB = Symbol('DB');
 /** The same database over a few connections of its own, for what anyone may ask without signing in. */
 export const PUBLIC_POOL = Symbol('PUBLIC_POOL');
 export const PUBLIC_DB = Symbol('PUBLIC_DB');
-/** And for reports, which read a lot at once. */
 export const REPORT_POOL = Symbol('REPORT_POOL');
 export const REPORT_DB = Symbol('REPORT_DB');
 
-/** The single row an `insert … returning` produced. */
 export const oneRow = <T>(rows: T[]): T => {
   const [row] = rows;
   if (row === undefined) {

@@ -21,7 +21,6 @@ import type { AuditQueryDto } from '@/modules/audit/dto/audit-query.dto.js';
 import type { AuditEventRow, AuditEntryTarget } from '@/modules/audit/types/services.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 
-/** What was done in an organization and by whom, newest first, in names instead of ids. */
 @Injectable()
 export class AuditLogService {
   constructor(private readonly tenantDb: TenantDb) {}

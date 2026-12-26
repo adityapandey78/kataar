@@ -1,6 +1,5 @@
 import type { AvailabilityState } from '@kataar/shared';
 
-/** The part of a response stream this needs (Node's ServerResponse). */
 export interface ViewerStream {
   readonly writableLength: number;
   write(chunk: Buffer | string): unknown;

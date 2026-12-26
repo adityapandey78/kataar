@@ -2,7 +2,7 @@ import { coordinatesOf } from '@/common/db/coordinates.js';
 import { isCancelled } from '@/common/db/event-times.js';
 import { events, venues } from '@/common/db/schema/index.js';
 
-/** What a ticket says about its event. Asked of events with their venue. */
+/** Asked of events with their venue. */
 export const ticketEventColumns = {
   id: events.id,
   name: events.name,

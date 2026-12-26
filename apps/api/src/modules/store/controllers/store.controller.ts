@@ -28,7 +28,6 @@ import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 import { ReportEventDto } from '@/modules/trust/dto/report-event.dto.js';
 import { EventReportsService } from '@/modules/trust/services/event-reports.service.js';
 
-/** What anyone can see of an organizer's store. */
 @Controller('v1/store/:store')
 export class StoreController {
   constructor(
@@ -75,7 +74,7 @@ export class StoreController {
   }
 }
 
-/** What a signed-in buyer does in it, on their own holds, checkouts and tickets only. */
+/** A signed-in buyer acts on their own holds, checkouts and tickets only. */
 @Controller('v1/store/:store')
 @UseGuards(BuyerGuard)
 export class BuyerController {

@@ -20,7 +20,7 @@ const IDLE_MS = 500;
 /** Also ends a file that stops the worker each time it is opened. */
 const MAX_TRIES = 8;
 /** Until somebody else may be there who can check it. */
-const ELSEWHERE_MS = MINUTE_MS;
+const RETRY_ON_ANOTHER_WORKER_MS = MINUTE_MS;
 
 const QUEUES: Readonly<Record<MediaKind, Queue>> = {
   [MEDIA_KIND.PICTURE]: mediaQueue,
@@ -113,7 +113,7 @@ export class FileQueue {
     }
     const { check } = work;
     if (check === null) {
-      return this.giveBack(queued, work, ELSEWHERE_MS);
+      return this.giveBack(queued, work, RETRY_ON_ANOTHER_WORKER_MS);
     }
     if (tries > MAX_TRIES) {
       return this.saveResult(queued, work, { problem: 'failed' });
@@ -169,7 +169,7 @@ export class FileQueue {
       );
   }
 
-  /** Deletes a file that nobody uses. One that is used leaves the queue until whoever names it lets go of it. */
+  /** One that is used leaves the queue until whoever names it lets go of it. */
   private async deleteIfUnused(queued: Queued, work: FileWork): Promise<void> {
     const { fileId, orgId } = queued;
     const { kind } = work;

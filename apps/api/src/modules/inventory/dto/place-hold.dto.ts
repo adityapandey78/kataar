@@ -41,7 +41,7 @@ export class PlaceHoldDto {
   @Min(0)
   expectedTotalMinor?: number;
 
-  /** The buyer had been on Explore. Only counted. */
+  /** Only counted. */
   @IsOptional()
   @IsBoolean()
   fromExplore?: boolean;

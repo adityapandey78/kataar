@@ -29,7 +29,7 @@ const IsWebAddress = () =>
     },
   });
 
-/** Somebody on stage. What the API answered can be sent back, with `pictureId` instead of the picture. */
+/** What the API answered can be sent back, with `pictureId` instead of the picture. */
 export class PerformerDto {
   /** Of an entry that this event has already: whatever else belongs to it stays with it. */
   @IsOptional()
@@ -41,7 +41,6 @@ export class PerformerDto {
   @Length(1, MAX_PERFORMER_NAME)
   name!: string;
 
-  /** What they do there. Left out: it does not say. */
   @IsOptional()
   @Trim()
   @IsString()
@@ -63,7 +62,6 @@ export class SponsorDto extends PerformerDto {
 }
 
 export class PeopleDto {
-  /** In the order of the bill. */
   @IsArray()
   @ArrayMaxSize(MAX_PERFORMERS)
   @ValidateNested({ each: true })

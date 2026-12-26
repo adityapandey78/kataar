@@ -1,7 +1,6 @@
 import { valuesOf } from '../helpers/values-of.ts';
 import type { ValueOf } from '../types/helpers.ts';
 
-/** Everything that is written down about an organization. */
 export const AUDIT_ACTION = {
   EVENT_CREATED: 'event.created',
   EVENT_UPDATED: 'event.updated',
@@ -68,7 +67,6 @@ export const AUDIT_ACTION = {
 } as const;
 export type AuditAction = ValueOf<typeof AUDIT_ACTION>;
 
-/** The kind of thing an action is about, for the filter of the activity list. */
 export const AUDIT_KIND = {
   EVENTS: 'events',
   REFUNDS: 'refunds',

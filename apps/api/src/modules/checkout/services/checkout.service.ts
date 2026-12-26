@@ -25,10 +25,6 @@ import { PaymentProviderError } from '@/modules/payments/providers/payment-provi
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 import type { PaymentProvider, ProviderPayment } from '@/modules/payments/types/providers.js';
 
-/**
- * A buyer paying for a hold: opens the payment at the provider while the hold is still active. What the provider then
- * reports is PaymentEventsService's work, and giving money back is RefundsService's.
- */
 @Injectable()
 export class CheckoutService {
   constructor(
@@ -54,7 +50,6 @@ export class CheckoutService {
     const opening = await this.tenantDb.withTenant(orgId, (tx) =>
       this.findOrCreateCheckout(tx, orgId, holdId, buyerId, providerName),
     );
-    // Asked again for a checkout already past opening: answer with it as it is now.
     if (opening.status !== CHECKOUT_STATUS.OPENING) {
       return { checkout: await this.get(orgId, opening.id), created: false };
     }

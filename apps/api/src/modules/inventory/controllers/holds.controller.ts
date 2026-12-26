@@ -35,7 +35,7 @@ export class HoldsController {
   }
 }
 
-/** An order is a hold that was sold, and has its id. `modules/sales` lists them. */
+/** An order is a hold that was sold, and has its id. */
 @Controller('v1/orders')
 @UseGuards(PrincipalGuard)
 export class SoldHoldsController {

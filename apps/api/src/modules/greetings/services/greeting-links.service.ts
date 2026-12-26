@@ -43,7 +43,7 @@ import { VideosService } from '@/modules/media/services/videos.service.js';
 /** From one address, through whatever links. A band in one house sends a handful. */
 const MAX_VIDEOS_PER_HOUR = 20;
 
-/** What a performer does without an account: whoever has the link may send one video, and see nothing but what it is for. */
+/** Without an account: whoever has the link may send one video, and see nothing but what it is for. */
 @Injectable()
 export class GreetingLinksService {
   constructor(
@@ -55,7 +55,7 @@ export class GreetingLinksService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** For whom, by whom, and how far the last file is. Once a video has come through it, that is all the link is good for. */
+  /** Once a video has come through it, that is all the link is good for. */
   open(token: string): Promise<GreetingInvitation> {
     return this.withGreeting(token, async (tx, { greeting, performer, event }) => {
       const file = await this.findLastFile(tx, greeting.fileId);
@@ -101,7 +101,7 @@ export class GreetingLinksService {
     return this.videos.createUpload(videoId, input);
   }
 
-  /** It is there, and with that the link is used up, unless the worker refuses the file. Said twice, it is said once. */
+  /** The link is used up then, unless the worker refuses the file. Said twice, it is said once. */
   confirmSent(token: string, fileId: string): Promise<VideoFile> {
     return this.withGreeting(token, async (tx, { greeting, performer, event }) => {
       if (greeting.fileId !== fileId) {

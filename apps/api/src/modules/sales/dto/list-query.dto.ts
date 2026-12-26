@@ -38,7 +38,6 @@ export class OrdersQueryDto extends PeriodPageDto {
   @IsIn(QUERY_FLAGS)
   refundRefused?: QueryFlag;
 
-  /** Part of an email address, or an order's reference. */
   @IsOptional()
   @IsString()
   @Length(2, 254)

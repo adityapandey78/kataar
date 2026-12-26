@@ -12,7 +12,6 @@ import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import type { WhichDates } from '@/modules/catalog/types/services.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
 
-/** Which video an event shows, and what is said in it. Like its poster it can change at any time. */
 @Injectable()
 export class EventVideosService {
   constructor(
@@ -42,7 +41,6 @@ export class EventVideosService {
     return setup;
   }
 
-  /** What an event keeps about its video. */
   async takeColumns(tx: Tx, videoId: string | null, words: string | null) {
     if (videoId !== null) {
       await this.videos.takeReady(tx, videoId);

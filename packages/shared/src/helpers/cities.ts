@@ -22,7 +22,6 @@ export const cityNamed = (text: string): City | null => BY_NAME.get(normalizeNam
 
 const OF_STATE = Map.groupBy(CITIES, ({ state }) => normalizeName(state.replaceAll(',', '')));
 
-/** What a whole name means: every city of a state, or one city. */
 export const citiesNamed = (text: string): City[] =>
   OF_STATE.get(normalizeName(text)) ?? [cityNamed(text)].filter((city) => city !== null);
 

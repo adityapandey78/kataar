@@ -12,13 +12,11 @@ export class HealthController {
     @Inject(VALKEY) private readonly valkey: Redis,
   ) {}
 
-  /** Liveness: the process is up. */
   @Get('healthz')
   live() {
     return { status: 'ok' };
   }
 
-  /** Readiness: dependencies answer, so the instance can take traffic. */
   @Get('readyz')
   async ready() {
     const [postgres, valkey] = await Promise.allSettled([

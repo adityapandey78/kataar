@@ -24,20 +24,17 @@ export const eventGreetings = pgTable(
       .default(sql`uuidv7()`),
     orgId: tenantOrgId(),
     eventId: uuid('event_id').notNull(),
-    /** The performer, on this event. What they are called stands there. */
     personId: uuid('person_id').notNull(),
     /** SHA-256 of the link's token. The token itself is nowhere, so nobody who reads this table can use a link. */
     tokenHash: text('token_hash').notNull(),
     linkExpiresAt: timestamp('link_expires_at', { withTimezone: true }).notNull(),
     /** How many files were asked for through the link, whether they came or not. */
     tries: integer('tries').notNull().default(0),
-    /** The last of them. */
     fileId: uuid('file_id'),
     /** What is said in it. */
     words: text('words'),
     /** When the organizer said yes. Null: nobody but them sees it. */
     shownAt: timestamp('shown_at', { withTimezone: true }),
-    /** Every date of its series shows it, and not only this one. */
     onAllDates: boolean('on_all_dates').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
   },

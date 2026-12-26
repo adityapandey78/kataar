@@ -1,12 +1,10 @@
 export interface KataarOptions {
   /** Made under Settings, Developers. Keep it on a server: whoever has it can sell and refund for you. */
   apiKey: string;
-  /** Where the API is, such as https://api.example.com. */
   baseUrl: string;
   /** How often a request that got no answer, or an answer that says to come back, is sent again. */
   maxRetries?: number;
   timeoutMs?: number;
-  /** Another way to send requests, for tests and proxies. */
   fetch?: typeof fetch;
 }
 
@@ -168,7 +166,6 @@ const parseAnswer = (response: Response, text: string): unknown => {
   return isJson ? JSON.parse(text) : text || undefined;
 };
 
-/** What a refusal says. A proxy in between may answer with something that is not ours. */
 const parseErrorBody = (text: string): ErrorBody => {
   try {
     const { message, code, details } = JSON.parse(text) as ErrorBody;
@@ -198,7 +195,6 @@ const pause = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener('abort', stop, { once: true });
   });
 
-/** Every page of a list: `for await (const { orders } of pages((cursor) => kataar.orders.list({ cursor })))`. */
 export const pages = async function* <Page extends { nextCursor: string | null }>(
   fetchPage: (cursor: string | undefined) => Promise<Page>,
 ): AsyncGenerator<Page> {

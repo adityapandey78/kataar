@@ -20,7 +20,6 @@ import { afterRequest, beforeRequest } from '@/modules/auth/services/auth-hooks.
 import { organizationPlugin } from '@/modules/auth/services/organization-plugin.js';
 import type { AuthDeps } from '@/modules/auth/types/services.js';
 
-/** Injection token for the auth instance. */
 export const AUTH = Symbol('AUTH');
 
 export const API_KEY_PREFIX = 'kt_';

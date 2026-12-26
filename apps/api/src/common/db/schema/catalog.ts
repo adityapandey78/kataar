@@ -83,7 +83,6 @@ export const venues = pgTable(
 
 export const sectionKind = pgEnum('section_kind', SECTION_KINDS);
 
-/** The ways into a venue. */
 export const venueGates = pgTable(
   'venue_gates',
   {
@@ -189,14 +188,13 @@ export const events = pgTable(
     posterHeight: integer('poster_height'),
     /** Its size and length are in `media_files`: only the event's own page shows it. */
     videoId: uuid('video_id'),
-    /** What is said in the video. */
     videoWords: text('video_words'),
     description: text('description'),
     /** Follows from the type when there is one, and is stored so that lists can ask for it. */
     category: eventCategory('category').notNull().default(EVENT_CATEGORY.OTHER),
     /** Text and not an enum, so that a new type needs no migration. Null: it never said, or none of ours fits. */
     type: text('type').$type<EventType>(),
-    /** What its organizer calls it when no type fits. Never shown to buyers. */
+    /** Never shown to buyers. */
     suggestedType: text('suggested_type'),
     /** Null: all ages, or nobody said (`allAges`). */
     minAge: integer('min_age'),
@@ -213,7 +211,7 @@ export const events = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'`),
-    // What `Visit` says of each. Text like the type, so that a new word needs no migration
+    // Text like the type, so that a new word needs no migration
     level: text('level').$type<Level>(),
     included: things('included'),
     notIncluded: things('not_included'),
@@ -225,9 +223,7 @@ export const events = pgTable(
     startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
     /** Days later for several days on one ticket. Null: nobody said (`endOf`). */
     endsAt: timestamp('ends_at', { withTimezone: true }),
-    /** A form filled the end in, and nobody has said yet that it is right. */
     endIsGuess: boolean('end_is_guess').notNull().default(false),
-    /** When people may come in. */
     doorsAt: timestamp('doors_at', { withTimezone: true }),
     status: eventStatus('status').notNull().default(EVENT_STATUS.DRAFT),
     holdTtlSeconds: integer('hold_ttl_seconds').notNull(),
@@ -241,14 +237,13 @@ export const events = pgTable(
     waitingRoom: boolean('waiting_room').notNull().default(false),
     /** Its organizer wants it there. Whether it is there: `mayBeOnExplore`. */
     onExplore: boolean('on_explore').notNull().default(true),
-    /** Why Kataar took it off Explore. Null: we did not. */
     takenOffBecause: text('taken_off_because'),
-    /** Somebody at Kataar has put it on the shelf "Picked by Kataar". Whether it stands there: `ShelvesService`. */
+    /** Whether it stands there: `ShelvesService`. */
     pickedAt: timestamp('picked_at', { withTimezone: true }),
-    /** Why Kataar stopped its sales, and what they were before. Meanwhile it is closed like any other, so nothing that sells has to know. */
+    /** Meanwhile it is closed like any other, so nothing that sells has to know. */
     stoppedBecause: text('stopped_because'),
     statusBeforeStop: eventStatus('status_before_stop'),
-    /** When its organizer called it off, for good. It is closed like any other too, so nothing that sells has to know. */
+    /** For good. It is closed like any other, so nothing that sells has to know. */
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -359,12 +354,10 @@ export const eventMoves = pgTable(
   ],
 );
 
-/** How many places an event sells. Asked of events with their venue. */
 export const capacityOf = sql<number>`coalesce(${events.capacity}, ${venues.capacity})`.mapWith(
   Number,
 );
 
-/** What people read who take part in an event or drop in to it (`Visit`). */
 export const visitOf = ({
   level,
   included,
@@ -385,14 +378,12 @@ export const visitOf = ({
   forChildren,
 });
 
-/** What the address of an event's poster is made of (`MediaStorage.toPicture`). */
 export const posterOf = ({ posterId, posterWidth, posterHeight }: typeof events) => ({
   id: posterId,
   width: posterWidth,
   height: posterHeight,
 });
 
-/** What of a video is in `media_files`. */
 export const videoFile = {
   id: mediaFiles.id,
   publishedAs: mediaFiles.publishedAs,
@@ -400,9 +391,9 @@ export const videoFile = {
   height: mediaFiles.height,
   seconds: mediaFiles.seconds,
 };
-/** The same as `posterOf` for its video: asked of events with that beside them (`isItsVideo`). */
+/** Asked of events with `isItsVideo` beside them. */
 export const videoOf = ({ videoWords }: typeof events) => ({ ...videoFile, words: videoWords });
-/** How that is beside them. Only what is ready: a video that Kataar took down is gone for everybody at once, whoever still names it. */
+/** Only what is ready: a video that Kataar took down is gone for everybody at once, whoever still names it. */
 export const isItsVideo = and(
   eq(mediaFiles.id, events.videoId),
   eq(mediaFiles.status, MEDIA_FILE_STATUS.READY),
@@ -472,7 +463,6 @@ export const ticketBatches = pgTable(
   ],
 );
 
-/** Which ticket type (price) each venue section is sold under, for one event. */
 export const eventSections = pgTable(
   'event_sections',
   {
@@ -499,7 +489,6 @@ export const eventSections = pgTable(
   ],
 );
 
-/** How many places an event sells in one section. Asked of its sections with those of the venue. */
 export const placesOf =
   sql<number>`coalesce(${eventSections.places}, ${venueSections.capacity})`.mapWith(Number);
 export const personKind = pgEnum('person_kind', PERSON_KINDS);
@@ -521,7 +510,6 @@ export const eventPeople = pgTable(
     pictureId: uuid('picture_id'),
     pictureWidth: integer('picture_width'),
     pictureHeight: integer('picture_height'),
-    /** Of a sponsor. */
     link: text('link'),
   },
   (table) => [

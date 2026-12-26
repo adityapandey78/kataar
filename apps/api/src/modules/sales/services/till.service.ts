@@ -13,7 +13,6 @@ import { periodOf } from '@/modules/sales/domain/period.js';
 import type { TillQueryDto } from '@/modules/sales/dto/report-query.dto.js';
 import { isBoxOfficeOrder } from '@/modules/sales/repositories/receipts.js';
 
-/** What has to be in the till at the end of a day, by the way it was paid. */
 @Injectable()
 export class TillService {
   constructor(

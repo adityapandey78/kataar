@@ -1,4 +1,3 @@
-/** Razorpay's own words, as its documents give them. */
 export const RAZORPAY_EVENT = {
   PAYMENT_CAPTURED: 'payment.captured',
   PAYMENT_FAILED: 'payment.failed',

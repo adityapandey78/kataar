@@ -58,7 +58,6 @@ const webhookRefundSchema = z.object({
   metadata: z.record(z.string(), z.string()).optional(),
 });
 
-/** Stripe: PaymentIntents for international cards and wallets, timestamped HMAC-signed webhooks. */
 export class StripeProvider implements PaymentProvider {
   readonly name = 'stripe';
 

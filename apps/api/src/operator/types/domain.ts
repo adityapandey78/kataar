@@ -2,7 +2,6 @@ import type { EventType } from '@kataar/shared';
 import type { ReportAnswer } from '@/common/constants/trust.js';
 import type { OPERATOR_COMMAND } from '@/operator/constants/commands.js';
 
-/** What somebody at Kataar can have done, by command line. */
 export type Command =
   | { name: typeof OPERATOR_COMMAND.LIST }
   | { name: typeof OPERATOR_COMMAND.NUMBERS }

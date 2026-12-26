@@ -14,7 +14,7 @@ import { ProgramFailed, runProgram } from '@/worker/helpers/run-program.js';
 import type { Probe } from '@/worker/types/domain.js';
 import type { Limits, MadeVideo, Options, VideoTools } from '@/worker/types/helpers.js';
 
-/** The longer and the shorter side of what we make: 720p, either way up. */
+/** For upright and for wide videos. */
 const LONG_SIDE = 1_280;
 const SHORT_SIDE = 720;
 /** 60 seconds at the highest rate below are 20 MB. */
@@ -24,10 +24,7 @@ const MEMORY_MB = 1_000;
 /** Of the processor, on all its cores together. The worker ends it long before, unless the worker itself was killed. */
 const MAX_CPU_SECONDS = 3_600;
 
-/**
- * Makes a video anew from `source`, a file on this machine, so that nothing of the file itself is ever sent to anybody: no second track, and not the place where it was filmed.
- * MP4 with H.264 and AAC, which every browser plays, and one picture of it. `folder` is where it works, and whoever calls empties it.
- */
+/** Made anew, so that nothing of the file itself is ever sent to anybody: no second track, and not the place where it was filmed. Whoever calls empties `folder`. */
 export const makeVideo = async (
   source: string,
   folder: string,

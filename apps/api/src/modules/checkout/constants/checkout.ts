@@ -1,6 +1,5 @@
 import type { ValueOf } from '@kataar/shared';
 
-/** What a payment webhook does to its checkout. */
 export const PAYMENT_EVENT_ACTION = {
   SETTLE: 'settle',
   RECORD_FAILURE: 'record_failure',
@@ -8,7 +7,6 @@ export const PAYMENT_EVENT_ACTION = {
   IGNORE: 'ignore',
 } as const;
 
-/** What a provider's report does to a refund. */
 export const REFUND_CHANGE = {
   PAID: 'paid',
   REFUSED: 'refused',

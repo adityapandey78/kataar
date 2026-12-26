@@ -16,10 +16,7 @@ const SHARE = { width: 1_200, height: 630 };
 const BACKDROP = { smaller: 10, blur: 4, brightness: 0.55 };
 const MAX_DRAW_SECONDS = 30;
 
-/**
- * Draws a picture anew, so that nothing of the file itself is ever sent to anybody: no program, and not the place where a photo was taken.
- * Upright and whole, in every width we keep, and once more on a sheet for the preview of a shared link.
- */
+/** Drawn anew, so that nothing of the file itself is ever sent to anybody: no program, and not the place where a photo was taken. */
 export const drawPicture = async (bytes: Uint8Array): Promise<Drawn> => {
   if (pictureTypeOf(bytes) === null) {
     return { problem: PICTURE_PROBLEM.NOT_A_PICTURE };
@@ -67,7 +64,6 @@ export const drawPicture = async (bytes: Uint8Array): Promise<Drawn> => {
   return { problem: null, width, height, files };
 };
 
-/** The whole picture on a sheet of the size that previews of links have, with a blurred copy of itself behind it. */
 const drawSharePicture = async (copy: () => Sharp): Promise<Buffer> => {
   const whole = await copy()
     .resize({ ...SHARE, fit: 'inside', withoutEnlargement: true })
@@ -88,7 +84,6 @@ const drawSharePicture = async (copy: () => Sharp): Promise<Buffer> => {
     .toBuffer();
 };
 
-/** Its beginning is right and the rest is not, or it is one that keeps us busy. */
 const problemOf = (error: unknown): PictureProblem =>
   error instanceof Error && error.message.startsWith('timeout')
     ? PICTURE_PROBLEM.FAILED

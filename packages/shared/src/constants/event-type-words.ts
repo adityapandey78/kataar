@@ -1,6 +1,6 @@
 import { EVENT_TYPE, type EventType } from './event-types.ts';
 
-/** For the organizer's choice and for the search. `words` find a type: what people call it, in more than one language. `tells` apart two that people mix up. */
+/** `words` are what people call a type, in more than one language. `tells` apart two that people mix up. */
 export const TYPE_WORDS: Readonly<Record<EventType, { words: string; tells?: string }>> = {
   [EVENT_TYPE.FILM_AND_POP]: {
     words:

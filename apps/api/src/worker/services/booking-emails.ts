@@ -34,7 +34,6 @@ const CONSUMER = 'booking-emails';
 /** Tries for an address the mail server turns away for now (full mailbox); every other buyer waits meanwhile. */
 const MAX_ADDRESS_TRIES = 4;
 
-/** Emails buyers when their booking is confirmed or cancelled. */
 @Injectable()
 export class BookingEmails {
   private readonly logger = new Logger('BookingEmails');

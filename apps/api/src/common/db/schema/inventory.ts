@@ -160,7 +160,6 @@ export const holds = pgTable(
     uniqueIndex('holds_buyer_active_unique')
       .on(table.eventId, table.buyerId)
       .where(sql`${table.status} = 'active' and ${table.buyerId} is not null`),
-    // Finds the stores someone has bought from.
     index('holds_buyer_idx')
       .on(table.buyerId)
       .where(sql`${table.buyerId} is not null`),
@@ -172,7 +171,7 @@ export const holds = pgTable(
   ],
 );
 
-/** How many general admission places a hold took from each bucket. Kept after confirm: it is the booking's GA record. */
+/** Kept after confirm: it is the booking's GA record. */
 export const holdGaItems = pgTable(
   'hold_ga_items',
   {
@@ -229,7 +228,7 @@ export const holdBatches = pgTable(
     holdId: uuid('hold_id')
       .notNull()
       .references(() => holds.id, { onDelete: 'cascade' }),
-    // The batch's. All tickets of one type in one hold are of one batch.
+    // All tickets of one type in one hold are of one batch.
     ticketTypeId: uuid('ticket_type_id').notNull(),
     batchId: uuid('batch_id')
       .notNull()
@@ -270,7 +269,6 @@ export const bookings = pgTable(
     totalMinor: bigint('total_minor', { mode: 'number' }).notNull(),
     currency: text('currency').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
-    // Set when the booking is refunded and its seats go back on sale.
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
     // Only of a sale at the box office. The address is as somebody typed it, and nobody has shown that it is theirs
     paidBy: paidBy('paid_by'),
@@ -280,7 +278,6 @@ export const bookings = pgTable(
   (table) => [
     unique('bookings_hold_unique').on(table.holdId),
     index('bookings_event_idx').on(table.eventId),
-    // An organizer's orders, newest first.
     index('bookings_org_hold_idx').on(table.orgId, table.holdId),
     tenantIsolation(table.orgId),
   ],

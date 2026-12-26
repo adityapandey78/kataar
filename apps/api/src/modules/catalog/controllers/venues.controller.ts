@@ -44,7 +44,6 @@ export class VenuesController {
     return this.venues.changeMap(principal, id, body);
   }
 
-  /** The address, the point on the map and the gates. */
   @Put(':id/place')
   changePlace(
     @CurrentPrincipal() principal: Principal,

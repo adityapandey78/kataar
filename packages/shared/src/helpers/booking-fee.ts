@@ -1,4 +1,4 @@
-/** Kataar's booking fee, in basis points (300 = 3%). A buyer pays it on top of the organizer's price. */
+/** In basis points (300 = 3%). A buyer pays it on top of the organizer's price. */
 export const BOOKING_FEE_BPS = 300;
 /** GST on both of Kataar's fees, the buyer's and the organizer's: 18%, as on every online service. */
 export const GST_ON_FEES_BPS = 1800;

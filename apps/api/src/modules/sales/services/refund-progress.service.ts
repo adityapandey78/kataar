@@ -35,7 +35,6 @@ import { isPaidOutsideKataar } from '@/modules/sales/repositories/receipts.js';
 /** For somebody with a list of names at the box office. More are in the orders of the event. */
 const MOST_LISTED = 100;
 
-/** What cancelling an event means, before it is done, and how far it is, after. */
 @Injectable()
 export class RefundProgressService {
   constructor(private readonly tenantDb: TenantDb) {}
@@ -76,7 +75,7 @@ const countPassHolders = (tx: Tx, seriesId: string): Promise<number> =>
     and(eq(events.seriesId, seriesId), eq(events.isPass, true), isNull(events.cancelledAt)),
   );
 
-/** Those we can write to. Whoever left no address at the box office is not among them. */
+/** Whoever left no address at the box office is not among them. */
 const countBuyers = async (tx: Tx, condition: SQL | undefined): Promise<number> => {
   const [counted] = await tx
     .select({ people: sql<number>`count(distinct ${buyerIdentity})::int` })

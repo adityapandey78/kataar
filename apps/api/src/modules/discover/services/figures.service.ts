@@ -15,7 +15,7 @@ import type { Figures } from '@/modules/discover/types/services.js';
 
 const MAX_WORDS = 25;
 
-/** Whether listing events is worth its work (`docs/listing/pm.md`, 10). For Kataar's own command, never for a request. */
+/** For Kataar's own command (`docs/listing/pm.md`, 10), never for a request. */
 @Injectable()
 export class FiguresService {
   constructor(
