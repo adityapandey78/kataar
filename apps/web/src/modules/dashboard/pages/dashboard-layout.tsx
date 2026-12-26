@@ -70,7 +70,8 @@ export const DashboardLayout = ({ children }: { children: ReactNode }) => {
     <AccountContext key={personAndOrganization} value={{ account, active, reload }}>
       <Workspace theme={preferences.theme}>
         <TopBar />
-        <main id="main" tabIndex={-1} className="grow outline-none">
+        {/* As tall as the screen, or what loads would push the footer down before people's eyes */}
+        <main id="main" tabIndex={-1} className="min-h-dvh outline-none">
           {children}
         </main>
         <WorkspaceFooter />
