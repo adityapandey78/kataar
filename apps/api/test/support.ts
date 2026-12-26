@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Type } from '@nestjs/common';
-import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 import { Client as Database, Pool } from 'pg';
 import { expect, inject, vi } from 'vitest';
 import type { OrgRole } from '@kataar/shared';
 import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
+import { configureApp, createHttpAdapter } from '@/app.setup.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { MailService } from '@/common/mail/mail.service.js';
 import type { Clock } from '@/common/types/clock.js';
@@ -123,23 +123,24 @@ export const createTestApp = async (
     schemaName: workflowSchema,
     applicationRole: 'kataar_app',
   });
+  const env: Env = {
+    ...testEnv(),
+    DATABASE_URL: `${inject('databaseUrl')}?application_name=${workflowSchema}`,
+    DBOS_SCHEMA: workflowSchema,
+    ...envOverrides,
+  };
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule],
     controllers: extraControllers,
   })
     .overrideProvider(ENV)
-    .useValue({
-      ...testEnv(),
-      DATABASE_URL: `${inject('databaseUrl')}?application_name=${workflowSchema}`,
-      DBOS_SCHEMA: workflowSchema,
-      ...envOverrides,
-    })
+    .useValue(env)
     .overrideProvider(MailService)
     .useValue(mail)
     .overrideProvider(CLOCK)
     .useValue(clock)
     .compile();
-  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter(), {
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(createHttpAdapter(env), {
     rawBody: true,
   });
   configureApp(app);

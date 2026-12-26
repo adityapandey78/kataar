@@ -7,12 +7,38 @@ const secret = z.string().min(1).optional();
 /** Mail to it is caught on this machine. In production it would go nowhere. */
 const LOCAL_SUPPORT_EMAIL = 'help@kataar.test';
 
+/** How the keys of `.env.example` begin. Whoever knows ours can make tickets and sign in as anybody. */
+const KEY_THAT_EVERYBODY_KNOWS = /^(local-dev-|a2F0YWFyLWxvY2Fs)/;
+const OUR_KEYS = [
+  'BETTER_AUTH_SECRET',
+  'GATE_SECRET',
+  'TICKET_SIGNING_KEY',
+  'WEBHOOK_SIGNING_KEY',
+] as const;
+
+/** Said on purpose, for an API that visitors reach directly. */
+const NO_PROXIES = 'none';
+const proxyAddress = z
+  .union([z.ipv4(), z.ipv6(), z.cidrv4(), z.cidrv6()])
+  .refine((address) => !address.endsWith('/0'), 'the whole internet is no proxy');
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(ENVIRONMENTS).default(ENVIRONMENT.DEVELOPMENT),
     PORT: z.coerce.number().int().positive().default(4100),
     API_URL: z.url(),
     WEB_URL: z.url(),
+    /**
+     * The addresses and networks of what stands in front: load balancers, and the website's own servers, which ask for their visitors.
+     * Only they are believed when they say who is asking.
+     */
+    TRUSTED_PROXIES: z
+      .string()
+      .transform((list) =>
+        list === NO_PROXIES ? [] : list.split(',').map((address) => address.trim()),
+      )
+      .pipe(z.array(proxyAddress))
+      .optional(),
     DATABASE_URL: z.url(),
     VALKEY_URL: z.url(),
     /** Comma-separated host:port list. Only the worker connects to Kafka. */
@@ -71,6 +97,22 @@ const envSchema = z
         message: 'an address that somebody reads is needed in production',
         path: ['SUPPORT_EMAIL'],
       });
+    }
+    if (env.NODE_ENV === ENVIRONMENT.PRODUCTION && !env.TRUSTED_PROXIES) {
+      context.addIssue({
+        code: 'custom',
+        message: `needed in production, or all visitors share one limit: networks such as 10.0.0.0/8, or "${NO_PROXIES}"`,
+        path: ['TRUSTED_PROXIES'],
+      });
+    }
+    for (const name of OUR_KEYS) {
+      if (env.NODE_ENV === ENVIRONMENT.PRODUCTION && KEY_THAT_EVERYBODY_KNOWS.test(env[name])) {
+        context.addIssue({
+          code: 'custom',
+          message: 'production needs a key of its own, not the one of .env.example',
+          path: [name],
+        });
+      }
     }
     const services = {
       Razorpay: [env.RAZORPAY_KEY_ID, env.RAZORPAY_KEY_SECRET, env.RAZORPAY_WEBHOOK_SECRET],

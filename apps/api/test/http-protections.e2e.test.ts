@@ -21,7 +21,10 @@ describe('HTTP protections (e2e)', () => {
   let fromAnywhere: TestApp;
 
   beforeAll(async () => {
-    testApp = await createTestApp([], { RATE_LIMIT_PER_MINUTE: 3 });
+    testApp = await createTestApp([], {
+      RATE_LIMIT_PER_MINUTE: 3,
+      TRUSTED_PROXIES: ['10.0.0.0/8'],
+    });
     const inject = (request: InjectOptions) =>
       testApp.http.inject({ remoteAddress: clientAddress(), ...request });
     fromAnywhere = { ...testApp, http: { inject } as FastifyInstance };
@@ -191,4 +194,51 @@ describe('HTTP protections (e2e)', () => {
     }
     // Waiting for a reconnect at every check would take far longer than this: 13 to 15 seconds each
   }, 30_000);
+
+  const statusesOf = async (requests: { remoteAddress: string; forwardedFor: string }[]) => {
+    const statuses: number[] = [];
+    for (const { remoteAddress, forwardedFor } of requests) {
+      const headers = { 'x-forwarded-for': forwardedFor };
+      const request = { method: 'GET', url: '/v1/me', remoteAddress, headers } as const;
+      statuses.push((await testApp.http.inject(request)).statusCode);
+    }
+    return statuses;
+  };
+
+  it('counts each visitor behind a load balancer for themselves, also when the website asks for them', async () => {
+    const visitors = Array.from({ length: 5 }, clientAddress);
+    expect(
+      await statusesOf(
+        visitors.map((forwardedFor) => ({ remoteAddress: '10.0.0.1', forwardedFor })),
+      ),
+    ).toEqual([401, 401, 401, 401, 401]);
+
+    const [visitor] = visitors;
+    const throughWebsite = { remoteAddress: '10.0.0.1', forwardedFor: `${visitor}, 10.0.0.2` };
+    expect(await statusesOf([throughWebsite, throughWebsite, throughWebsite])).toEqual([
+      401, 401, 429,
+    ]);
+  });
+
+  it('does not believe an address that a visitor made up', async () => {
+    const visitor = clientAddress();
+    expect(
+      await statusesOf(
+        ['198.51.100.1', '198.51.100.2', '198.51.100.3', '10.9.9.9'].map((madeUp) => ({
+          remoteAddress: '10.0.0.1',
+          forwardedFor: `${madeUp}, ${visitor}`,
+        })),
+      ),
+    ).toEqual([401, 401, 401, 429]);
+
+    const pastTheBalancer = clientAddress();
+    expect(
+      await statusesOf(
+        [1, 2, 3, 4].map((last) => ({
+          remoteAddress: pastTheBalancer,
+          forwardedFor: `198.51.100.1${last}`,
+        })),
+      ),
+    ).toEqual([401, 401, 401, 429]);
+  });
 });
