@@ -6,23 +6,23 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   commitmentTo,
   type Json,
-  noteKey,
-  type NotePurpose,
+  importTokenKey,
+  type TokenPurpose,
   positionOf,
-  readNote,
+  verifyToken,
   type RoomAdmission,
   type RoomEvent,
   type RoomPlace,
   ROOMS_KEY,
   type RoomView,
-  signNote,
+  signToken,
 } from '@kataar/shared';
 import { buildApp } from '../src/app.ts';
 import { gateKeys } from '../src/keys.ts';
 import { Rooms } from '../src/rooms.ts';
 import { DRAW } from '../src/scripts.ts';
 
-const key = await noteKey('test-secret-of-at-least-32-characters');
+const key = await importTokenKey('test-secret-of-at-least-32-characters');
 const WEB_URL = 'http://localhost:3100';
 const MINUTE = 60_000;
 
@@ -68,11 +68,18 @@ const report = (change: Partial<RoomEvent> = {}) =>
   );
 
 const sign = (
-  purpose: NotePurpose,
+  purpose: TokenPurpose,
   buyerId: string,
   change: { eventId?: string; number?: number; until?: number } = {},
 ) =>
-  signNote(key, { purpose, eventId, buyerId, number: null, until: clock + 10 * MINUTE, ...change });
+  signToken(key, {
+    purpose,
+    eventId,
+    buyerId,
+    number: null,
+    until: clock + 10 * MINUTE,
+    ...change,
+  });
 const post = (path: string, body: object, app = gate) =>
   app.inject({ method: 'POST', url: `/rooms/${eventId}/${path}`, payload: body });
 const join = async (buyerId: string) =>
@@ -345,7 +352,7 @@ describe('being called', () => {
     const admitted = await enter(place);
     expect(admitted.statusCode).toBe(200);
     const { admission, expiresAt } = admitted.json<Json<RoomAdmission>>();
-    expect(await readNote(key, 'admission', admission, new Date(clock))).toMatchObject({
+    expect(await verifyToken(key, 'admission', admission, new Date(clock))).toMatchObject({
       eventId,
       buyerId: 'asha',
     });

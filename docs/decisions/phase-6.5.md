@@ -67,7 +67,7 @@ Neither has a policy for the organization. Its own transactions see no row, not 
 | 429 `rate_limited` | One person asked more than 30 times in a minute |
 
 **What one press on "Tell me" costs.** Whoever waits already gets their 204 before anything is counted. Otherwise the places are counted once for everybody who presses at the same moment, in each
-API process (`common/cache/shared-answers.ts`), so a crowd in front of a sold out event takes one connection and not one each.
+API process (`common/cache/in-flight-loads.ts`), so a crowd in front of a sold out event takes one connection and not one each.
 
 **The rule of the worker** (`apps/api/src/worker/domain/places-back.ts`)
 

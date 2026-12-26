@@ -1,7 +1,7 @@
 import { Client as Database } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import {
-  asBuyerPays,
+  toBuyerPrice,
   EVENT_TYPES,
   type EventCancellation,
   type EventDetails,
@@ -17,7 +17,7 @@ import {
   type StoreHome,
   type TicketView,
 } from '@kataar/shared';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { PaymentProviderError } from '@/modules/payments/providers/payment-provider.js';
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 import {
@@ -846,23 +846,23 @@ describe('an event that its organizer cancels (e2e)', () => {
 
       const stopped = await club();
       await sold(stopped);
-      const rulings = store.t.app.get(RulingsService);
-      await rulings.stop(stopped.event.id, 'We are asking the venue.');
+      const rulings = store.t.app.get(ModerationService);
+      await rulings.stopSales(stopped.event.id, 'We are asking the venue.');
       expect(await cancel(stopped.event.id)).toMatchObject({
         http: 202,
         body: { status: 'closed', stoppedBecause: 'We are asking the venue.' },
       });
       // It was on sale before the stop, and must not be again
-      await rulings.lift(stopped.event.id);
+      await rulings.liftStop(stopped.event.id);
       expect((await organizer.api('GET', `/v1/events/${stopped.event.id}`)).json()).toMatchObject({
         status: 'closed',
         stoppedBecause: null,
         cancelledAt: expect.any(String),
       });
-      await rulings.stop(stopped.event.id, 'Once more.');
-      await rulings.lift(stopped.event.id);
-      await rulings.takeOff(stopped.event.id, 'It is off.');
-      await rulings.putBack(stopped.event.id);
+      await rulings.stopSales(stopped.event.id, 'Once more.');
+      await rulings.liftStop(stopped.event.id);
+      await rulings.takeOffExplore(stopped.event.id, 'It is off.');
+      await rulings.putBackOnExplore(stopped.event.id);
       // Whoever had a ticket heard of the first stop. That it goes ahead, or is stopped once more, is not true
       expect(
         await ownerQuery(
@@ -1141,7 +1141,7 @@ describe('an event that its organizer cancels (e2e)', () => {
       cancelled: true,
       nextTicketsAt: null,
       batches: [],
-      sections: [asBuyerPays(99_900)],
+      sections: [toBuyerPrice(99_900)],
     });
   });
 

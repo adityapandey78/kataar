@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
-import { VIDEO_PROBLEM } from '@kataar/shared';
+import { MINUTE_MS, VIDEO_PROBLEM } from '@kataar/shared';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { VIDEOS_ARE_ON } from '@/common/constants/media.js';
 import { eventGreetings, events } from '@/common/db/schema/index.js';
@@ -20,11 +20,11 @@ import type { MadeVideo, VideoTools } from '@/worker/types/helpers.js';
 import type { Checked } from '@/worker/types/services.js';
 
 /** For making one anew. A minute of 4K takes two on a laptop, and a small server has longer (docs/benchmarks/phase-5.5.md). */
-const WORK_MS = 10 * 60 * 1000;
+const WORK_MS = 10 * MINUTE_MS;
 // Longer than that, with fetching it (3) and publishing it (1). ponytail: a worker that dies without a word leaves its video for this long; one that is stopped hands it over at once. Say every minute that it is still at work, and make this shorter, if workers ever die often.
-const LEASE_MS = 15 * 60 * 1000;
+const LEASE_MS = 15 * MINUTE_MS;
 /** How often the API hears that videos are on, and how long it believes it: longer than a new version takes to start. */
-const TELL_EVERY_MS = 60_000;
+const TELL_EVERY_MS = MINUTE_MS;
 const TOLD_FOR_SECONDS = 600;
 /** Where it works on a video, in the folder of the machine for such things. */
 const FOLDER = 'kataar-video-';

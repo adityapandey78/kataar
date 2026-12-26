@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES } from '@kataar/shared';
-import { kindsLike, searchTerms, tellingWords } from '@/modules/discover/domain/search-terms.js';
+import {
+  findKinds,
+  searchTerms,
+  significantWords,
+} from '@/modules/discover/domain/search-terms.js';
 
 const texts = (q: string) => searchTerms(q).map(({ text }) => text);
 const types = (q: string) => searchTerms(q)[0]!.types;
@@ -97,7 +101,7 @@ describe('the words of a search', () => {
 
 describe('what somebody may mean who is still typing', () => {
   const names = (typed: string) =>
-    kindsLike(tellingWords(typed)).map(({ category, type }) => type ?? category);
+    findKinds(significantWords(typed)).map(({ category, type }) => type ?? category);
 
   it('is the kind of that name first, a category before its types', () => {
     expect(names('comedy')[0]).toBe('comedy');

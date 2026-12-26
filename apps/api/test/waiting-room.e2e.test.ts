@@ -3,13 +3,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import {
   ADMISSION_HEADER,
   ADMISSION_MS,
-  noteKey,
-  readNote,
+  importTokenKey,
+  verifyToken,
   type RoomEvent,
   roomKeys,
   type RoomPass,
   ROOMS_KEY,
-  signNote,
+  signToken,
 } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -42,14 +42,14 @@ describe('waiting room', () => {
   let buyer: Client;
   let buyerId: string;
   let valkey: Redis;
-  let key: Awaited<ReturnType<typeof noteKey>>;
+  let key: Awaited<ReturnType<typeof importTokenKey>>;
 
   beforeAll(async () => {
     // A database of its own: every API process reports every room it finds, each test file with its own clock
     t = await createTestApp([], { VALKEY_URL: `${testEnv().VALKEY_URL}/1` });
     organizer = await createOrganizer(t, 'rooms');
     valkey = t.app.get<Redis>(VALKEY);
-    key = await noteKey(testEnv().GATE_SECRET);
+    key = await importTokenKey(testEnv().GATE_SECRET);
   });
   afterAll(() => t.app.close());
   beforeEach(async () => {
@@ -75,7 +75,7 @@ describe('waiting room', () => {
   const passFor = ({ event }: PublishedEvent, by = buyer, store = organizer.slug) =>
     by.request('POST', `/v1/store/${store}/events/${event.id}/room-pass`);
   const sign = (eventId: string, change: object = {}) =>
-    signNote(key, {
+    signToken(key, {
       purpose: 'admission',
       eventId,
       buyerId,
@@ -138,8 +138,8 @@ describe('waiting room', () => {
       'one for another event': await sign('another-event'),
       "someone else's": await sign(id, { buyerId: 'someone-else' }),
       'one that is over': await sign(id, { until: t.clock.now().getTime() }),
-      'one signed by someone else': await signNote(
-        await noteKey('another-secret-of-32-characters-or-more'),
+      'one signed by someone else': await signToken(
+        await importTokenKey('another-secret-of-32-characters-or-more'),
         {
           purpose: 'admission',
           eventId: id,
@@ -183,7 +183,9 @@ describe('waiting room', () => {
     const show = await withRoom();
     const answer = await passFor(show);
     expect(answer.statusCode).toBe(201);
-    expect(await readNote(key, 'pass', answer.json<RoomPass>().pass, t.clock.now())).toMatchObject({
+    expect(
+      await verifyToken(key, 'pass', answer.json<RoomPass>().pass, t.clock.now()),
+    ).toMatchObject({
       eventId: show.event.id,
       buyerId,
     });
@@ -203,7 +205,7 @@ describe('waiting room', () => {
     const { id } = show.event;
     const capitals = { ...show, event: { ...show.event, id: id.toUpperCase() } };
     const { pass } = (await passFor(capitals)).json<RoomPass>();
-    expect(await readNote(key, 'pass', pass, t.clock.now())).toMatchObject({ eventId: id });
+    expect(await verifyToken(key, 'pass', pass, t.clock.now())).toMatchObject({ eventId: id });
     expect(await valkey.hmget(ROOMS_KEY, id, id.toUpperCase())).toEqual([organizer.orgId, null]);
     expect((await hold(capitals, await sign(id.toUpperCase()))).json()).toMatchObject({
       statusCode: 409,
@@ -427,7 +429,7 @@ describe('waiting room', () => {
 
   it('counts the places once for everyone who asks first', async () => {
     const show = await withRoom();
-    const availability = vi.spyOn(t.app.get(InventoryService), 'availability');
+    const availability = vi.spyOn(t.app.get(InventoryService), 'loadAvailability');
     const answers = await Promise.all(Array.from({ length: 20 }, () => passFor(show)));
     expect(answers.every(({ statusCode }) => statusCode === 201)).toBe(true);
     expect(
@@ -710,7 +712,7 @@ describe('waiting room', () => {
     await valkey.set(reporter(show), '1', 'PX', 60_000);
     const later = inHours(3);
     const availability = vi
-      .spyOn(t.app.get(InventoryService), 'availability')
+      .spyOn(t.app.get(InventoryService), 'loadAvailability')
       .mockRejectedValue(new Error('down'));
     const answer = await organizer.api('PUT', `/v1/events/${show.event.id}/opening`, {
       salesOpenAt: later,
@@ -728,11 +730,11 @@ describe('waiting room', () => {
     const later = inHours(3);
     await valkey.set(reporter(show), '1', 'PX', 60_000);
     const inventory = t.app.get(InventoryService);
-    const count = inventory.availability.bind(inventory);
+    const count = inventory.loadAvailability.bind(inventory);
     const { promise: held, resolve: goOn } = Promise.withResolvers<void>();
     const { promise: counting, resolve: isCounting } = Promise.withResolvers<void>();
     const availability = vi
-      .spyOn(inventory, 'availability')
+      .spyOn(inventory, 'loadAvailability')
       .mockImplementationOnce(async (...of) => {
         isCounting();
         await held;
@@ -836,9 +838,9 @@ describe('waiting room', () => {
       await passFor(one);
     }
     const inventory = t.app.get(InventoryService);
-    const works = inventory.availability.bind(inventory);
+    const works = inventory.loadAvailability.bind(inventory);
     const availability = vi
-      .spyOn(inventory, 'availability')
+      .spyOn(inventory, 'loadAvailability')
       .mockImplementation((orgId, eventId) =>
         eventId === broken.event.id ? Promise.reject(new Error('down')) : works(orgId, eventId),
       );

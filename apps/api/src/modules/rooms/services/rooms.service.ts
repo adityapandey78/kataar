@@ -10,15 +10,16 @@ import { and, eq } from 'drizzle-orm';
 import type { Redis } from 'ioredis';
 import {
   EVENT_STATUS,
-  NOTE_PURPOSE,
-  noteKey,
+  MINUTE_MS,
+  TOKEN_PURPOSE,
+  importTokenKey,
   type RoomEvent,
   type RoomFigures,
   roomKeys,
   type RoomPass,
   ROOMS_KEY,
   salesEndOf,
-  signNote,
+  signToken,
 } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
@@ -34,15 +35,16 @@ import {
 } from '@/modules/inventory/domain/hold-lifecycle.js';
 import { HoldsService } from '@/modules/inventory/services/holds.service.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
+import type { EventWithRoom } from '@/modules/rooms/types/services.js';
 import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
 const REPORT_MS = 2_000;
 /** For a room that opens later than this, or is closed: nothing in it changes that the gate has to know at once. */
-const IDLE_REPORT_MS = 60_000;
+const IDLE_REPORT_MS = MINUTE_MS;
 /** How long after a report is due the gate stops calling people. */
 const GRACE_MS = 8_000;
 /** How long a buyer has to join with a pass. */
-const PASS_MS = 10 * 60 * 1000;
+const PASS_MS = 10 * MINUTE_MS;
 
 /**
  * The API's side of the waiting rooms (the gate has the other): says who may join, and keeps the gate informed about
@@ -66,7 +68,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     private readonly holds: HoldsService,
     private readonly botCheck: BotCheck,
   ) {
-    this.key = noteKey(env.GATE_SECRET);
+    this.key = importTokenKey(env.GATE_SECRET);
   }
 
   onModuleInit(): void {
@@ -85,21 +87,23 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /** Proves to the gate who the buyer is, and that their browser has solved the check for bots. The first one to ask opens the room. */
-  async pass(buyer: Buyer, eventId: string, check?: string): Promise<RoomPass> {
+  async issuePass(buyer: Buyer, eventId: string, check?: string): Promise<RoomPass> {
     const { orgId, userId } = buyer;
-    const event = (await this.known(orgId, eventId)) ?? (await this.open(orgId, eventId));
+    const event =
+      (await this.readLastReport(orgId, eventId)) ?? (await this.openOnce(orgId, eventId));
     const now = this.clock.now();
     assertEventOnSale(event.status);
     assertStillSelling(event, now);
-    await this.botCheck.require(eventId, userId, check);
-    // Before the first opening nobody can have bought, so the crowd that waits for it does not reach Postgres.
+    await this.botCheck.requirePassed(eventId, userId, check);
+    // Before the first opening nobody can have bought, so the crowd that waits for it does not reach Postgres
+    const hasOpenedBefore = event.opensAgain || (event.opensAt ?? 0) <= now.getTime();
     // Not compared with null: in a report by an API from before there were limits it is missing
-    if (event.maxTicketsPerPerson && (event.opensAgain || (event.opensAt ?? 0) <= now.getTime())) {
+    if (event.maxTicketsPerPerson && hasOpenedBefore) {
       await this.holds.assertMayHaveMore(buyer, eventId, event.maxTicketsPerPerson);
     }
     return {
-      pass: await signNote(await this.key, {
-        purpose: NOTE_PURPOSE.PASS,
+      pass: await signToken(await this.key, {
+        purpose: TOKEN_PURPOSE.PASS,
         eventId,
         buyerId: userId,
         number: null,
@@ -110,19 +114,19 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
 
   /** After the organizer changed the event, so that the gate does not go by the old one until the next report is due. */
   refresh(orgId: string, eventId: string): Promise<void> {
-    return this.orWarn(eventId, async () => {
+    return this.warnOnFailure(eventId, async () => {
       if ((await this.valkey.hget(ROOMS_KEY, eventId)) !== orgId) {
         return;
       }
       // Whatever goes wrong now, or if a report that is on its way still tells the old, the next one is due at once
       await this.valkey.del(reporterOf(eventId));
-      await this.renew(orgId, eventId);
+      await this.reportAndPlanNext(orgId, eventId);
     });
   }
 
   /** The queue in numbers, for its organizer. All zero until someone joins. */
-  async figures(orgId: string, eventId: string): Promise<RoomFigures> {
-    if (!(await this.find(orgId, eventId))) {
+  async loadFigures(orgId: string, eventId: string): Promise<RoomFigures> {
+    if (!(await this.findEvent(orgId, eventId))) {
       throw noRoom();
     }
     const { last, queue, inside } = roomKeys(eventId);
@@ -138,11 +142,11 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   async reportAll(): Promise<void> {
     const rooms = Object.entries(await this.valkey.hgetall(ROOMS_KEY));
     // Organizations side by side, so that one with too many rooms holds up only its own
-    for (const [orgId, own] of Map.groupBy(rooms, ([, owner]) => owner)) {
+    for (const [orgId, roomsOfOrg] of Map.groupBy(rooms, ([, owner]) => owner)) {
       if (this.reporting.has(orgId)) {
         continue;
       }
-      const eventIds = own.map(([eventId]) => eventId);
+      const eventIds = roomsOfOrg.map(([eventId]) => eventId);
       this.reporting.set(
         orgId,
         this.reportEach(orgId, eventIds).finally(() => this.reporting.delete(orgId)),
@@ -155,28 +159,32 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   private async reportEach(orgId: string, eventIds: string[]): Promise<void> {
     for (const eventId of eventIds) {
       // One room's trouble is not the others'
-      await this.orWarn(eventId, async () => {
-        if (await this.valkey.set(reporterOf(eventId), '1', 'PX', REPORT_MS - 100, 'NX')) {
-          await this.renew(orgId, eventId);
+      await this.warnOnFailure(eventId, async () => {
+        const isOurs = await this.valkey.set(reporterOf(eventId), '1', 'PX', REPORT_MS - 100, 'NX');
+        if (isOurs) {
+          await this.reportAndPlanNext(orgId, eventId);
         }
       });
     }
   }
 
-  private async renew(orgId: string, eventId: string): Promise<void> {
+  private async reportAndPlanNext(orgId: string, eventId: string): Promise<void> {
     const event = await this.report(orgId, eventId);
     const now = this.clock.now().getTime();
     if (!event) {
+      // Switched off: the gate must not go on with it
       await this.valkey.del(roomKeys(eventId).event);
-    } // switched off: the gate must not go on with it
-    if (!event || salesEndOf(event) <= now) {
       await this.valkey.hdel(ROOMS_KEY, eventId);
-    } else {
-      await this.valkey.pexpire(reporterOf(eventId), untilNextReport(event, now) - 100);
+      return;
     }
+    if (salesEndOf(event) <= now) {
+      await this.valkey.hdel(ROOMS_KEY, eventId);
+      return;
+    }
+    await this.valkey.pexpire(reporterOf(eventId), untilNextReport(event, now) - 100);
   }
 
-  private async orWarn(eventId: string, work: () => Promise<void>): Promise<void> {
+  private async warnOnFailure(eventId: string, work: () => Promise<void>): Promise<void> {
     try {
       await work();
     } catch (error) {
@@ -185,7 +193,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /** From Valkey, so that a crowd that joins does not reach Postgres. */
-  private async known(orgId: string, eventId: string): Promise<RoomEvent | null> {
+  private async readLastReport(orgId: string, eventId: string): Promise<RoomEvent | null> {
     const [owner, event] = await Promise.all([
       this.valkey.hget(ROOMS_KEY, eventId),
       this.valkey.get(roomKeys(eventId).event),
@@ -194,15 +202,16 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /** Once for everyone who asks in the same moment. */
-  private open(orgId: string, eventId: string): Promise<RoomEvent> {
+  private openOnce(orgId: string, eventId: string): Promise<RoomEvent> {
     const key = `${orgId}:${eventId}`;
     const opening =
-      this.opening.get(key) ?? this.openNow(orgId, eventId).finally(() => this.opening.delete(key));
+      this.opening.get(key) ??
+      this.openRoom(orgId, eventId).finally(() => this.opening.delete(key));
     this.opening.set(key, opening);
     return opening;
   }
 
-  private async openNow(orgId: string, eventId: string): Promise<RoomEvent> {
+  private async openRoom(orgId: string, eventId: string): Promise<RoomEvent> {
     const event = await this.report(orgId, eventId);
     if (!event) {
       throw noRoom();
@@ -213,8 +222,8 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     return event;
   }
 
-  private async find(orgId: string, eventId: string) {
-    const [found] = await this.tenantDb.withTenant(orgId, (tx) =>
+  private async findEvent(orgId: string, eventId: string): Promise<EventWithRoom | null> {
+    const [event] = await this.tenantDb.withTenant(orgId, (tx) =>
       tx
         .select({
           status: events.status,
@@ -227,41 +236,47 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
         .from(events)
         .where(and(eq(events.id, eventId), eq(events.waitingRoom, true))),
     );
-    return found && found.status !== EVENT_STATUS.DRAFT ? { ...found, status: found.status } : null;
+    if (!event || event.status === EVENT_STATUS.DRAFT) {
+      return null;
+    }
+    return { ...event, status: event.status };
   }
 
-  /** Null when this organization has no such event, or it has no waiting room. */
+  /** Tells the gate about the event. Null when this organization has no such event, or it has no waiting room. */
   private async report(orgId: string, eventId: string): Promise<RoomEvent | null> {
-    const found = await this.find(orgId, eventId);
-    if (!found) {
+    const event = await this.findEvent(orgId, eventId);
+    if (!event) {
       return null;
     }
     const now = this.clock.now().getTime();
-    // Counting takes a look at every seat, which an event that sells nothing any more does not need
-    const sellsNothing = found.status === EVENT_STATUS.CLOSED || salesEndOf(found).getTime() <= now;
-    // Expired holds first: with nobody inside there is no one else whose request would take them back
-    if (!sellsNothing) {
-      await this.holds.reclaimAllExpiredHolds(orgId, eventId);
-    }
-    const opening = sellsNothing
-      ? { at: found.salesOpenAt, isFirst: true, placesLeft: 0 }
-      : await this.inventory.openingOf(orgId, eventId, found);
-    const event: RoomEvent = {
-      status: found.status,
+    const opening = await this.loadOpening(orgId, eventId, event, now);
+    const report: RoomEvent = {
+      status: event.status,
       opensAt: opening.at?.getTime() ?? null,
       opensAgain: !opening.isFirst,
-      startsAt: found.startsAt.getTime(),
-      salesEndAt: found.salesEndAt?.getTime() ?? null,
+      startsAt: event.startsAt.getTime(),
+      salesEndAt: event.salesEndAt?.getTime() ?? null,
       placesLeft: opening.placesLeft,
-      maxTicketsPerPerson: found.maxTicketsPerPerson,
+      maxTicketsPerPerson: event.maxTicketsPerPerson,
     };
     await this.valkey.set(
       roomKeys(eventId).event,
-      JSON.stringify(event),
+      JSON.stringify(report),
       'PX',
-      untilNextReport(event, now) + GRACE_MS,
+      untilNextReport(report, now) + GRACE_MS,
     );
-    return event;
+    return report;
+  }
+
+  private async loadOpening(orgId: string, eventId: string, event: EventWithRoom, now: number) {
+    const sellsNothing = event.status === EVENT_STATUS.CLOSED || salesEndOf(event).getTime() <= now;
+    if (sellsNothing) {
+      // Counting takes a look at every seat, which such an event does not need any more
+      return { at: event.salesOpenAt, isFirst: true, placesLeft: 0 };
+    }
+    // Expired holds first: with nobody inside there is no one else whose request would take them back
+    await this.holds.reclaimAllExpiredHolds(orgId, eventId);
+    return this.inventory.loadOpening(orgId, eventId, event);
   }
 }
 

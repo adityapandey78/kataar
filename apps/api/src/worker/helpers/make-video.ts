@@ -12,17 +12,17 @@ import {
 import { containerOf, DECODERS, judgeVideo } from '@/worker/domain/video-file.js';
 import { ProgramFailed, runProgram } from '@/worker/helpers/run-program.js';
 import type { Probe } from '@/worker/types/domain.js';
-import type { MadeVideo, Options, VideoTools } from '@/worker/types/helpers.js';
+import type { Limits, MadeVideo, Options, VideoTools } from '@/worker/types/helpers.js';
 
 /** The longer and the shorter side of what we make: 720p, either way up. */
-const LONG = 1_280;
-const SHORT = 720;
+const LONG_SIDE = 1_280;
+const SHORT_SIDE = 720;
 /** 60 seconds at the highest rate below are 20 MB. */
 const MAX_MADE_BYTES = 40 * 1024 * 1024;
 /** A minute of 4K takes 270. */
 const MEMORY_MB = 1_000;
 /** Of the processor, on all its cores together. The worker ends it long before, unless the worker itself was killed. */
-const MOST_WORK_SECONDS = 3_600;
+const MAX_CPU_SECONDS = 3_600;
 
 /**
  * Makes a video anew from `source`, a file on this machine, so that nothing of the file itself is ever sent to anybody: no second track, and not the place where it was filmed.
@@ -39,86 +39,34 @@ export const makeVideo = async (
     return { problem: VIDEO_PROBLEM.NOT_A_VIDEO };
   }
   try {
-    const judged = judgeVideo(
-      await probe(tools, [...reading(container), '-i', local(source)], limits),
-    );
+    const input = [...reading(container), '-i', local(source)];
+    const judged = judgeVideo(await probe(tools, input, limits));
     if (judged.problem !== null) {
       return judged;
     }
 
     const made = join(folder, 'made.mp4');
-    const sound =
-      judged.sound === null
-        ? []
-        : ['-map', `0:${judged.sound}`, '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000'];
-    // A frame inside can be larger than the file said at its beginning
-    const opening = [
-      '-threads',
-      '2',
-      '-max_pixels',
-      String(MAX_VIDEO_PIXELS),
-      ...reading(container),
-      '-i',
-      local(source),
-    ];
-    await runProgram(
-      tools.ffmpeg,
-      [
-        ...QUIET,
-        ...opening,
-        '-map',
-        `0:${judged.picture}`,
-        ...sound,
-        ...drawing(judged.light),
-        ...WRITING,
-        local(made),
-      ],
-      limits,
-    );
+    await convert(tools, input, judged, made, limits);
     if ((await stat(made)).size >= MAX_MADE_BYTES) {
       return { problem: VIDEO_PROBLEM.FAILED };
     }
 
-    // What it says of itself may be wrong. What we made of it is not
-    const { streams = [], format } = await probe(tools, [...ONLY_FILES, '-i', local(made)], limits);
-    const [picture] = streams.filter(({ codec_type }) => codec_type === STREAM_KIND.VIDEO);
-    const seconds = Number(format?.duration);
-    if (!picture?.width || !picture.height || !(seconds >= 1)) {
+    // What the file says of itself may be wrong. What we made of it is not
+    const measured = measure(await probe(tools, [...ONLY_FILES, '-i', local(made)], limits));
+    if (!measured) {
       return { problem: VIDEO_PROBLEM.NOT_A_VIDEO };
     }
-    if (isTooLong(seconds)) {
+    if (isTooLong(measured.seconds)) {
       return { problem: VIDEO_PROBLEM.TOO_LONG };
     }
 
     const still = join(folder, 'still.png');
-    // The most usual of the first ten seconds, so that it is not the black that many begin with
-    await runProgram(
-      tools.ffmpeg,
-      [
-        ...QUIET,
-        ...ONLY_FILES,
-        '-i',
-        local(made),
-        '-t',
-        '10',
-        '-an',
-        '-vf',
-        'fps=2,thumbnail=n=20',
-        '-frames:v',
-        '1',
-        '-f',
-        'image2',
-        '-update',
-        '1',
-        local(still),
-      ],
-      limits,
-    );
+    await takeStill(tools, made, still, limits);
     return {
       problem: null,
-      width: picture.width,
-      height: picture.height,
-      seconds: Math.min(Math.round(seconds), MAX_VIDEO_SECONDS),
+      width: measured.width,
+      height: measured.height,
+      seconds: Math.min(Math.round(measured.seconds), MAX_VIDEO_SECONDS),
       video: await readFile(made),
       still: await sharp(still).webp({ quality: 80 }).toBuffer(),
     };
@@ -135,6 +83,67 @@ export const makeVideo = async (
   }
 };
 
+type Judged = Extract<ReturnType<typeof judgeVideo>, { problem: null }>;
+
+const convert = (
+  tools: VideoTools,
+  input: string[],
+  { picture, sound, light }: Judged,
+  target: string,
+  limits: Limits,
+) => {
+  const soundTrack =
+    sound === null
+      ? []
+      : ['-map', `0:${sound}`, '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000'];
+  // A frame inside can be larger than the file said at its beginning
+  const readLimits = ['-threads', '2', '-max_pixels', String(MAX_VIDEO_PIXELS)];
+  return runProgram(
+    tools.ffmpeg,
+    [
+      ...QUIET,
+      ...readLimits,
+      ...input,
+      '-map',
+      `0:${picture}`,
+      ...soundTrack,
+      ...drawing(light),
+      ...WRITING,
+      local(target),
+    ],
+    limits,
+  );
+};
+
+const measure = ({ streams = [], format }: Probe) => {
+  const picture = streams.find(({ codec_type }) => codec_type === STREAM_KIND.VIDEO);
+  const seconds = Number(format?.duration);
+  return picture?.width && picture.height && seconds >= 1
+    ? { width: picture.width, height: picture.height, seconds }
+    : null;
+};
+
+/** The most usual picture of the first ten seconds, so that it is not the black that many begin with. */
+const takeStill = (tools: VideoTools, video: string, target: string, limits: Limits) => {
+  const firstTenSeconds = ['-t', '10', '-an'];
+  const mostUsual = ['-vf', 'fps=2,thumbnail=n=20', '-frames:v', '1'];
+  const asOneImage = ['-f', 'image2', '-update', '1'];
+  return runProgram(
+    tools.ffmpeg,
+    [
+      ...QUIET,
+      ...ONLY_FILES,
+      '-i',
+      local(video),
+      ...firstTenSeconds,
+      ...mostUsual,
+      ...asOneImage,
+      local(target),
+    ],
+    limits,
+  );
+};
+
 const QUIET = [
   '-hide_banner',
   '-v',
@@ -142,7 +151,7 @@ const QUIET = [
   '-nostdin',
   '-y',
   '-timelimit',
-  String(MOST_WORK_SECONDS),
+  String(MAX_CPU_SECONDS),
 ];
 /** A file of a stranger can name an address or another file, and these programs would open it. */
 const ONLY_FILES = ['-protocol_whitelist', 'file'];
@@ -157,11 +166,7 @@ const reading = (container: VideoContainer) => [
   container,
 ];
 
-const probe = async (
-  tools: VideoTools,
-  input: string[],
-  limits: Parameters<typeof runProgram>[2],
-): Promise<Probe> =>
+const probe = async (tools: VideoTools, input: string[], limits: Limits): Promise<Probe> =>
   JSON.parse(
     await runProgram(
       tools.ffprobe,
@@ -185,7 +190,7 @@ const drawing = (light: HdrTransfer | null): string[] => {
   const filters = [
     'scale=trunc(iw*sar/2)*2:ih',
     'setsar=1',
-    `scale='if(${wide},min(iw,${LONG}),min(iw,${SHORT}))':'if(${wide},min(ih,${SHORT}),min(ih,${LONG}))':force_original_aspect_ratio=decrease:force_divisible_by=2`,
+    `scale='if(${wide},min(iw,${LONG_SIDE}),min(iw,${SHORT_SIDE}))':'if(${wide},min(ih,${SHORT_SIDE}),min(ih,${LONG_SIDE}))':force_original_aspect_ratio=decrease:force_divisible_by=2`,
     ...(light
       ? [
           `zscale=tin=${light}:min=2020_ncl:pin=2020:rin=limited:t=linear:npl=100`,

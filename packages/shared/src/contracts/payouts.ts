@@ -24,7 +24,7 @@ export interface Payout {
 export interface PayoutsView {
   now: Date;
   account: PayoutAccount | null;
-  /** What is still owed per event, soonest first. Negative after refunds that came later than its payout. Of a `stopped` event nothing is paid out until Kataar has settled the matter (`mayLeave`). */
+  /** What is still owed per event, soonest first. Negative after refunds that came later than its payout. Of a `stopped` event nothing is paid out until Kataar has settled the matter (`canPayOut`). */
   upcoming: {
     event: { id: string; name: string; startsAt: Date; timezone: string };
     amountMinor: number;

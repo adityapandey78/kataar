@@ -54,7 +54,6 @@ export class VisitDto implements Partial<Visit> {
   @Things()
   notIncluded?: string[];
 
-  /** What people should bring. */
   @Things()
   bring?: string[];
 
@@ -80,7 +79,7 @@ export class VisitDto implements Partial<Visit> {
 }
 
 /** What was said, by itself. */
-export const saidIn = ({
+export const definedVisitFields = ({
   level,
   included,
   notIncluded,

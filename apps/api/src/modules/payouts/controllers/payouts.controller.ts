@@ -18,7 +18,7 @@ export class PayoutsController {
 
   @Get('payouts')
   view(@CurrentPrincipal() principal: Principal): Promise<PayoutsView> {
-    return this.payouts.view(principal);
+    return this.payouts.loadPayouts(principal);
   }
 
   // Exempt: nothing about a request that carries bank details is kept, not even a fingerprint of it.

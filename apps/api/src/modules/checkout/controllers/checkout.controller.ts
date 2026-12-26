@@ -9,14 +9,14 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import { StartCheckoutDto } from '@/modules/checkout/dto/start-checkout.dto.js';
 import { CheckoutService } from '@/modules/checkout/services/checkout.service.js';
 import { EventRefundsService } from '@/modules/checkout/services/event-refunds.service.js';
-import { RefundsService } from '@/modules/checkout/services/refunds.service.js';
+import { RefundRequestsService } from '@/modules/checkout/services/refund-requests.service.js';
 
 @Controller('v1')
 @UseGuards(PrincipalGuard)
 export class CheckoutController {
   constructor(
-    private readonly checkout: CheckoutService,
-    private readonly refunds: RefundsService,
+    private readonly checkouts: CheckoutService,
+    private readonly refundRequests: RefundRequestsService,
     private readonly eventRefunds: EventRefundsService,
   ) {}
 
@@ -28,7 +28,7 @@ export class CheckoutController {
     @Body() body: StartCheckoutDto,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const { checkout, created } = await this.checkout.start(principal, holdId, body.provider);
+    const { checkout, created } = await this.checkouts.start(principal, holdId, body.provider);
     void reply.status(created ? 201 : 200);
     return checkout;
   }
@@ -37,15 +37,15 @@ export class CheckoutController {
   @Post('checkouts/:id/refund')
   @HttpCode(202)
   async refund(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
-    await this.refunds.refundBooking(principal, id);
-    return this.checkout.get(principal.orgId, id);
+    await this.refundRequests.refundBooking(principal, id);
+    return this.checkouts.get(principal.orgId, id);
   }
 
   /** 202: a refund the provider refused is sent to it once more. */
   @Post('refunds/:id/retry')
   @HttpCode(202)
   async retryRefund(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
-    return this.checkout.get(principal.orgId, await this.refunds.retry(principal, id));
+    return this.checkouts.get(principal.orgId, await this.refundRequests.retry(principal, id));
   }
 
   /** 202: the same for all of an event that were refused. They go one after the other in the background. */
@@ -61,6 +61,6 @@ export class CheckoutController {
   @Get('checkouts/:id')
   get(@CurrentPrincipal() principal: Principal, @Param('id', UuidPipe) id: string) {
     assertCan(principal, PERMISSION.ORDER_READ);
-    return this.checkout.get(principal.orgId, id);
+    return this.checkouts.get(principal.orgId, id);
   }
 }

@@ -1,29 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
-import {
-  AUDIT_ACTION,
-  BATCH_ERROR,
-  type EventSetup,
-  PERMISSION,
-  salesEndOf,
-  type TicketBatch,
-} from '@kataar/shared';
+import { AUDIT_ACTION, type EventSetup, PERMISSION, salesEndOf } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { ticketTypes } from '@/common/db/schema/index.js';
-import { DomainError } from '@/common/errors/domain-error.js';
 import type { Clock } from '@/common/types/clock.js';
+import type { Tx } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import {
-  assertEndsToCome,
-  assertFewerThanPlaces,
+  assertEndsAreAhead,
+  assertPlacesLeftForLastBatch,
+  findTypeInBatches,
   validateBatches,
 } from '@/modules/catalog/domain/batches.js';
-import { assertPublished, assertUnchanged } from '@/modules/catalog/domain/event-rules.js';
+import { assertIsLatestVersion, assertPublished } from '@/modules/catalog/domain/event-state.js';
 import type { ChangeBatchesDto } from '@/modules/catalog/dto/change-event.dto.js';
-import type { BatchDto } from '@/modules/catalog/dto/create-event.dto.js';
+import { toBatches } from '@/modules/catalog/helpers/event-columns.js';
+import { findVenue } from '@/modules/catalog/repositories/venues.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
-import { findVenue } from '@/modules/catalog/services/venues.service.js';
+import type { SalesTimes } from '@/modules/catalog/types/domain.js';
 import { HoldsService } from '@/modules/inventory/services/holds.service.js';
 import { changeBatches } from '@/modules/inventory/services/set-batches.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
@@ -51,73 +46,60 @@ export class BatchesService {
     const { orgId } = principal;
     // Or a hold that ran out would still count as somebody with tickets
     await this.holds.reclaimAllExpiredHolds(orgId, eventId);
-    const { setup } = await this.setups.each(principal, eventId, undefined, async (tx, event) => {
-      assertPublished(event.status);
-      assertUnchanged(event.version, input.version);
-      const type = event.ticketTypes.find(({ name }) => name === input.ticketType);
-      if (!type) {
-        throw new DomainError(
-          BATCH_ERROR.UNKNOWN_TICKET_TYPE,
-          `This event has no ticket called "${input.ticketType}".`,
-        );
-      }
-      if (type.batches.length === 0) {
-        throw new DomainError(
-          BATCH_ERROR.ONE_PRICE,
-          `"${type.name}" is on sale at one price, and that cannot change any more.`,
-        );
-      }
-      const { sections } = await findVenue(tx, event.venueId);
-      const now = this.clock.now();
-      const batches = batchesFrom(
-        input.batches.map((batch) =>
-          batch.endsNow ? { ...batch, endsAt: now.toISOString() } : batch,
-        ),
-      );
-      const { priceMinor } = batches.at(-1)!;
-      const salesEndAt = salesEndOf(event);
-      await changeBatches(
-        tx,
-        { orgId, eventId, ticketTypeId: type.id },
-        batches,
-        { salesOpenAt: event.salesOpenAt, now },
-        (changes) => {
-          assertEndsToCome(batches, {
-            changes,
-            endNow: input.batches.map(({ endsNow = false }) => endsNow),
-            now,
-          });
-          // Once online sales are over, nothing has to fit before their end: a later date may open them again
-          validateBatches(
-            { ...type, priceMinor },
-            batches,
-            {
-              opensAt: event.salesOpenAt ?? new Date(0),
-              endsAt: salesEndAt > now ? salesEndAt : END_OF_TIME,
-            },
-            changes,
-          );
-          assertFewerThanPlaces(type, batches, sections, event.sectionLimits);
-        },
-      );
-      await tx.update(ticketTypes).set({ priceMinor }).where(eq(ticketTypes.id, type.id));
-      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_BATCHES_CHANGED, eventId, {
-        ticketType: type.name,
-        before: type.batches,
-        after: batches,
-      });
-    });
+    const { setup } = await this.setups.changeEventAndSeries(
+      principal,
+      eventId,
+      undefined,
+      (tx, event) => this.changeInTransaction(tx, principal, event, input),
+    );
     await this.rooms.refresh(orgId, eventId);
     return setup;
   }
+
+  private async changeInTransaction(
+    tx: Tx,
+    principal: Principal,
+    event: EventSetup,
+    input: ChangeBatchesDto,
+  ): Promise<void> {
+    assertPublished(event.status);
+    assertIsLatestVersion(event.version, input.version);
+    const type = findTypeInBatches(event.ticketTypes, input.ticketType);
+    const { sections } = await findVenue(tx, event.venueId);
+    const now = this.clock.now();
+    const batches = toBatches(
+      input.batches.map((batch) =>
+        batch.endsNow ? { ...batch, endsAt: now.toISOString() } : batch,
+      ),
+    );
+    const { priceMinor } = batches.at(-1)!;
+
+    await changeBatches(
+      tx,
+      { orgId: principal.orgId, eventId: event.id, ticketTypeId: type.id },
+      batches,
+      { salesOpenAt: event.salesOpenAt, now },
+      (changes) => {
+        const endNow = input.batches.map(({ endsNow = false }) => endsNow);
+        assertEndsAreAhead(batches, { changes, endNow, now });
+        validateBatches({ ...type, priceMinor }, batches, salesTimesOf(event, now), changes);
+        assertPlacesLeftForLastBatch(type, batches, sections, event.sectionLimits);
+      },
+    );
+    await tx.update(ticketTypes).set({ priceMinor }).where(eq(ticketTypes.id, type.id));
+    await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_BATCHES_CHANGED, event.id, {
+      ticketType: type.name,
+      before: type.batches,
+      after: batches,
+    });
+  }
 }
 
-/** As they were sent. Whoever sends back what the API answered sends null for what is not there. */
-export const batchesFrom = (batches: BatchDto[] = []): TicketBatch[] =>
-  batches.map(({ name, priceMinor, opensAt, endsAt, quantity = null }) => ({
-    name,
-    priceMinor,
-    opensAt: opensAt ? new Date(opensAt) : null,
-    endsAt: endsAt ? new Date(endsAt) : null,
-    quantity,
-  }));
+/** Once online sales are over, nothing has to fit before their end: a later date may open them again. */
+const salesTimesOf = (event: EventSetup, now: Date): SalesTimes => {
+  const salesEndAt = salesEndOf(event);
+  return {
+    opensAt: event.salesOpenAt ?? new Date(0),
+    endsAt: salesEndAt > now ? salesEndAt : END_OF_TIME,
+  };
+};

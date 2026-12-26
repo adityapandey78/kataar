@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
   type Json,
-  type NoteKey,
-  noteKey,
+  type HmacKey,
+  importTokenKey,
   positionOf,
   type RoomPlace,
   type RoomView,
-  signNote,
+  signToken,
 } from '@kataar/shared';
 import { ASHA, QUEUE_OPENS_MS, STORE } from './seed.ts';
 
@@ -17,7 +17,7 @@ const ONE_IN = 8;
 
 /** People in the waiting room of an event: they join until sales open, and are called with the visitor among them. */
 export const queue = async (eventId: string): Promise<void> => {
-  const key = await noteKey(process.env.GATE_SECRET!);
+  const key = await importTokenKey(process.env.GATE_SECRET!);
   // The first one to ask for a pass opens the room
   await ASHA.call(`/v1/store/${STORE.slug}/events/${eventId}/room-pass`, {});
   const places: RoomPlace[] = [];
@@ -34,8 +34,8 @@ export const queue = async (eventId: string): Promise<void> => {
   );
 };
 
-const join = async (key: NoteKey, eventId: string): Promise<RoomPlace> => {
-  const pass = await signNote(key, {
+const join = async (key: HmacKey, eventId: string): Promise<RoomPlace> => {
+  const pass = await signToken(key, {
     purpose: 'pass',
     eventId,
     buyerId: randomUUID(),

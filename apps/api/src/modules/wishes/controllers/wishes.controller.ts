@@ -20,12 +20,12 @@ export class WishesController {
 
   @Get('wishes')
   mine(@CurrentSession() { userId }: SignedIn): Promise<Wishes> {
-    return this.wishes.of(userId);
+    return this.wishes.list(userId);
   }
 
   @Get('wishes/events')
   events(@CurrentSession() { userId }: SignedIn): Promise<WishedEvents> {
-    return this.wishes.events(userId);
+    return this.wishes.listEvents(userId);
   }
 
   @Put('saved/:eventId')
@@ -43,7 +43,7 @@ export class WishesController {
     @CurrentSession() { userId }: SignedIn,
     @Param('eventId', UuidPipe) eventId: string,
   ): Promise<void> {
-    return this.savedEvents.takeOff(userId, eventId);
+    return this.savedEvents.remove(userId, eventId);
   }
 
   @Put('waits/:eventId')

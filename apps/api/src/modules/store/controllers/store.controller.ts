@@ -26,26 +26,26 @@ import { BuyerGuard, CurrentBuyer } from '@/modules/store/guards/buyer.guard.js'
 import { StoreService } from '@/modules/store/services/store.service.js';
 import { TicketsService } from '@/modules/tickets/services/tickets.service.js';
 import { ReportEventDto } from '@/modules/trust/dto/report-event.dto.js';
-import { ReportsService } from '@/modules/trust/services/reports.service.js';
+import { EventReportsService } from '@/modules/trust/services/event-reports.service.js';
 
 /** What anyone can see of an organizer's store. */
 @Controller('v1/store/:store')
 export class StoreController {
   constructor(
     private readonly stores: StoreService,
-    private readonly reports: ReportsService,
+    private readonly reports: EventReportsService,
   ) {}
 
   @Get()
   async home(@Param('store') slug: string): Promise<StoreHome> {
     const { orgId, ...store } = await this.stores.find(slug);
-    return { ...store, ...(await this.stores.upcomingEvents(orgId)) };
+    return { ...store, ...(await this.stores.loadUpcomingEvents(orgId)) };
   }
 
   @Get('events/:eventId')
   async event(@Param('store') slug: string, @Param('eventId', UuidPipe) eventId: string) {
     const { orgId } = await this.stores.find(slug);
-    return this.stores.event(orgId, eventId);
+    return this.stores.loadEvent(orgId, eventId);
   }
 
   @Get('series/:seriesId')
@@ -54,7 +54,7 @@ export class StoreController {
     @Param('seriesId', UuidPipe) seriesId: string,
   ): Promise<SeriesDates> {
     const { orgId } = await this.stores.find(slug);
-    return this.stores.series(orgId, seriesId);
+    return this.stores.loadSeries(orgId, seriesId);
   }
 
   /** From anybody, without an account. The answer has nothing in it, so that nobody learns what others have sent. */
@@ -66,7 +66,12 @@ export class StoreController {
     @Body() body: ReportEventDto,
     @Req() request: FastifyRequest,
   ): Promise<void> {
-    await this.reports.add(await this.stores.orgOfEvent(slug, eventId), eventId, body, request.ip);
+    await this.reports.add(
+      await this.stores.findOrgOfEvent(slug, eventId),
+      eventId,
+      body,
+      request.ip,
+    );
   }
 }
 
@@ -132,17 +137,17 @@ export class BuyerController {
   @Post('bookings/:id/return')
   @HttpCode(204)
   giveBack(@CurrentBuyer() buyer: Buyer, @Param('id', UuidPipe) id: string): Promise<void> {
-    return this.returns.giveBack(buyer, id);
+    return this.returns.returnOrder(buyer, id);
   }
 
   @Get('tickets')
   wallet(@CurrentBuyer() buyer: Buyer) {
-    return this.tickets.wallet(buyer.orgId, buyer.userId);
+    return this.tickets.loadWallet(buyer.orgId, buyer.userId);
   }
 
   @Get('tickets/:id/codes')
   @Header('cache-control', 'no-store')
   ticketCodes(@CurrentBuyer() buyer: Buyer, @Param('id', UuidPipe) id: string) {
-    return this.tickets.codes(buyer.orgId, buyer.userId, id);
+    return this.tickets.createCodes(buyer.orgId, buyer.userId, id);
   }
 }

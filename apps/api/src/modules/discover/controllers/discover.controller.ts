@@ -25,19 +25,19 @@ export class DiscoverController {
   /** For the top of a page that nothing narrows but a city. */
   @Get('shelves')
   top(@Query() { city }: ShelvesQueryDto): Promise<Shelves> {
-    return this.shelves.for(city);
+    return this.shelves.loadShelves(city);
   }
 
   /** While somebody types. */
   @Get('suggestions')
   suggest(@Query() { q, city }: SuggestionsQueryDto): Promise<Suggestions> {
-    return this.suggestions.for(q, city);
+    return this.suggestions.suggest(q, city);
   }
 
   /** For our sitemap. */
   @Get('overview')
   @Header('cache-control', 'public, max-age=300')
   all(): Promise<OnSaleOverview> {
-    return this.overview.all();
+    return this.overview.loadOverview();
   }
 }

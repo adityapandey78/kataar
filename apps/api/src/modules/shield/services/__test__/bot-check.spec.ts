@@ -63,7 +63,7 @@ describe('the check for bots', () => {
     new BotCheck({ ...turnstile.env, ...change } as Env, store as unknown as Redis, clock);
   /** 'in', or the code of the refusal. */
   const ask = (buyer: string, token?: string, event = 'event', by = check) =>
-    by.require(event, buyer, token).then(
+    by.requirePassed(event, buyer, token).then(
       () => 'in',
       (error: DomainError) => error.code,
     );
@@ -78,7 +78,7 @@ describe('the check for bots', () => {
 
   it('says where the browser gets one, and lets in whoever comes back with it', async () => {
     const refusal = await check
-      .require('event', 'asha', undefined)
+      .requirePassed('event', 'asha', undefined)
       .catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(DomainError);
     expect(refusal).toMatchObject({
@@ -93,7 +93,7 @@ describe('the check for bots', () => {
   });
 
   it('is asked once for each buyer and event', async () => {
-    await check.require('event', 'asha', solvedCheck());
+    await check.requirePassed('event', 'asha', solvedCheck());
     expect(await ask('asha')).toBe('in');
     expect(await ask('ravi')).toBe(CHECK_REQUIRED);
     expect(await ask('asha', undefined, 'another event')).toBe(CHECK_REQUIRED);
@@ -126,7 +126,7 @@ describe('the check for bots', () => {
   ] as const)('refuses one that is %s', async (_what, token, trouble) => {
     turnstile.trouble = trouble;
     expect(await ask('bot', token)).toBe('shield.check_failed');
-    expect(await check.figures('event')).toMatchObject({ asked: 1, through: 0 });
+    expect(await check.loadFigures('event')).toMatchObject({ asked: 1, through: 0 });
   });
 
   it.each([
@@ -138,7 +138,7 @@ describe('the check for bots', () => {
   ] as const)('lets buyers in and counts them when Cloudflare %s', async (_what, trouble) => {
     turnstile.trouble = trouble;
     expect(await ask('asha', solvedCheck())).toBe('in');
-    expect(await check.figures('event')).toEqual({ asked: 1, through: 1, unchecked: 1 });
+    expect(await check.loadFigures('event')).toEqual({ asked: 1, through: 1, unchecked: 1 });
     // It counts for this once
     expect(await ask('asha')).toBe(CHECK_REQUIRED);
   });
@@ -157,8 +157,10 @@ describe('the check for bots', () => {
     turnstile.trouble = 'broken';
     turnstile.troubleFor = strange;
     expect(await ask('asha', solvedCheck())).toBe('in');
-    await expect(check.require('event', 'bot', strange)).rejects.toBeInstanceOf(UnavailableError);
-    expect(await check.figures('event')).toEqual({ asked: 2, through: 1, unchecked: 0 });
+    await expect(check.requirePassed('event', 'bot', strange)).rejects.toBeInstanceOf(
+      UnavailableError,
+    );
+    expect(await check.loadFigures('event')).toEqual({ asked: 2, through: 1, unchecked: 0 });
 
     turnstile.troubleFor = null;
     clock.advance(9);
@@ -213,7 +215,7 @@ describe('the check for bots', () => {
     off.onModuleInit();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('TURNSTILE_SITE_KEY'));
     expect(await ask('asha', undefined, 'event', off)).toBe('in');
-    expect(await off.figures('event')).toBeNull();
+    expect(await off.loadFigures('event')).toBeNull();
   });
 
   it('soon forgets a question about an event nobody has solved it for, since it may be made up', async () => {
@@ -238,7 +240,7 @@ describe('the check for bots', () => {
     await ask('asha');
     await ask('asha', solvedCheck());
     await ask('ravi');
-    expect(await check.figures('event')).toEqual({ asked: 2, through: 1, unchecked: 0 });
-    expect(await check.figures('another event')).toBeNull();
+    expect(await check.loadFigures('event')).toEqual({ asked: 2, through: 1, unchecked: 0 });
+    expect(await check.loadFigures('another event')).toBeNull();
   });
 });

@@ -10,7 +10,7 @@ import type {
   ShowSales,
   Suggestions,
 } from '@kataar/shared';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { eventFor, smallTheatre, type VenueResponse } from '@test/fixtures.js';
 import {
   approve,
@@ -107,7 +107,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
       .json<Json<AuditLog>>()
       .data.filter(({ action, target }) => action === 'event.people_changed' && target?.id === id)
       .map(({ metadata }) => metadata);
-  /** Kataar takes a picture down as `RulingsService` does it, and stands still before the end until `meanwhile` waits for it. */
+  /** Kataar takes a picture down as `ModerationService` does it, and stands still before the end until `meanwhile` waits for it. */
   const takenDownDuring = async <T>(pictureId: string, meanwhile: () => Promise<T>): Promise<T> => {
     const taking = new Database({ connectionString: inject('ownerDatabaseUrl') });
     await taking.connect();
@@ -482,11 +482,11 @@ describe('who is on stage and who pays for it (e2e)', () => {
       });
       const other = await create({ sponsors: [{ name: 'Chai Point & Sons', pictureId: bad }] });
       await publish(event.id);
-      const rulings = t.app.get(RulingsService);
-      await expect(rulings.takePicture(event.id, 'Nobody')).rejects.toThrow(
+      const rulings = t.app.get(ModerationService);
+      await expect(rulings.takeDownPersonPicture(event.id, 'Nobody')).rejects.toThrow(
         `Nobody of this name has a picture on this event. These have one: Meera (${event.performers[0]!.id}), Tara (${event.performers[1]!.id})`,
       );
-      await rulings.takePicture(event.id, 'meera');
+      await rulings.takeDownPersonPicture(event.id, 'meera');
       const after = await read(event.id);
       expect([after.poster, after.performers.map((one) => one.picture?.id)]).toEqual([
         null,
@@ -510,9 +510,9 @@ describe('who is on stage and who pays for it (e2e)', () => {
 
       // The other way round: a poster that is taken down is no performer's picture either
       await organizer.api('PUT', `/v1/events/${event.id}/poster`, { pictureId: good });
-      await rulings.takePoster(event.id);
+      await rulings.takeDownPoster(event.id);
       expect((await read(event.id)).performers.map((one) => one.picture)).toEqual([null, null]);
-      await expect(rulings.takePicture(event.id, 'Tara')).rejects.toThrow(
+      await expect(rulings.takeDownPersonPicture(event.id, 'Tara')).rejects.toThrow(
         'Nobody on this event has a picture',
       );
     });
@@ -527,15 +527,15 @@ describe('who is on stage and who pays for it (e2e)', () => {
         sponsors: [{ name: '\u0410rjun Rao', pictureId: plain }],
       });
       await publish(event.id);
-      const rulings = t.app.get(RulingsService);
+      const rulings = t.app.get(ModerationService);
       const shown = async () => {
         const { performers, sponsors } = await read(event.id);
         return [...performers, ...sponsors].map((one) => one.picture?.id ?? null);
       };
-      await rulings.takePicture(event.id, 'arjun rao');
+      await rulings.takeDownPersonPicture(event.id, 'arjun rao');
       // The sponsor begins with a letter of another script
       expect(await shown()).toEqual([null, null, plain]);
-      await rulings.takePicture(event.id, event.sponsors[0]!.id);
+      await rulings.takeDownPersonPicture(event.id, event.sponsors[0]!.id);
       expect(await shown()).toEqual([null, null, null]);
     });
 
@@ -675,17 +675,17 @@ describe('who is on stage and who pays for it (e2e)', () => {
       sponsors: [{ name: 'Chai Point & Sons', role: 'Tea partner', link: 'https://chai.example' }],
     });
     await publish(event.id);
-    const rulings = t.app.get(RulingsService);
+    const rulings = t.app.get(ModerationService);
     const linkOf = async () =>
       (await seen(event.id))
         .json<Json<EventDetails>>()
         .sponsors.map(({ name, link }) => [name, link]);
     // While one event is stopped, nothing else of this organizer goes on sale
-    onTestFinished(() => rulings.lift(event.id));
-    await rulings.stop(event.id, 'We look at it.');
+    onTestFinished(() => rulings.liftStop(event.id));
+    await rulings.stopSales(event.id, 'We look at it.');
     expect(await linkOf()).toEqual([['Chai Point & Sons', null]]);
     expect((await seen(event.id)).body).not.toContain('chai.example');
-    await rulings.lift(event.id);
+    await rulings.liftStop(event.id);
     expect(await linkOf()).toEqual([['Chai Point & Sons', 'https://chai.example']]);
   });
 
@@ -771,7 +771,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
     });
 
     it('never before the event is public, and never once it is off Explore, closed or stopped', async () => {
-      const rulings = t.app.get(RulingsService);
+      const rulings = t.app.get(ModerationService);
       let word = 0;
       const leaks = async (state: (id: string, name: string) => Promise<unknown>) => {
         const name = `Hushname${'abcdefgh'[word++]}`;
@@ -798,7 +798,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
       const off = [
         async (id: string) =>
           organizer.api('PUT', `/v1/events/${id}/explore`, { onExplore: false }),
-        async (id: string) => rulings.takeOff(id, 'We look at it.'),
+        async (id: string) => rulings.takeOffExplore(id, 'We look at it.'),
         async (id: string) => organizer.api('POST', `/v1/events/${id}/close`),
       ];
       for (const take of off) {
@@ -811,7 +811,7 @@ describe('who is on stage and who pays for it (e2e)', () => {
       }
       const stopped = await leaks(async (id) => {
         await publish(id);
-        await rulings.stop(id, 'We look at it.');
+        await rulings.stopSales(id, 'We look at it.');
       });
       expect(stopped).toEqual([0, 0, false]);
     });

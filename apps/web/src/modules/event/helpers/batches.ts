@@ -1,7 +1,7 @@
 import {
-  atPriceNow,
+  withCurrentPrice,
   BATCH_OVER_REASON,
-  batchNow,
+  currentBatch,
   isBatchOpen,
   isBatchOver,
   type Json,
@@ -39,7 +39,7 @@ export const atThisMoment = (
     : event.batches;
   const types = byType(batches);
   const sells = event.sections.map(({ ticketTypeId }) =>
-    batchNow(types.get(ticketTypeId) ?? [], at),
+    currentBatch(types.get(ticketTypeId) ?? [], at),
   );
   const openings = sells.flatMap((batch) =>
     batch && !isBatchOpen(batch, at) ? batch.opensAt! : [],
@@ -50,7 +50,7 @@ export const atThisMoment = (
     ...event,
     batches,
     sections: event.sections.map((section) =>
-      atPriceNow(section, types.get(section.ticketTypeId) ?? [], at),
+      withCurrentPrice(section, types.get(section.ticketTypeId) ?? [], at),
     ),
     nextTicketsAt: isClosed ? openings.toSorted((a, b) => Date.parse(a) - Date.parse(b))[0]! : null,
   };
@@ -116,7 +116,7 @@ export const nextTicketsWords = (
     return '';
   }
   const next = [...byType(event.batches).values()]
-    .flatMap((own) => batchNow(own, new Date(now)) ?? [])
+    .flatMap((own) => currentBatch(own, new Date(now)) ?? [])
     .filter((batch) => batch.opensAt && Date.parse(batch.opensAt) === Date.parse(opensAt));
   const count =
     next.length > 0 && next.every(({ quantity }) => quantity !== null)
@@ -171,4 +171,6 @@ export const batchesShown = (
   { batches }: Pick<EventDetails, 'batches'>,
   now: number,
 ): ReadonlySet<string> =>
-  new Set([...byType(batches).values()].flatMap((own) => batchNow(own, new Date(now))?.id ?? []));
+  new Set(
+    [...byType(batches).values()].flatMap((own) => currentBatch(own, new Date(now))?.id ?? []),
+  );

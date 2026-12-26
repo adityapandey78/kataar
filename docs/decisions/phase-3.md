@@ -314,7 +314,7 @@ number (4), Ed25519 signature (64). A scanner accepts the current step and one e
 ### D33. The checkout service split by who acts
 
 - **Decision:** `CheckoutService` is the buyer opening a payment, `PaymentEventsService` is what the provider reports (webhooks and
-  reconciliation), `RefundsService` is all money going back, including an organizer's refund.
+  reconciliation), `RefundsService` is all money going back. Who asked for it is written down by `RefundRequestsService`, which was split off later.
 - **Why:** they change for different reasons, and reconciliation needed only the middle one. Behaviour is unchanged.
 
 ### D34. Rules a machine checks, and reviewers for the rest

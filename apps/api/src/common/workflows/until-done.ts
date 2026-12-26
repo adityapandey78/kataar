@@ -1,7 +1,8 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { MINUTE_MS } from '@kataar/shared';
 
 /** Wait between rounds of retries while a provider or the database is down. */
-export const RETRY_ROUND_MS = 15 * 60 * 1000;
+export const RETRY_ROUND_MS = 15 * MINUTE_MS;
 
 /** About 15 seconds. */
 export const QUICK_RETRIES = {

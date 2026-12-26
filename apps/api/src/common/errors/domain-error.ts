@@ -13,7 +13,7 @@ export class DomainError extends Error {
   }
 
   /** Says which one of several it is about, when somebody asked for all of them at once. */
-  happenedTo(which: string, details: Record<string, unknown>): void {
+  addEventContext(which: string, details: Record<string, unknown>): void {
     this.message = `${which}: ${this.message}`;
     this.details = { ...this.details, ...details };
   }

@@ -1,3 +1,4 @@
+import { DAY_MS, HOUR_MS } from '@kataar/shared';
 /** A file of a few kilobytes can unfold to more than a server holds. */
 export const MAX_PICTURE_PIXELS = 40_000_000;
 /** WebP goes no further. */
@@ -13,9 +14,9 @@ export const MAX_VIDEOS_PER_ORGANIZATION = 200;
 export const MAX_CHECKING_VIDEOS = 3;
 
 /** A file nobody uses is deleted this long after it was sent: whoever fills in a form needs a while. */
-export const UNUSED_FILE_MS = 24 * 60 * 60 * 1000;
+export const UNUSED_FILE_MS = DAY_MS;
 /** Longer than the address is good that a video is sent to. */
-export const UNSENT_VIDEO_MS = 2 * 60 * 60 * 1000;
+export const UNSENT_VIDEO_MS = 2 * HOUR_MS;
 
 /** In Valkey, for as long as there is a worker that can make videos. */
 export const VIDEOS_ARE_ON = 'media:videos-are-on';

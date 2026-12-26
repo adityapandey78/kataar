@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_PAYOUT_MINOR } from '@kataar/shared';
-import { canReceive, isDue, payableAt, payoutFor } from '@/modules/payouts/domain/payout-rules.js';
+import {
+  canReceivePayout,
+  isPayoutDue,
+  getPayableAt,
+  calculatePayout,
+} from '@/modules/payouts/domain/payout-rules.js';
 
 const now = new Date('2027-01-10T06:00:00Z');
 const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
 
 describe('when an event is paid out', () => {
   it('is due exactly two days after it is over', () => {
-    expect(payableAt(hoursAgo(48))).toEqual(now);
-    expect(isDue(hoursAgo(48), now)).toBe(true);
+    expect(getPayableAt(hoursAgo(48))).toEqual(now);
+    expect(isPayoutDue(hoursAgo(48), now)).toBe(true);
   });
 
   it('is not due while it runs, or a moment before', () => {
-    expect(isDue(hoursAgo(-24), now)).toBe(false);
-    expect(isDue(hoursAgo(47.99), now)).toBe(false);
+    expect(isPayoutDue(hoursAgo(-24), now)).toBe(false);
+    expect(isPayoutDue(hoursAgo(47.99), now)).toBe(false);
   });
 });
 
@@ -24,14 +29,14 @@ describe('canReceive', () => {
     ['checking', 100, false],
     ['needs_attention', 100, false],
   ] as const)('%s, details given %d hours ago: %s', (status, hours, expected) => {
-    expect(canReceive({ status, changedAt: hoursAgo(hours) }, now)).toBe(expected);
+    expect(canReceivePayout({ status, changedAt: hoursAgo(hours) }, now)).toBe(expected);
   });
 });
 
 describe('payoutFor', () => {
   it('adds the events up and leaves out those with nothing to pay', () => {
     expect(
-      payoutFor([
+      calculatePayout([
         { eventId: 'a', amountMinor: 50_000 },
         { eventId: 'b', amountMinor: 0 },
         { eventId: 'c', amountMinor: 25_000 },
@@ -47,7 +52,7 @@ describe('payoutFor', () => {
 
   it('takes back what was refunded after an earlier payout', () => {
     expect(
-      payoutFor([
+      calculatePayout([
         { eventId: 'a', amountMinor: 50_000 },
         { eventId: 'b', amountMinor: -20_000 },
       ])?.amountMinor,
@@ -59,11 +64,11 @@ describe('payoutFor', () => {
     [[{ eventId: 'a', amountMinor: MIN_PAYOUT_MINOR - 1 }]],
     [[{ eventId: 'a', amountMinor: -500_000 }]],
   ])('pays nothing for %j', (shares) => {
-    expect(payoutFor(shares)).toBeNull();
+    expect(calculatePayout(shares)).toBeNull();
   });
 
   it('pays the smallest amount allowed', () => {
-    expect(payoutFor([{ eventId: 'a', amountMinor: MIN_PAYOUT_MINOR }])?.amountMinor).toBe(
+    expect(calculatePayout([{ eventId: 'a', amountMinor: MIN_PAYOUT_MINOR }])?.amountMinor).toBe(
       MIN_PAYOUT_MINOR,
     );
   });

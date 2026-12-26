@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alongWith as alongIn,
+  shiftWithSeries as alongIn,
   assertDatesFit,
-  assertFitInOneGo,
+  assertNotTooManySeats,
   assertPassFits,
-  assertPassGoesFirst,
-  assertPassKeepsDates,
-  lastOf,
-  MOST_SEATS_AT_ONCE,
+  assertPassIsCancelledFirst,
+  assertPassKeepsADate,
+  findLastToEnd,
+  MAX_SEATS_AT_ONCE,
 } from '@/modules/catalog/domain/series.js';
 import type { EventTimes } from '@/modules/catalog/types/domain.js';
 import { errorCode } from '@test/unit/domain-error.js';
@@ -42,20 +42,20 @@ describe('the dates of a series', () => {
   it('are not all deleted while there is a pass for them', () => {
     const [date, pass] = [{ isPass: false }, { isPass: true }];
     for (const others of [[pass], [pass, pass]]) {
-      expect(errorCode(() => assertPassKeepsDates(date, others))).toBe('series.pass_needs_a_date');
+      expect(errorCode(() => assertPassKeepsADate(date, others))).toBe('series.pass_needs_a_date');
     }
     for (const others of [[], [date], [pass, date]]) {
-      expect(() => assertPassKeepsDates(date, others)).not.toThrow();
+      expect(() => assertPassKeepsADate(date, others)).not.toThrow();
     }
-    expect(() => assertPassKeepsDates(pass, [])).not.toThrow();
+    expect(() => assertPassKeepsADate(pass, [])).not.toThrow();
   });
 
   it('go on sale together as long as they are not too many places, and one alone always', () => {
-    expect(() => assertFitInOneGo(MOST_SEATS_AT_ONCE, 12)).not.toThrow();
-    expect(errorCode(() => assertFitInOneGo(MOST_SEATS_AT_ONCE + 1, 12))).toBe(
+    expect(() => assertNotTooManySeats(MAX_SEATS_AT_ONCE, 12)).not.toThrow();
+    expect(errorCode(() => assertNotTooManySeats(MAX_SEATS_AT_ONCE + 1, 12))).toBe(
       'series.too_many_seats',
     );
-    expect(() => assertFitInOneGo(MOST_SEATS_AT_ONCE + 1, 1)).not.toThrow();
+    expect(() => assertNotTooManySeats(MAX_SEATS_AT_ONCE + 1, 1)).not.toThrow();
   });
 });
 
@@ -63,15 +63,17 @@ describe('a pass and the dates', () => {
   const ground = { name: 'Ground', capacity: 5_000 };
 
   it('share the places of a section', () => {
-    expect(() => assertPassFits([{ ...ground, ofPasses: 300, ofDate: 4_700 }])).not.toThrow();
-    expect(errorCode(() => assertPassFits([{ ...ground, ofPasses: 301, ofDate: 4_700 }]))).toBe(
-      'series.pass_too_big',
-    );
+    expect(() =>
+      assertPassFits([{ ...ground, placesForPasses: 300, placesForDate: 4_700 }]),
+    ).not.toThrow();
+    expect(
+      errorCode(() => assertPassFits([{ ...ground, placesForPasses: 301, placesForDate: 4_700 }])),
+    ).toBe('series.pass_too_big');
   });
 
   it('cannot both sell the same seats', () => {
     expect(() =>
-      assertPassFits([{ name: 'Stalls', capacity: 10, ofPasses: 10, ofDate: 10 }]),
+      assertPassFits([{ name: 'Stalls', capacity: 10, placesForPasses: 10, placesForDate: 10 }]),
     ).toThrow('Stalls has 10 places, and the dates sell all of them');
   });
 });
@@ -81,14 +83,14 @@ describe('cancelling a date', () => {
   const pass = { id: 'pass', isPass: true };
 
   it('is fine as long as the pass has another one, or there is no pass', () => {
-    expect(() => assertPassGoesFirst([])).not.toThrow();
-    expect(() => assertPassGoesFirst([date])).not.toThrow();
-    expect(() => assertPassGoesFirst([pass, date])).not.toThrow();
+    expect(() => assertPassIsCancelledFirst([])).not.toThrow();
+    expect(() => assertPassIsCancelledFirst([date])).not.toThrow();
+    expect(() => assertPassIsCancelledFirst([pass, date])).not.toThrow();
   });
 
   it('is refused for the last one while its pass still stands, and names that pass', () => {
-    expect(errorCode(() => assertPassGoesFirst([pass]))).toBe('series.cancel_pass_first');
-    expect(() => assertPassGoesFirst([pass])).toThrow(
+    expect(errorCode(() => assertPassIsCancelledFirst([pass]))).toBe('series.cancel_pass_first');
+    expect(() => assertPassIsCancelledFirst([pass])).toThrow(
       expect.objectContaining({ details: { passId: 'pass' } }),
     );
   });
@@ -99,9 +101,9 @@ describe('cancelling a date', () => {
       times('2027-01-02', '19:00', { end: '22:00' }),
       times('2027-01-09', '19:00'),
     ];
-    expect(lastOf([forAll, first, second])).toBe(second);
-    expect(lastOf([forAll, first])).toBe(first);
-    expect(lastOf([forAll])).toBe(forAll);
+    expect(findLastToEnd([forAll, first, second])).toBe(second);
+    expect(findLastToEnd([forAll, first])).toBe(first);
+    expect(findLastToEnd([forAll])).toBe(forAll);
   });
 });
 

@@ -51,6 +51,8 @@ test('domain code imports no framework, database or other module', () => {
     '@/modules/inventory/domain/b.js',
     'node:crypto',
     '@kataar/shared',
+    'date-fns',
+    '@/common/helpers/dates.js',
     '@/common/errors/domain-error.js',
     '@/common/constants/inventory.js',
     '@/modules/inventory/constants/inventory.js',
@@ -68,6 +70,13 @@ test('domain code imports no framework, database or other module', () => {
   ]) {
     assert.equal(only(file, `import { a } from '${refused}';`).length, 1, refused);
   }
+});
+
+test('what business rules use from common keeps to the same', () => {
+  const file = `${API}/common/helpers/a.ts`;
+  assert.deepEqual(only(file, "import { a } from 'date-fns';"), []);
+  assert.equal(only(file, "import { a } from 'drizzle-orm';").length, 1);
+  assert.equal(only(file, "import { a } from '@/common/db/db.js';").length, 1);
 });
 
 test('storefront modules never import each other, and nothing imports the routes', () => {

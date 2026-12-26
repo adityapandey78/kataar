@@ -47,6 +47,6 @@ export class SoldHoldsController {
     @CurrentPrincipal() principal: Principal,
     @Param('id', UuidPipe) id: string,
   ): Promise<void> {
-    return this.bookings.cancelOutside(principal, id);
+    return this.bookings.cancelPaidOutside(principal, id);
   }
 }

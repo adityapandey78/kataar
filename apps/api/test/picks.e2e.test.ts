@@ -4,11 +4,11 @@ import type { AuditLog, Discovery, ExploreAnswer, Json, Shelves } from '@kataar/
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { FiguresService } from '@/modules/discover/services/figures.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
-import { ReportsService } from '@/modules/trust/services/reports.service.js';
+import { EventReportsService } from '@/modules/trust/services/event-reports.service.js';
 import { readCommand } from '@/operator/domain/command.js';
 import { refusalOf } from '@/operator/helpers/refusal.js';
 import { OperatorService } from '@/operator/services/operator.service.js';
@@ -34,7 +34,7 @@ const DAY_MS = 86_400_000;
 describe('picked by Kataar (e2e)', () => {
   let t: TestApp;
   let anyone: Client;
-  let kataar: RulingsService;
+  let kataar: ModerationService;
   let operator: OperatorService;
   const organizers: Organizer[] = [];
 
@@ -118,13 +118,13 @@ describe('picked by Kataar (e2e)', () => {
     anyone = new Client(t.http);
     const the = <T>(service: new (...args: never[]) => T) =>
       t.app.get<T>(service, { strict: false });
-    kataar = the(RulingsService);
+    kataar = the(ModerationService);
     operator = new OperatorService(
       t.app.get(DB),
       testEnv(),
       the(TenantDb),
       the(ChecksService),
-      the(ReportsService),
+      the(EventReportsService),
       kataar,
       the(GreetingsService),
       the(FiguresService),
@@ -187,8 +187,12 @@ describe('picked by Kataar (e2e)', () => {
           [id],
         ),
     ],
-    ['is off Explore', 'Barsi-picks', ({ id }) => kataar.takeOff(id, 'We cannot find this venue.')],
-    ['is stopped', 'Latur-picks', ({ id }) => kataar.stop(id, 'The venue does not know it.')],
+    [
+      'is off Explore',
+      'Barsi-picks',
+      ({ id }) => kataar.takeOffExplore(id, 'We cannot find this venue.'),
+    ],
+    ['is stopped', 'Latur-picks', ({ id }) => kataar.stopSales(id, 'The venue does not know it.')],
     ['is cancelled', 'Purna-picks', ({ id }) => callOff(id)],
   ])('leaves by itself when it %s', async (_what, city, end) => {
     const all = await cityWithPicks(city);
@@ -198,7 +202,7 @@ describe('picked by Kataar (e2e)', () => {
     expect(await shelf(city)).toEqual(['Show 0', 'Show 1', 'Show 3', 'Show 4']);
     expect(await list(city)).toEqual(['Show 0', 'Show 1', 'Show 3', 'Show 4']);
     // While one of them is stopped, nothing else of its organizer goes on sale
-    await kataar.lift(all[2]!.event.id);
+    await kataar.liftStop(all[2]!.event.id);
   });
 
   it('shows five at most, nothing where a city has too few events, and also what has begun and still sells', async () => {

@@ -1,34 +1,40 @@
 import {
   BATCH_CHANGE,
+  BATCH_ERROR,
   BATCH_OVER_REASON,
   type BatchChange,
-  type BatchTimes as Times,
+  type BatchTimes,
   HOLD_ERROR,
   isBatchOpen,
   isBatchOver,
   type PriceChange,
+  type TicketBatch,
 } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
-import type { Batch, BatchTimes, OverBatch, SoldBatch } from '@/modules/inventory/types/domain.js';
+import { isSameMoment } from '@/common/helpers/dates.js';
+import type {
+  Batch,
+  BatchSchedule,
+  ChangeableBatch,
+  SkippedBatch,
+  SoldBatch,
+} from '@/modules/inventory/types/domain.js';
 
-/**
- * Buyers wait until a batch opens. At the door the organizer sells whenever they want, before sales open and between two batches too, at the price of what comes next.
- * `over` are the batches before it.
- */
-export const assertBuyersCanHave = (
-  { opensAt }: BatchTimes,
-  over: OverBatch[],
+/** Only for buyers. At the door the organizer sells whenever they want, before sales open and between two batches too, at the price of what comes next. */
+export const assertBatchOpenToBuyers = (
+  { opensAt }: BatchSchedule,
+  skippedBatches: SkippedBatch[],
   now: Date,
 ): void => {
   if (isBatchOpen({ opensAt }, now)) {
     return;
   }
-  const some = over.find(({ left }) => left > 0);
-  if (some) {
+  const almostEmpty = skippedBatches.find(({ left }) => left > 0);
+  if (almostEmpty) {
     throw new ConflictError(
       HOLD_ERROR.TOO_FEW_IN_BATCH,
-      `There are not that many tickets of "${some.name}" left for one order. Nothing is held yet. Choose fewer, or wait for the next ones.`,
-      { batchId: some.id, left: some.left, opensAt },
+      `There are not that many tickets of "${almostEmpty.name}" left for one order. Nothing is held yet. Choose fewer, or wait for the next ones.`,
+      { batchId: almostEmpty.id, left: almostEmpty.left, opensAt },
     );
   }
   throw new ConflictError(
@@ -42,21 +48,21 @@ export const assertBuyersCanHave = (
  * The batch that a type sells from at best, by what one look at the batches says, and those before it. Nothing is locked for it, and it never costs more than what is
  * taken in the end. `isLastTry`: tickets in holds that ran out were taken back already, as far as that worked.
  */
-export const bestBatch = (
+export const findBestBatch = (
   batches: Batch[],
   { now, isLastTry }: { now: Date; isLastTry: boolean },
-): { batch: Batch; over: OverBatch[] } => {
-  const from = batches.findIndex(
-    (batch) =>
-      !isBatchOver({ ...batch, soldOut: batch.soldOut && (isLastTry || !batch.hasLapsed) }, now),
-  );
-  const over = batches.slice(0, from).map((batch): OverBatch => ({
+): { batch: Batch; skippedBatches: SkippedBatch[] } => {
+  const bestIndex = batches.findIndex((batch) => {
+    const mayGetTicketsBack = batch.hasLapsed && !isLastTry;
+    return !isBatchOver({ ...batch, soldOut: batch.soldOut && !mayGetTicketsBack }, now);
+  });
+  const skippedBatches = batches.slice(0, bestIndex).map((batch): SkippedBatch => ({
     id: batch.id,
     name: batch.name,
     because: hasEnded(batch, now) ? BATCH_OVER_REASON.ENDED : BATCH_OVER_REASON.SOLD_OUT,
     left: 0,
   }));
-  return { batch: batches[from]!, over };
+  return { batch: batches[bestIndex]!, skippedBatches };
 };
 
 /** Nobody pays more than they have seen without being asked. Who sends no total takes what it costs. */
@@ -74,10 +80,12 @@ export const assertPriceSeen = (
   );
 };
 
-const hasEnded = (batch: Times, now: Date) => isBatchOver({ ...batch, soldOut: false }, now);
+/** By its time, whatever it has left. */
+export const hasEnded = (batch: BatchTimes, now: Date) =>
+  isBatchOver({ ...batch, soldOut: false }, now);
 
-/** What of each batch of a ticket type can still change (`BATCH_CHANGES`). `batches` are in the order they sell. */
-export const changesOf = (
+/** What of each batch of a ticket type can still change (`BATCH_CHANGE`). `batches` are in the order they sell. */
+export const findChangeableParts = (
   batches: readonly SoldBatch[],
   salesOpenAt: Date | null,
   now: Date,
@@ -85,16 +93,14 @@ export const changesOf = (
   const hasStarted = batches.map(
     (batch, index) => batch.hasBuyers || hasBeenOnSale(batches, index, salesOpenAt, now),
   );
-  const lastThatStays = batches.findLastIndex((batch, index) => batch.isTaken || hasStarted[index]);
+  const lastKeptIndex = batches.findLastIndex((batch, index) => batch.isTaken || hasStarted[index]);
 
   return batches.map((batch, index) => {
-    if (hasStarted[index]) {
-      const isLast = index === batches.length - 1;
-      return isLast || isBatchOver(batch, now)
-        ? BATCH_CHANGE.NOTHING
-        : BATCH_CHANGE.QUANTITY_AND_END;
+    if (!hasStarted[index]) {
+      return index <= lastKeptIndex ? BATCH_CHANGE.TIMES : BATCH_CHANGE.ALL;
     }
-    return index <= lastThatStays ? BATCH_CHANGE.TIMES : BATCH_CHANGE.ALL;
+    const isLast = index === batches.length - 1;
+    return isLast || isBatchOver(batch, now) ? BATCH_CHANGE.NOTHING : BATCH_CHANGE.QUANTITY_AND_END;
   });
 };
 
@@ -112,17 +118,86 @@ const hasBeenOnSale = (
   if (hasEnded(batch, now)) {
     return true;
   }
-  return (
-    isBatchOpen(batch, now) && batches.slice(0, index).every((earlier) => isBatchOver(earlier, now))
-  );
+  const areEarlierOver = batches.slice(0, index).every((earlier) => isBatchOver(earlier, now));
+  return isBatchOpen(batch, now) && areEarlierOver;
 };
 
-/** How many tickets of a type buyers can have at this moment: of the open batch, and of those that follow it without a wait. */
-export const openTickets = (
+/** Refuses a change of what buyers already know about a batch. `requested` is what is to stand in its place, if anything is. */
+export const assertKeepsWhatBuyersKnow = (
+  saved: ChangeableBatch,
+  requested: TicketBatch | undefined,
+): void => {
+  const batch = saved.name;
+  const isSameOffer =
+    requested !== undefined &&
+    saved.name === requested.name &&
+    saved.priceMinor === requested.priceMinor;
+  const isSameQuantity = saved.quantity === requested?.quantity;
+  const isSameOpening = requested !== undefined && isSameMoment(saved.opensAt, requested.opensAt);
+  const isSameEnd = requested !== undefined && isSameMoment(saved.endsAt, requested.endsAt);
+
+  switch (saved.mayChange) {
+    case BATCH_CHANGE.ALL:
+      return;
+    case BATCH_CHANGE.TIMES:
+      if (isSameOffer && isSameQuantity) {
+        return;
+      }
+      throw new ConflictError(
+        BATCH_ERROR.ALREADY_SOLD,
+        `Only the times of "${batch}" can change. Its name, price, number and place in the list stay, because somebody has tickets of it or of a batch after it, or one after it is over.`,
+        { batch },
+      );
+    case BATCH_CHANGE.QUANTITY_AND_END: {
+      const hadNumber = saved.quantity !== null;
+      const hasNumber = requested?.quantity !== null;
+      if (isSameOffer && isSameOpening && hadNumber === hasNumber) {
+        return;
+      }
+      const canChange = hadNumber ? 'its number of tickets and its end' : 'its end';
+      throw new ConflictError(
+        BATCH_ERROR.ALREADY_OPEN,
+        `"${batch}" is on sale, so only ${canChange} can change. Look at the batches again.`,
+        { batch },
+      );
+    }
+    case BATCH_CHANGE.NOTHING:
+      if (isSameOffer && isSameQuantity && isSameOpening && isSameEnd) {
+        return;
+      }
+      throw new ConflictError(
+        BATCH_ERROR.ALREADY_OPEN,
+        `"${batch}" has opened or ended already, so it stays as it is. Look at the batches again.`,
+        { batch },
+      );
+  }
+};
+
+/**
+ * What of each batch is new and has to be looked at. An end that was fine when it was typed may be after the end of sales by now, and
+ * nobody is asked for another one unless they change it. `assertKeepsWhatBuyersKnow` comes before.
+ */
+export const changesToCheck = (
+  savedBatches: ChangeableBatch[],
+  requestedBatches: TicketBatch[],
+): BatchChange[] =>
+  savedBatches.map(({ mayChange, endsAt }, index) => {
+    if (mayChange !== BATCH_CHANGE.QUANTITY_AND_END) {
+      return mayChange;
+    }
+    const isSameEnd = isSameMoment(endsAt, requestedBatches[index]!.endsAt);
+    return isSameEnd ? BATCH_CHANGE.NOTHING : mayChange;
+  });
+
+/** How many tickets of a type buyers can have at this moment: of the open batch, and of those that follow it without a wait. No limit for a type without batches. */
+export const countOpenTickets = (
   batches: Batch[],
-  freeIn: (batch: Batch) => number,
+  countFreeIn: (batch: Batch) => number,
   now: Date,
 ): number => {
+  if (batches.length === 0) {
+    return Infinity;
+  }
   let tickets = 0;
   for (const batch of batches) {
     if (isBatchOver(batch, now)) {
@@ -134,7 +209,7 @@ export const openTickets = (
     if (batch.quantity === null) {
       return Infinity;
     }
-    tickets += freeIn(batch);
+    tickets += countFreeIn(batch);
   }
-  return batches.length === 0 ? Infinity : tickets;
+  return tickets;
 };

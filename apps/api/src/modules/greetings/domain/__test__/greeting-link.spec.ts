@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   assertCanChangeGreeting,
   assertLinkWorks,
-  linkOf,
-  orgOfToken,
-  tokenFor,
-  hashOf,
+  toGreetingLink,
+  readOrgId,
+  createToken,
+  hashToken,
 } from '@/modules/greetings/domain/greeting-link.js';
 
 const now = new Date('2026-06-01T12:00:00Z');
@@ -25,20 +25,20 @@ describe("the token in a performer's link", () => {
   const orgId = '0198f0aa-1111-7222-8333-444455556666';
 
   it('says whose it is, so that it can be looked up inside that organization', () => {
-    const token = tokenFor(orgId);
+    const token = createToken(orgId);
     expect(token).toMatch(/^[A-Za-z0-9_-]{64}$/);
-    expect(orgOfToken(token)).toBe(orgId);
+    expect(readOrgId(token)).toBe(orgId);
   });
 
   it('is another one each time, and is kept as a fingerprint only', () => {
-    const [one, other] = [tokenFor(orgId), tokenFor(orgId)];
+    const [one, other] = [createToken(orgId), createToken(orgId)];
     expect(one).not.toBe(other);
-    expect(hashOf(one)).toMatch(/^[0-9a-f]{64}$/);
-    expect(hashOf(one)).not.toBe(hashOf(other));
+    expect(hashToken(one)).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashToken(one)).not.toBe(hashToken(other));
   });
 
   it('is nothing at all when it is not as long as ours, or has other letters', () => {
-    const token = tokenFor(orgId);
+    const token = createToken(orgId);
     for (const wrong of [
       '',
       'x',
@@ -47,12 +47,12 @@ describe("the token in a performer's link", () => {
       `${token.slice(1)}!`,
       `${token.slice(1)}=`,
     ]) {
-      expect(orgOfToken(wrong)).toBeNull();
+      expect(readOrgId(wrong)).toBeNull();
     }
   });
 
   it('stands in the address of our page', () => {
-    expect(linkOf('https://kataar.test', 'abc')).toBe('https://kataar.test/greeting/abc');
+    expect(toGreetingLink('https://kataar.test', 'abc')).toBe('https://kataar.test/greeting/abc');
   });
 });
 

@@ -1,3 +1,4 @@
+import { sumBy, uniqBy } from 'es-toolkit';
 import { HOLD_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type {
@@ -16,7 +17,7 @@ export const normalizeHoldRequest = (
   if (new Set(seatIds).size !== seatIds.length) {
     throw new DomainError(HOLD_ERROR.DUPLICATE_SEAT, 'A seat is listed twice');
   }
-  if (new Set(generalAdmission.map((g) => g.sectionId)).size !== generalAdmission.length) {
+  if (uniqBy(generalAdmission, (line) => line.sectionId).length !== generalAdmission.length) {
     throw new DomainError(
       HOLD_ERROR.DUPLICATE_SECTION,
       'A general admission section is listed twice',
@@ -27,14 +28,12 @@ export const normalizeHoldRequest = (
       throw new DomainError(
         HOLD_ERROR.INVALID_QUANTITY,
         'Quantities are whole numbers of 1 or more',
-        {
-          sectionId: line.sectionId,
-        },
+        { sectionId: line.sectionId },
       );
     }
   }
 
-  const totalTickets = seatIds.length + generalAdmission.reduce((sum, g) => sum + g.quantity, 0);
+  const totalTickets = seatIds.length + sumBy(generalAdmission, (line) => line.quantity);
   if (totalTickets === 0) {
     throw new DomainError(HOLD_ERROR.EMPTY, 'A hold needs at least one ticket');
   }
@@ -42,9 +41,7 @@ export const normalizeHoldRequest = (
     throw new DomainError(
       HOLD_ERROR.TOO_MANY_TICKETS,
       `You can take up to ${limits.maxTicketsPerHold} tickets at a time.`,
-      {
-        max: limits.maxTicketsPerHold,
-      },
+      { max: limits.maxTicketsPerHold },
     );
   }
 
@@ -58,10 +55,14 @@ export const normalizeHoldRequest = (
 const bySection = (a: GeneralAdmissionLine, b: GeneralAdmissionLine) =>
   a.sectionId.localeCompare(b.sectionId);
 
-export const quantitiesBySection = (items: { sectionId: string; quantity: number }[]) => {
-  const totals = new Map<string, number>();
-  for (const item of items) {
-    totals.set(item.sectionId, (totals.get(item.sectionId) ?? 0) + item.quantity);
-  }
-  return [...totals].map(([sectionId, quantity]) => ({ sectionId, quantity })).toSorted(bySection);
+export const quantitiesBySection = (
+  places: { sectionId: string; quantity: number }[],
+): GeneralAdmissionLine[] => {
+  const placesBySection = Map.groupBy(places, ({ sectionId }) => sectionId);
+  return [...placesBySection]
+    .map(([sectionId, placesOfSection]) => ({
+      sectionId,
+      quantity: sumBy(placesOfSection, ({ quantity }) => quantity),
+    }))
+    .toSorted(bySection);
 };

@@ -1,7 +1,12 @@
 import type { PaymentProviderName, REFUND_STATUS, RefundReason } from '@kataar/shared';
-import type { PAYMENT_EVENT_KIND } from '@/common/constants/payments.js';
 import type { AuditActor, AuditEventInput } from '@/common/types/audit.js';
-import type { PaymentEvent } from '@/modules/payments/types/providers.js';
+import type {
+  PaymentCapturedEvent,
+  PaymentFailedEvent,
+} from '@/modules/payments/types/providers.js';
+
+// RefundOrder, OrderToCancel, ProviderAnswer and CancelledEvent are saved with running workflows: add fields to them only
+// as optional ones, and never rename one.
 
 export interface RefundOrder {
   orgId: string;
@@ -15,14 +20,16 @@ export interface RefundOrder {
   attempt?: number;
 }
 
-export interface PaidOrder {
+export interface OrderToCancel {
   bookingId: string;
   /** Null: free, or paid to the organizer. */
   checkoutId: string | null;
 }
 
 /** Who takes an order back, and what that is called in the activity. */
-export type By = Pick<AuditEventInput, 'actor' | 'action'> & { reason?: RefundReason };
+export type RefundRequestedBy = Pick<AuditEventInput, 'actor' | 'action'> & {
+  reason?: RefundReason;
+};
 
 /** What the provider said to a refund request. A refusal is an answer, not an error: only a person tries again. */
 export type ProviderAnswer =
@@ -39,10 +46,13 @@ export interface CancelledEvent {
   actor: AuditActor;
 }
 
-export type PaymentAttemptEvent = Extract<
-  PaymentEvent,
-  { kind: typeof PAYMENT_EVENT_KIND.PAYMENT_CAPTURED | typeof PAYMENT_EVENT_KIND.PAYMENT_FAILED }
->;
+export type PaymentAttemptEvent = PaymentCapturedEvent | PaymentFailedEvent;
+
+/** Whose payment it is. A provider's webhook does not say. */
+export interface PaymentRoute {
+  orgId: string;
+  checkoutId: string;
+}
 
 export interface ReconciliationReport {
   paymentsChecked: number;

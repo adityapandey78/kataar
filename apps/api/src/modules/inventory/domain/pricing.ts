@@ -1,11 +1,16 @@
+import { sumBy } from 'es-toolkit';
 import { bookingFeeOn, PRICING_ERROR } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type { PriceLine, TypeLine } from '@/modules/inventory/types/domain.js';
 
 /** One line for each ticket type, by id: the order in which batches are locked. `lines` are seats and places, at the price of their type. */
-export const byTicketType = (lines: TypeLine[]): TypeLine[] => {
-  return [...Map.groupBy(lines, ({ ticketTypeId }) => ticketTypeId).values()]
-    .map((own) => ({ ...own[0]!, quantity: own.reduce((sum, { quantity }) => sum + quantity, 0) }))
+export const mergeByTicketType = (lines: TypeLine[]): TypeLine[] => {
+  const linesByType = Map.groupBy(lines, ({ ticketTypeId }) => ticketTypeId);
+  return [...linesByType.values()]
+    .map((linesOfType) => ({
+      ...linesOfType[0]!,
+      quantity: sumBy(linesOfType, ({ quantity }) => quantity),
+    }))
     .toSorted((a, b) => a.ticketTypeId.localeCompare(b.ticketTypeId));
 };
 
@@ -24,8 +29,8 @@ export const holdTotal = (
   if (lines.some((line) => line.currency !== first.currency)) {
     throw new DomainError(PRICING_ERROR.MIXED_CURRENCIES, 'All lines must use one currency');
   }
-  const sumOf = (each: (line: PriceLine) => number) =>
-    lines.reduce((sum, line) => sum + BigInt(each(line)) * BigInt(line.quantity), 0n);
+  const sumOf = (amountOfOne: (line: PriceLine) => number) =>
+    lines.reduce((sum, line) => sum + BigInt(amountOfOne(line)) * BigInt(line.quantity), 0n);
   const total = sumOf((line) => line.priceMinor);
   const bookingFee = sumOf((line) => bookingFeeOn(line.priceMinor));
   if (total + bookingFee > BigInt(Number.MAX_SAFE_INTEGER)) {

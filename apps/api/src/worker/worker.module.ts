@@ -18,6 +18,7 @@ import { ENV, type Env } from '@/config/env.js';
 import { retryUntilDone } from '@/worker/helpers/until-stopped.js';
 import { BookingEmails } from '@/worker/services/booking-emails.js';
 import { FileQueue } from '@/worker/services/file-queue.js';
+import { MailContextLoader } from '@/worker/services/mail-context-loader.js';
 import { MailSender } from '@/worker/services/mail-sender.js';
 import { OutboxRelay } from '@/worker/services/outbox-relay.js';
 import { PictureChecker } from '@/worker/services/picture-checker.js';
@@ -99,6 +100,7 @@ export class WorkerRuntime implements OnApplicationBootstrap, OnApplicationShutd
     OutboxRelay,
     BookingEmails,
     FileQueue,
+    MailContextLoader,
     MailSender,
     PictureChecker,
     PlacesBack,

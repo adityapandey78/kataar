@@ -1,16 +1,18 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq } from 'drizzle-orm';
 import {
   type ApiKeyView,
   AUDIT_ACTION,
-  AUDIT_ACTOR_TYPE,
   AUDIT_TARGET_TYPE,
+  type AuditAction,
   type NewApiKey,
   PERMISSION,
 } from '@kataar/shared';
+import { auditActorFor } from '@/common/audit/audit-actor.js';
 import { AuditService } from '@/common/audit/audit.service.js';
 import { PRINCIPAL_KIND } from '@/common/constants/principal.js';
 import { DB } from '@/common/db/db.js';
+import { firstOrNotFound } from '@/common/db/first-or-not-found.js';
 import { apikey } from '@/common/db/schema/index.js';
 import type { Db } from '@/common/types/db.js';
 import type { Principal } from '@/common/types/principal.js';
@@ -34,12 +36,7 @@ export class ApiKeysService {
     const created = await this.auth.api.createApiKey({
       body: { name, organizationId: user.orgId, userId: user.userId },
     });
-    await this.audit.recordForOrg(user.orgId, {
-      actor: { type: AUDIT_ACTOR_TYPE.USER, id: user.userId },
-      action: AUDIT_ACTION.API_KEY_CREATED,
-      target: { type: AUDIT_TARGET_TYPE.API_KEY, id: created.id },
-      metadata: { name },
-    });
+    await this.recordAudit(user, AUDIT_ACTION.API_KEY_CREATED, created.id, name);
     return {
       id: created.id,
       name: created.name,
@@ -67,22 +64,31 @@ export class ApiKeysService {
 
   async revoke(principal: Principal, keyId: string, headers: Headers): Promise<void> {
     const user = this.assertKeyManager(principal);
-    const [key] = await this.db
-      .select({ name: apikey.name })
-      .from(apikey)
-      .where(and(eq(apikey.id, keyId), eq(apikey.referenceId, user.orgId)))
-      .limit(1);
-    if (!key) {
-      throw new NotFoundException('API key not found');
-    }
+    const key = firstOrNotFound(
+      await this.db
+        .select({ name: apikey.name })
+        .from(apikey)
+        .where(and(eq(apikey.id, keyId), eq(apikey.referenceId, user.orgId)))
+        .limit(1),
+      'API key',
+    );
 
     await this.auth.api.deleteApiKey({ body: { keyId }, headers });
     this.verifier.forgetAll();
-    await this.audit.recordForOrg(user.orgId, {
-      actor: { type: AUDIT_ACTOR_TYPE.USER, id: user.userId },
-      action: AUDIT_ACTION.API_KEY_REVOKED,
+    await this.recordAudit(user, AUDIT_ACTION.API_KEY_REVOKED, keyId, key.name);
+  }
+
+  private recordAudit(
+    user: UserPrincipal,
+    action: AuditAction,
+    keyId: string,
+    name: string | null,
+  ): Promise<void> {
+    return this.audit.recordForOrg(user.orgId, {
+      actor: auditActorFor(user),
+      action,
       target: { type: AUDIT_TARGET_TYPE.API_KEY, id: keyId },
-      metadata: { name: key.name },
+      metadata: { name },
     });
   }
 

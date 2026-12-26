@@ -385,7 +385,7 @@ export const visitOf = ({
   forChildren,
 });
 
-/** What the address of an event's poster is made of (`MediaStorage.picture`). */
+/** What the address of an event's poster is made of (`MediaStorage.toPicture`). */
 export const posterOf = ({ posterId, posterWidth, posterHeight }: typeof events) => ({
   id: posterId,
   width: posterWidth,

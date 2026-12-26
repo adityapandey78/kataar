@@ -12,15 +12,17 @@ app.module.ts          puts the modules together
 config/                the environment, validated once at start
 common/                shared by every module; knows none of them
   audit/ cache/ clock/ db/ dto/ errors/ events/ http/ idempotency/ mail/ storage/ validation/ webhooks/ workflows/
+  helpers/             dates, which rules use as well
   constants/           lists that tables and business rules both use, and clients do not (seat statuses, ledger accounts)
   types/
 modules/<area>/        account, audit, auth, catalog, checkout, discover, greetings, health, inventory, ledger, media, payments, payouts, realtime, rooms, sales, shield, store, tickets, trust, webhooks, wishes
   <area>.module.ts
   controllers/         HTTP: reads the request, calls a service
-  services/            use cases and their transactions
-  repositories/        queries shared by several services (inventory only, so far)
+  services/            use cases and their transactions. One that several classes run a step of is a function that takes the transaction (`placeHold`)
+  repositories/        what runs a query and decides nothing: shared by several services, or long enough to hide what a service does
   domain/              business rules as plain functions: no framework, database or network
-  dto/ guards/ decorators/ helpers/ providers/
+  helpers/             the small parts the others are put together from, such as conditions and columns of a query. They run none themselves
+  dto/ guards/ decorators/ providers/
   constants/           the fixed words and numbers of this area
   types/               its types, in one file for each folder that uses them
 openapi/               the public API described in types the compiler checks against the controllers
@@ -76,6 +78,8 @@ speed.ts               how often one account may ask
 calling.ts             how many are called next, as a plain function
 scripts.ts             what has to happen in one piece in Valkey
 keys.ts                where the gate keeps a room there
+config.ts              its settings, checked once at start
+constants/ types/      as everywhere
 ```
 
 The waiting room beside the API. It has no database and no framework above Fastify, runs without a build, and meets the API only
@@ -142,7 +146,7 @@ flowchart LR
 |---|---|
 | `common`, `config` | each other, never a module |
 | API `modules/<area>` | `common`, `config`, and other modules as long as no loop forms |
-| any `domain/` | itself, Node, `@kataar/shared`, the `constants` and `types` of its own module, and `common`'s constants, types and domain errors |
+| any `domain/` | itself, Node, `date-fns`, `es-toolkit`, `@kataar/shared`, the `constants` and `types` of its own module, and `common`'s constants, types, helpers and domain errors |
 | `worker` | `common`, `config` |
 | `operator` | `modules`, `common`, `config`. Nothing imports it |
 | `openapi` | everything of the API but `worker`; only `app.module.ts` imports it |
@@ -160,7 +164,7 @@ flowchart LR
   `TenantDb.asPublic`, which shows published events and nothing else, over a few connections of its own. So does `wishes`, over the same few: when Explore is crowded, Save and "Tell me" may be answered with 503 as well. For Kataar's own figures (`pnpm operator numbers`) it adds up what each organization sold, one after the other inside `withTenant`.
 - What a person keeps for later (`wishes`) belongs to them and to no organization. `TenantDb.asBuyer` shows and changes one person's rows, and an organization's own transaction sees none of them, also for its own events.
   `TenantDb.asKataar` sees `ticket_waits` for what people asked Kataar to do: in the worker, for the link that stops the mails, when somebody is put on the list, and for the rounded number an organizer reads in `sales`.
-- A greeting (`greetings`) belongs to a performer in `event_people`. Before `catalog` takes somebody off that list it has `GreetingsService.leave` end their link and delete their video, in the same transaction.
+- A greeting (`greetings`) belongs to a performer in `event_people`. Before `catalog` takes somebody off that list it has `GreetingsService.removeOfPerformers` end their link and delete their video, in the same transaction.
 - Three exceptions. The first: the worker finishes what `media` begins. It writes `media_files`, `media_queue` and `video_queue`, because a picture is checked and drawn anew, and a video made anew, outside the process that sells tickets. It starts `ffmpeg` for that,
   the only other program that anything of ours starts (`worker/helpers/run-program.ts`), and tells the API through Valkey once a minute that it can.
 - The second: the worker sends the mails that wait in `mail_queue` and takes them out. Any module puts one there with `common/mail/queue-mail.ts`, in the transaction of what it is about. It holds ids only, and each mail is written from what is true when it goes out.
@@ -181,8 +185,9 @@ agents the same rules and run the checks as they work.
 - **Status lists are in `packages/shared`, or `common/constants` when only the API uses them**, because a table's check constraint and the rules about it need the same list.
 - **Writing the audit log is in `common/audit`; reading it is a module.** Sign-in writes audit events and the audit route
   needs sign-in, which was a loop.
-- **Checkout is five services**: `CheckoutService` (the buyer opens a payment), `PaymentEventsService` (the
-  provider reports one), `RefundsService` (one order goes back, with its money if Kataar has it), `ReturnsService` (a buyer asks for that
-  after a move) and `EventRefundsService` (every order of a cancelled event). `catalog` cancels the event and starts the last one.
+- **Checkout is seven services**: `CheckoutService` (the buyer opens a payment), `PaymentEventsService` (the
+  provider reports one), `RefundRequestsService` (somebody asks for one order to go back, and that is written down), `RefundsService`
+  (its money goes back, if Kataar has it), `ReturnsService` (a buyer asks for that after a move), `EventRefundsService` (every order of a cancelled event, which `catalog` starts when it cancels one)
+  and `ReconciliationService` (once a day: what a provider knows and we do not).
 - **Holds and bookings are separate services.** `HoldsService` takes and gives back inventory, `BookingsService` sells it
   and takes a sale back. Both use the queries in `inventory/repositories`, so there is one place for each lock.

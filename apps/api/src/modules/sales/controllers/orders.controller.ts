@@ -34,6 +34,6 @@ export class OrdersController {
 
   @Get('money')
   view(@CurrentPrincipal() principal: Principal): Promise<MoneyView> {
-    return this.money.view(principal);
+    return this.money.loadMoney(principal);
   }
 }

@@ -74,12 +74,12 @@ export class GreetingLinksController {
 
   @Post('videos')
   expect(@Param('token') token: string, @Body() body: NewVideoDto, @Req() request: FastifyRequest) {
-    return this.links.expect(token, body, request.ip);
+    return this.links.requestUpload(token, body, request.ip);
   }
 
   @Post('videos/:id/sent')
   @HttpCode(200)
   sent(@Param('token') token: string, @Param('id', UuidPipe) id: string) {
-    return this.links.sent(token, id);
+    return this.links.confirmSent(token, id);
   }
 }

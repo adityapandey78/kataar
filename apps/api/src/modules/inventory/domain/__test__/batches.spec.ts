@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assertBuyersCanHave,
-  bestBatch,
-  changesOf,
-  openTickets,
+  assertBatchOpenToBuyers,
+  findBestBatch,
+  findChangeableParts,
+  changesToCheck,
+  countOpenTickets,
 } from '@/modules/inventory/domain/batches.js';
 import type { Batch } from '@/modules/inventory/types/domain.js';
 import { errorCode } from '@test/unit/domain-error.js';
@@ -27,7 +28,7 @@ const [early, last] = [batch('Early bird', { quantity: 50 }), batch('Regular')];
 describe('how many tickets of a type are on sale', () => {
   const FREE: Record<string, number> = { 'Early bird': 7, Second: 20 };
   const open = (batches: Batch[], hour = 1) =>
-    openTickets(batches, ({ id }) => FREE[id]!, at(hour));
+    countOpenTickets(batches, ({ id }) => FREE[id]!, at(hour));
 
   it.each<[string, Batch[], number]>([
     ['any, without batches', [], Infinity],
@@ -64,13 +65,13 @@ describe('a batch that opens later', () => {
   ];
 
   it('waits, and somebody who wants too many of the open one hears that instead', () => {
-    expect(errorCode(() => assertBuyersCanHave(later, over('sold_out', 0), at(4)))).toBe(
+    expect(errorCode(() => assertBatchOpenToBuyers(later, over('sold_out', 0), at(4)))).toBe(
       'hold.between_batches',
     );
-    expect(errorCode(() => assertBuyersCanHave(later, over('too_few', 3), at(4)))).toBe(
+    expect(errorCode(() => assertBatchOpenToBuyers(later, over('too_few', 3), at(4)))).toBe(
       'hold.too_few_in_batch',
     );
-    expect(errorCode(() => assertBuyersCanHave(later, [], at(5)))).toBe('no-error');
+    expect(errorCode(() => assertBatchOpenToBuyers(later, [], at(5)))).toBe('no-error');
   });
 });
 
@@ -80,8 +81,8 @@ describe('what a type costs at best, before anything is locked', () => {
     batch('Regular', { priceMinor: 300 }),
   ];
   const best = (batches: Batch[], hour: number, isLastTry = false) => {
-    const { batch: found, over } = bestBatch(batches, { now: at(hour), isLastTry });
-    return [found.id, over.map(({ id, because }) => `${id} ${because}`)];
+    const { batch: found, skippedBatches } = findBestBatch(batches, { now: at(hour), isLastTry });
+    return [found.id, skippedBatches.map(({ id, because }) => `${id} ${because}`)];
   };
 
   it('is the first batch that is not over, and those before it say why they are', () => {
@@ -119,52 +120,82 @@ describe('what of a batch can still change', () => {
     [12, ['nothing', 'quantity_and_end', 'all']],
     [14, ['nothing', 'nothing', 'nothing']],
   ])('at %i:00: %s', (hour, changes) => {
-    expect(changesOf(list, null, at(hour))).toEqual(changes);
+    expect(findChangeableParts(list, null, at(hour))).toEqual(changes);
   });
 
   it('is all of it before sales open, and only its times once the door has sold tickets of it or of one behind it', () => {
-    expect(changesOf(list, at(10), at(9))).toEqual(['all', 'all', 'all']);
-    expect(changesOf(taken(1), at(10), at(9))).toEqual(['times', 'times', 'all']);
-    expect(changesOf(taken(2), null, at(9))).toEqual(['quantity_and_end', 'times', 'times']);
-    expect(changesOf(taken(2), null, at(11))).toEqual(['nothing', 'times', 'times']);
-    expect(changesOf([], null, at(9))).toEqual([]);
+    expect(findChangeableParts(list, at(10), at(9))).toEqual(['all', 'all', 'all']);
+    expect(findChangeableParts(taken(1), at(10), at(9))).toEqual(['times', 'times', 'all']);
+    expect(findChangeableParts(taken(2), null, at(9))).toEqual([
+      'quantity_and_end',
+      'times',
+      'times',
+    ]);
+    expect(findChangeableParts(taken(2), null, at(11))).toEqual(['nothing', 'times', 'times']);
+    expect(findChangeableParts([], null, at(9))).toEqual([]);
   });
 
   it('goes by the clock and not by the door, which can empty one before it opens', () => {
     const emptied = changed(1, { soldOut: true, isTaken: true });
     // The one behind it is on sale until a ticket comes back
-    expect(changesOf(emptied, null, at(11))).toEqual(['nothing', 'times', 'nothing']);
-    expect(changesOf(changed(0, { soldOut: true, isTaken: true }), at(10), at(9))).toEqual([
-      'times',
-      'all',
-      'all',
-    ]);
+    expect(findChangeableParts(emptied, null, at(11))).toEqual(['nothing', 'times', 'nothing']);
+    expect(
+      findChangeableParts(changed(0, { soldOut: true, isTaken: true }), at(10), at(9)),
+    ).toEqual(['times', 'all', 'all']);
   });
 
   it('is the number and the end while buyers can have it or already do, and nothing once it is over', () => {
     const early = changed(0, { endsAt: null, quantity: 5 });
     const bought = { isTaken: true, hasBuyers: true };
-    expect(changesOf(early, null, at(13))).toEqual(['quantity_and_end', 'all', 'all']);
-    expect(changesOf(changed(1, bought, early), null, at(13))).toEqual([
+    expect(findChangeableParts(early, null, at(13))).toEqual(['quantity_and_end', 'all', 'all']);
+    expect(findChangeableParts(changed(1, bought, early), null, at(13))).toEqual([
       'quantity_and_end',
       'quantity_and_end',
       'all',
     ]);
-    expect(changesOf(early, null, at(14))).toEqual(['quantity_and_end', 'nothing', 'all']);
-    expect(changesOf(changed(0, { ...bought, soldOut: true }, early), null, at(13))).toEqual([
+    expect(findChangeableParts(early, null, at(14))).toEqual([
+      'quantity_and_end',
       'nothing',
-      'quantity_and_end',
       'all',
     ]);
+    expect(
+      findChangeableParts(changed(0, { ...bought, soldOut: true }, early), null, at(13)),
+    ).toEqual(['nothing', 'quantity_and_end', 'all']);
   });
 
   it('is nothing for the last batch once it is on sale or bought, because it has no number and no end', () => {
-    expect(changesOf(list, null, at(14))).toEqual(['nothing', 'nothing', 'nothing']);
+    expect(findChangeableParts(list, null, at(14))).toEqual(['nothing', 'nothing', 'nothing']);
     const lastIsBought = changed(
       2,
       { isTaken: true, hasBuyers: true },
       changed(0, { endsAt: null, quantity: 5 }),
     );
-    expect(changesOf(lastIsBought, null, at(13))).toEqual(['quantity_and_end', 'times', 'nothing']);
+    expect(findChangeableParts(lastIsBought, null, at(13))).toEqual([
+      'quantity_and_end',
+      'times',
+      'nothing',
+    ]);
+  });
+});
+
+describe('what of changed batches has to be looked at', () => {
+  const ended = {
+    name: 'Early bird',
+    priceMinor: 100,
+    opensAt: null,
+    endsAt: at(4),
+    quantity: null,
+  };
+
+  it('is not an end that nobody has changed, and nothing is asked of batches that are gone', () => {
+    const saved = [
+      { ...ended, mayChange: 'quantity_and_end' as const },
+      { ...ended, mayChange: 'all' as const },
+    ];
+    expect(changesToCheck(saved, [ended])).toEqual(['nothing', 'all']);
+    expect(changesToCheck(saved, [{ ...ended, endsAt: at(5) }])).toEqual([
+      'quantity_and_end',
+      'all',
+    ]);
   });
 });

@@ -8,6 +8,7 @@ import { MailService } from '@/common/mail/mail.service.js';
 import { ConfigModule } from '@/config/config.module.js';
 import { ENV } from '@/config/env.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
+import { MailContextLoader } from '@/worker/services/mail-context-loader.js';
 import { MailSender } from '@/worker/services/mail-sender.js';
 import { PlacesBack } from '@/worker/services/places-back.js';
 import { eventually } from '@test/checkout-driver.js';
@@ -52,7 +53,7 @@ describe('places that came back', () => {
     const start = () =>
       Test.createTestingModule({
         imports: [ConfigModule, ClockModule, DbModule, MailModule],
-        providers: [MailSender, PlacesBack],
+        providers: [MailContextLoader, MailSender, PlacesBack],
       })
         .overrideProvider(ENV)
         .useValue(testEnv())
@@ -72,7 +73,8 @@ describe('places that came back', () => {
     await Promise.all([...workers, t?.app].map((app) => app?.close()));
   });
 
-  const look = () => Promise.all(workers.map((worker) => worker.get(PlacesBack).look()));
+  const look = () =>
+    Promise.all(workers.map((worker) => worker.get(PlacesBack).checkWaitedEvents()));
   /** Long enough for places to count as back, with a look at its beginning and its end. */
   const watch = async (seconds = 31) => {
     await look();
@@ -457,7 +459,9 @@ describe('places that came back', () => {
     await show.release();
     await look();
     t.clock.advance(31);
-    await Promise.all(workers.map((worker) => worker.get(PlacesBack).look(AbortSignal.abort())));
+    await Promise.all(
+      workers.map((worker) => worker.get(PlacesBack).checkWaitedEvents(AbortSignal.abort())),
+    );
     expect(await queued(show.id)).toEqual([]);
     await watch(0);
     expect(heard(people)).toEqual([1]);

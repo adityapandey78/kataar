@@ -5,7 +5,7 @@ import {
   assertConfirmable,
   assertEventOnSale,
   assertNoOpenPayment,
-  assertNotCancelled,
+  assertNotCancelledForBuyers,
   assertSalesOpen,
   assertStillSelling,
   isSeatFree,
@@ -35,10 +35,10 @@ describe('isSeatFree', () => {
   });
 });
 
-describe('assertNotCancelled', () => {
+describe('assertNotCancelledForBuyers', () => {
   it('refuses whatever would still become a ticket', () => {
-    expect(() => assertNotCancelled(false)).not.toThrow();
-    expect(errorCode(() => assertNotCancelled(true))).toBe('hold.event_cancelled');
+    expect(() => assertNotCancelledForBuyers(false)).not.toThrow();
+    expect(errorCode(() => assertNotCancelledForBuyers(true))).toBe('hold.event_cancelled');
   });
 });
 

@@ -79,7 +79,8 @@ If a request goes against one of these, say so and ask. Do not quietly build som
   off a value there (`typeof`). Lint refuses the rest.
 - Functions are arrow functions. Leave early instead of nesting, and always with braces.
 - `switch` over a closed list instead of `if` chains, so a new status fails the typecheck. No nested ternaries.
-- Names say what a thing is for, so that the code reads without comments. A comment says why, never what.
+- Names say what a thing is for, so that the code reads without comments: a verb for a function (`loadOrders`, `toView`, `assertCan`), `is`, `has` or `can` for a yes or no. A comment says why, never what.
+- A function does one thing. Lint refuses more than 70 lines outside the website.
 - A deliberate shortcut gets a `ponytail:` comment with its limit and what replaces it.
 - Do not write by hand what the platform, the standard library, an installed library or a small well-known one does. Look in this order, and say which new one you add.
 

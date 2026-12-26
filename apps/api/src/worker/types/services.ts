@@ -29,3 +29,10 @@ export type MailSenderQueued = typeof mailQueue.$inferSelect;
 export type About = { eventId: string; userId: string };
 
 export type WebhookSenderQueued = typeof webhookQueue.$inferSelect;
+
+export interface DeliveryAttempt {
+  tries: number;
+  /** Null: no answer came. */
+  responseStatus: number | null;
+  triedAt: Date;
+}

@@ -2,25 +2,19 @@ import { daysOf } from '@kataar/shared';
 import type { When } from '@/worker/types/domain.js';
 
 /** "Tuesday, 15 January 2030 at 8:00 pm". */
-export const inFull = (at: Date, timezone: string): string =>
+export const formatDateTime = (at: Date, timezone: string): string =>
   new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'full',
     timeStyle: 'short',
     timeZone: timezone,
   }).format(at);
 
-/** "15 January". Which of the dates of a series is meant. */
-export const dayAndMonth = ({ startsAt, timezone }: Pick<When, 'startsAt' | 'timezone'>): string =>
-  new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', timeZone: timezone }).format(
-    startsAt,
-  );
-
 /** The start, the end when it is on another day, and the doors. */
 export const whenLines = ({ startsAt, endsAt, doorsAt, timezone }: When): string[] => {
   const { first, last } = daysOf({ startsAt, endsAt }, timezone);
   return [
-    inFull(startsAt, timezone),
-    ...(endsAt && last > first ? [`Until ${inFull(endsAt, timezone)}`] : []),
+    formatDateTime(startsAt, timezone),
+    ...(endsAt && last > first ? [`Until ${formatDateTime(endsAt, timezone)}`] : []),
     ...(doorsAt
       ? [
           `Doors open ${new Intl.DateTimeFormat('en-IN', { timeStyle: 'short', timeZone: timezone }).format(doorsAt)}`,

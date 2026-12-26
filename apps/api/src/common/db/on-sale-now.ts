@@ -1,14 +1,14 @@
 import { type SQL, sql } from 'drizzle-orm';
-import { moment, stillSelling } from '@/common/db/event-times.js';
+import { toTimestamptz, stillSelling } from '@/common/db/event-times.js';
 import { events } from '@/common/db/schema/index.js';
 
-/** `batchNow` of the shared helpers, as a query asks it: one row for each ticket type, of its batch that sells now or opens next, or of the type itself when it has none. */
+/** `currentBatch` of the shared helpers, as a query asks it: one row for each ticket type, of its batch that sells now or opens next, or of the type itself when it has none. */
 const sellsNow = (now: Date): SQL => sql`
-  select coalesce(batch.price_minor, type.price_minor) as price, coalesce(batch.opens_at > ${moment(now)}, false) as waits, batch.opens_at
+  select coalesce(batch.price_minor, type.price_minor) as price, coalesce(batch.opens_at > ${toTimestamptz(now)}, false) as waits, batch.opens_at
   from ticket_types type
   left join lateral (
     select price_minor, opens_at from ticket_batches
-    where event_id = type.event_id and ticket_type_id = type.id and full_at is null and (ends_at is null or ends_at > ${moment(now)})
+    where event_id = type.event_id and ticket_type_id = type.id and full_at is null and (ends_at is null or ends_at > ${toTimestamptz(now)})
     order by position limit 1
   ) batch on true
   where type.event_id = ${events.id}`;
@@ -26,7 +26,7 @@ export const cheapestNow = (now: Date) =>
 
 /** When the next batch opens, while nothing is on sale. Before sales have opened, `openingAhead` says when they do. None once online sales are over, which a move can bring forward to before a batch. */
 export const nextTicketsAt = (now: Date) =>
-  sql<Date | null>`(case when ${events.status} = 'on_sale' and ${stillSelling(now)} and (${events.salesOpenAt} is null or ${events.salesOpenAt} <= ${moment(now)}) and ${hasBatches}
+  sql<Date | null>`(case when ${events.status} = 'on_sale' and ${stillSelling(now)} and (${events.salesOpenAt} is null or ${events.salesOpenAt} <= ${toTimestamptz(now)}) and ${hasBatches}
     then (select case when bool_and(waits) then min(opens_at) end from (${sellsNow(now)}) sells) end)`.mapWith(
     events.salesOpenAt,
   );

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  DAY_MS,
   endOf,
   EVENT_ERROR,
   GREETING_DAYS,
@@ -11,7 +12,7 @@ import {
 import { ConflictError, DomainError } from '@/common/errors/domain-error.js';
 import type { GreetedEvent } from '@/modules/greetings/types/domain.js';
 
-export const LINK_MS = GREETING_DAYS * 24 * 60 * 60 * 1000;
+export const LINK_MS = GREETING_DAYS * DAY_MS;
 /** Files that were asked for through one link, whether they came or not. */
 const MAX_TRIES = 10;
 
@@ -20,14 +21,14 @@ const SECRET_BYTES = 32;
 const SHAPE = /^[A-Za-z0-9_-]{64}$/;
 
 /** The organization it belongs to, so that it can be looked up as that organization, and then a secret that nobody guesses. */
-export const tokenFor = (orgId: string): string =>
+export const createToken = (orgId: string): string =>
   Buffer.concat([
     Buffer.from(orgId.replaceAll('-', ''), 'hex'),
     randomBytes(SECRET_BYTES),
   ]).toString('base64url');
 
 /** Says nothing about whether the token is good. Null: it cannot be one of ours. */
-export const orgOfToken = (token: string): string | null => {
+export const readOrgId = (token: string): string | null => {
   if (!SHAPE.test(token)) {
     return null;
   }
@@ -36,15 +37,16 @@ export const orgOfToken = (token: string): string | null => {
 };
 
 /** The token is as random as a key, so a plain hash is enough: there is nothing to guess. */
-export const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
+export const hashToken = (token: string): string =>
+  createHash('sha256').update(token).digest('hex');
 
-export const linkOf = (web: string, token: string): string => `${web}/greeting/${token}`;
+export const toGreetingLink = (web: string, token: string): string => `${web}/greeting/${token}`;
 
 /**
  * A link is good for one video. After one that we cannot use there may be another, but not after one that nobody could prepare in
  * time: with ten of those, one link would keep the worker from everybody else for hours.
  */
-export const usesLinkUp = (
+export const isLinkUsedUp = (
   file: { status: MediaFileStatus; problem: string | null } | null,
 ): boolean => {
   switch (file?.status) {

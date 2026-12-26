@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  asBuyerPays,
+  toBuyerPrice,
   type Json,
   MAX_SAVED_EVENTS,
   MAX_TICKET_WAITS,
@@ -338,7 +338,7 @@ describe('what a person keeps for later (e2e)', () => {
           id,
           left: 'many',
           nextTicketsAt: opensAt,
-          cheapest: { priceMinor: asBuyerPays(200).priceMinor },
+          cheapest: { priceMinor: toBuyerPrice(200).priceMinor },
         },
       ]);
     });

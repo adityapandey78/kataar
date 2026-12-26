@@ -83,7 +83,7 @@ A hold has one more: `admitted_at` says in which turn it was placed (D11).
 
 All three are part of the draft, like the date. Until sales have opened, the first two can still be changed with `PUT /v1/events/:id/opening` (D10).
 
-**Three signed notes, one format** (`packages/shared/src/helpers/signed-note.ts`): what it is for, event, person, number or nothing, end time, HMAC-SHA256.
+**Three signed notes, one format** (`packages/shared/src/helpers/signed-token.ts`): what it is for, event, person, number or nothing, end time, HMAC-SHA256.
 
 | Note | Made by | Read by | Lives | Proves |
 |---|---|---|---|---|

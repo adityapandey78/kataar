@@ -1,7 +1,7 @@
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { EVENT_STATUS } from '@kataar/shared';
 import { isOver, openingAhead, stillSelling } from '@/common/db/event-times.js';
-import { stands, ticketsInHold, waiting } from '@/common/db/hold-size.js';
+import { isSoldAndNotCancelled, ticketsInHold, isActiveHold } from '@/common/db/hold-size.js';
 import { bookings, capacityOf, events, holds, venues } from '@/common/db/schema/index.js';
 import type { Tx, Vacancy } from '@/common/types/db.js';
 
@@ -18,7 +18,9 @@ export const takenPlaces = async (
     .select({ eventId: holds.eventId, tickets: sql<number>`sum(${ticketsInHold})`.mapWith(Number) })
     .from(holds)
     .leftJoin(bookings, eq(bookings.holdId, holds.id))
-    .where(sql`${inArray(holds.eventId, eventIds)} and ${or(stands, waiting(now))}`)
+    .where(
+      sql`${inArray(holds.eventId, eventIds)} and ${or(isSoldAndNotCancelled, isActiveHold(now))}`,
+    )
     .groupBy(holds.eventId);
   return new Map(counts.map(({ eventId, tickets }) => [eventId, tickets]));
 };

@@ -97,8 +97,8 @@ describe('Razorpay Route', () => {
     if (answer.outcome !== 'sent') {
       throw new Error('refused');
     }
-    expect(await route.bankReference(answer.transferId)).toBeNull();
+    expect(await route.findBankReference(answer.transferId)).toBeNull();
     const utr = fake.bankReceives(answer.transferId);
-    expect(await route.bankReference(answer.transferId)).toBe(utr);
+    expect(await route.findBankReference(answer.transferId)).toBe(utr);
   });
 });

@@ -1,15 +1,14 @@
-import { HTTP_METHOD, PAYMENT_PROVIDER } from '@kataar/shared';
-import { callProvider } from '@/modules/payments/providers/payment-provider.js';
-import type { RazorpayCredentials } from '@/modules/payments/types/providers.js';
+import { z } from 'zod';
+import { PAYMENT_PROVIDER } from '@kataar/shared';
+import { callProvider, readResponse } from '@/modules/payments/providers/payment-provider.js';
+import type { RazorpayCredentials, RazorpayRequest } from '@/modules/payments/types/providers.js';
 
-export const callRazorpay = (
+export const callRazorpay = async <T>(
   { apiUrl, keyId, keySecret }: RazorpayCredentials,
-  method: typeof HTTP_METHOD.GET | typeof HTTP_METHOD.POST | typeof HTTP_METHOD.PATCH,
-  path: string,
-  body?: object,
-  headers?: Record<string, string>,
-): Promise<unknown> => {
-  return callProvider(PAYMENT_PROVIDER.RAZORPAY, {
+  schema: z.ZodType<T>,
+  { method, path, body, headers }: RazorpayRequest,
+): Promise<T> => {
+  const answer = await callProvider(PAYMENT_PROVIDER.RAZORPAY, {
     method,
     baseURL: apiUrl,
     url: path,
@@ -17,6 +16,19 @@ export const callRazorpay = (
     headers,
     data: body,
   });
+  return readResponse(PAYMENT_PROVIDER.RAZORPAY, schema, answer);
 };
 
-export const unixSeconds = (date: Date) => Math.floor(date.getTime() / 1000);
+/** What we wrote onto a refund or a transfer, to know it again. Razorpay sends an empty array when there is nothing. */
+export const notesSchema = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]);
+
+export const readNote = (
+  notes: z.infer<typeof notesSchema> | null | undefined,
+  name: string,
+): string | null => {
+  if (!notes || Array.isArray(notes)) {
+    return null;
+  }
+  const note = notes[name];
+  return typeof note === 'string' ? note : null;
+};

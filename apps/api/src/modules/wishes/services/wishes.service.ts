@@ -13,7 +13,7 @@ import {
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
-import { asCard, cardColumns } from '@/modules/discover/helpers/cards.js';
+import { toCard, cardColumns } from '@/modules/discover/helpers/cards.js';
 import { PlacesLeftService } from '@/modules/discover/services/places-left.service.js';
 
 /** What somebody has saved or waits for, whichever store it is in. */
@@ -26,7 +26,7 @@ export class WishesService {
     private readonly storage: MediaStorage,
   ) {}
 
-  of(userId: string): Promise<Wishes> {
+  list(userId: string): Promise<Wishes> {
     return this.tenantDb.asBuyer(userId, async (tx) => {
       const saved = await tx
         .select({ id: savedEvents.eventId })
@@ -41,10 +41,10 @@ export class WishesService {
   }
 
   /** Only what is not over. Nobody has to tidy up here. */
-  async events(userId: string): Promise<WishedEvents> {
+  async listEvents(userId: string): Promise<WishedEvents> {
     const now = this.clock.now();
-    const { saved, waits } = await this.of(userId);
-    const found = await this.tenantDb.asPublic((tx) =>
+    const { saved, waits } = await this.list(userId);
+    const coming = await this.tenantDb.asPublic((tx) =>
       tx
         .select({ ...cardColumns(now), status: publicStatus(now), cancelled: isCancelled })
         .from(events)
@@ -53,10 +53,10 @@ export class WishesService {
         .where(and(inArray(events.id, [...new Set([...saved, ...waits])]), not(isOver(now))))
         .orderBy(asc(events.startsAt), asc(events.id)),
     );
-    const left = await this.placesLeft.of(found);
+    const placesLeft = await this.placesLeft.countPlacesLeft(coming);
     return {
-      events: found.map((event) => ({
-        ...asCard(event, { left: left.get(event.id)!, series: null }, this.storage),
+      events: coming.map((event) => ({
+        ...toCard(event, { left: placesLeft.get(event.id)!, series: null }, this.storage),
         saved: saved.includes(event.id),
         waits: waits.includes(event.id),
         cancelled: event.cancelled,
@@ -65,15 +65,14 @@ export class WishesService {
     };
   }
 
-  /** Which of them are over. */
-  async over(ids: string[]): Promise<string[]> {
+  async findOver(eventIds: string[]): Promise<string[]> {
     const coming = await this.tenantDb.asPublic((tx) =>
       tx
         .select({ id: events.id })
         .from(events)
-        .where(and(inArray(events.id, ids), not(isOver(this.clock.now())))),
+        .where(and(inArray(events.id, eventIds), not(isOver(this.clock.now())))),
     );
-    const still = new Set(coming.map(({ id }) => id));
-    return ids.filter((id) => !still.has(id));
+    const comingIds = new Set(coming.map(({ id }) => id));
+    return eventIds.filter((id) => !comingIds.has(id));
   }
 }

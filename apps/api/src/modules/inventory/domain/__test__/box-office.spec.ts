@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { assertNotPaidThroughKataar, takenFor } from '@/modules/inventory/domain/box-office.js';
+import {
+  assertNotPaidThroughKataar,
+  boxOfficePayment,
+} from '@/modules/inventory/domain/box-office.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
 describe('a sale at the box office', () => {
@@ -11,7 +14,7 @@ describe('a sale at the box office', () => {
     // As programs did it before the way could be said
     [50_000, null, { totalMinor: 50_000, paidBy: null }],
   ] as const)('of places for %i, paid by %s', (held, paidBy, taken) => {
-    expect(takenFor(held, paidBy)).toEqual(taken);
+    expect(boxOfficePayment(held, paidBy)).toEqual(taken);
   });
 
   it('is cancelled here only when its money never came through Kataar', () => {

@@ -1,4 +1,4 @@
-import { asBuyerPays, EVENT_STATUS, MAX_AGE, outingLevelOf, PLACES_LEFT } from '@kataar/shared';
+import { toBuyerPrice, EVENT_STATUS, MAX_AGE, outingLevelOf, PLACES_LEFT } from '@kataar/shared';
 import { wallClock } from '@/common/helpers/wall-clock';
 import type { ListedEvent } from '@/common/types/event';
 import type { Sales, Show } from '@/common/types/services';
@@ -18,7 +18,7 @@ const cheapestOf = (
   const { priceMinor, currency } = tickets.reduce((lowest, ticket) =>
     ticket.priceMinor < lowest.priceMinor ? ticket : lowest,
   );
-  return { priceMinor: asBuyerPays(priceMinor).priceMinor, currency };
+  return { priceMinor: toBuyerPrice(priceMinor).priceMinor, currency };
 };
 
 /** An event as Explore will show it on its card. `id` is what its poster is drawn from. Only for a form without errors. */

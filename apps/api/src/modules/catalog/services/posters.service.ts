@@ -11,8 +11,8 @@ export class PostersService {
   constructor(private readonly pictures: PicturesService) {}
 
   /** What an event keeps about its picture. */
-  async columnsFor(tx: Tx, pictureId: string | null) {
-    const picture = pictureId === null ? null : await this.pictures.take(tx, pictureId);
+  async takeColumns(tx: Tx, pictureId: string | null) {
+    const picture = pictureId === null ? null : await this.pictures.takeReady(tx, pictureId);
     return {
       posterId: picture?.id ?? null,
       posterWidth: picture?.width ?? null,
@@ -27,19 +27,19 @@ export class PostersService {
     eventId: string,
     pictureId: string | null,
   ): Promise<string | null> {
-    const { before } = oneRow(
-      await tx.select({ before: events.posterId }).from(events).where(eq(events.id, eventId)),
+    const { posterId: pictureBefore } = oneRow(
+      await tx.select({ posterId: events.posterId }).from(events).where(eq(events.id, eventId)),
     );
-    if (before === pictureId) {
-      return before;
+    if (pictureBefore === pictureId) {
+      return pictureBefore;
     }
     await tx
       .update(events)
-      .set(await this.columnsFor(tx, pictureId))
+      .set(await this.takeColumns(tx, pictureId))
       .where(eq(events.id, eventId));
-    if (before) {
-      await this.pictures.letGo(tx, orgId, before);
+    if (pictureBefore) {
+      await this.pictures.letGo(tx, orgId, pictureBefore);
     }
-    return before;
+    return pictureBefore;
   }
 }

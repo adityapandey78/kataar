@@ -4,21 +4,21 @@ import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import {
   ADMISSION_HEADER,
   ADMISSION_MS,
-  asBuyerPays,
+  toBuyerPrice,
   type DiscoveredEvent,
   type Discovery,
   type EventDetails,
   type EventSetup,
   type Json,
-  noteKey,
+  importTokenKey,
   type OrderView,
   type ShowSales,
-  signNote,
+  signToken,
   type StoreHome,
 } from '@kataar/shared';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
-import { freeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
-import { batchesByType } from '@/modules/inventory/repositories/batches.js';
+import { countFreeInBatches } from '@/modules/inventory/repositories/batch-buckets.js';
+import { loadBatchesByType } from '@/modules/inventory/repositories/batches.js';
 import { BookingsService } from '@/modules/inventory/services/bookings.service.js';
 import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
 import { standingClub, type VenueResponse } from '@test/fixtures.js';
@@ -38,7 +38,7 @@ const HOUR = 3600;
 /** No other test file has events here. */
 const CITY = 'Nashik';
 /** So many tickets at an organizer's price, as a buyer pays for them. */
-const full = (priceMinor: number, tickets = 1) => asBuyerPays(priceMinor).priceMinor * tickets;
+const full = (priceMinor: number, tickets = 1) => toBuyerPrice(priceMinor).priceMinor * tickets;
 
 interface BatchBody {
   name: string;
@@ -533,9 +533,9 @@ describe('tickets that go on sale in batches (e2e)', () => {
       const buyerId = (await buyer.request('GET', '/v1/auth/get-session')).json<{
         user: { id: string };
       }>().user.id;
-      const key = await noteKey(testEnv().GATE_SECRET);
+      const key = await importTokenKey(testEnv().GATE_SECRET);
       const turnAt = async (began: number) => ({
-        [ADMISSION_HEADER]: await signNote(key, {
+        [ADMISSION_HEADER]: await signToken(key, {
           purpose: 'admission',
           eventId: id,
           buyerId,
@@ -937,8 +937,8 @@ describe('tickets that go on sale in batches (e2e)', () => {
       };
       const opensAt = (await page(id)).batches[1]!.opensAt;
       expect((await page(id)).batches).toMatchObject([
-        { name: 'Early bird', ...asBuyerPays(199_900) },
-        { name: 'Regular', ...asBuyerPays(279_900), opensAt },
+        { name: 'Early bird', ...toBuyerPrice(199_900) },
+        { name: 'Regular', ...toBuyerPrice(279_900), opensAt },
       ]);
       const [cheap, dear] = [full(199_900), full(279_900)];
       expect(await seen()).toEqual([cheap, cheap, cheap, null, null, null]);
@@ -992,7 +992,7 @@ describe('tickets that go on sale in batches (e2e)', () => {
     const openingOf = (eventId: string) =>
       t.app
         .get(InventoryService)
-        .openingOf(organizer.orgId, eventId, { salesOpenAt: null, holdTtlSeconds: 480 });
+        .loadOpening(organizer.orgId, eventId, { salesOpenAt: null, holdTtlSeconds: 480 });
 
     it('are counted by their ids, because every event with a room is counted every two seconds', async () => {
       const id = await onSale([quantity(), regular()]);
@@ -1006,8 +1006,8 @@ describe('tickets that go on sale in batches (e2e)', () => {
           ).rows[0]!;
         await tx.execute(sql`set local enable_seqscan = off`);
         const before = await counted();
-        await batchesByType(tx, id, t.clock.now());
-        await freeInBatches(tx, id);
+        await loadBatchesByType(tx, id, t.clock.now());
+        await countFreeInBatches(tx, id);
         const after = await counted();
         return { whole: after.whole - before.whole, isById: after.byId > before.byId };
       });

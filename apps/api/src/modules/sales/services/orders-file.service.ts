@@ -9,15 +9,15 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import {
   CSV_START,
   csvLine,
-  harmless,
+  escapeFormula,
   inMajorUnits,
   sheetTime,
 } from '@/modules/sales/domain/csv.js';
 import { periodOf } from '@/modules/sales/domain/period.js';
 import type { ReportQueryDto } from '@/modules/sales/dto/report-query.dto.js';
-import { orderRows } from '@/modules/sales/services/orders.service.js';
-import { receiptsByCheckout } from '@/modules/sales/services/receipts.js';
-import type { FoundOrder } from '@/modules/sales/types/services.js';
+import { loadOrders } from '@/modules/sales/repositories/orders.js';
+import { loadReceiptsByCheckout } from '@/modules/sales/repositories/receipts.js';
+import type { FoundOrder, OrderSearch } from '@/modules/sales/types/repositories.js';
 
 const PAGE = 1_000;
 const COLUMNS = [
@@ -54,23 +54,9 @@ export class OrdersFileService {
     assertCan(principal, PERMISSION.ORDER_READ);
     const { orgId } = principal;
     const { start, end } = periodOf({ from, to });
-    // ponytail: every page adds up the whole ledger, so 20,000 orders take some seconds.
-    // Make the file in a workflow and mail a link when an organizer has more.
-    const read = (before?: string) =>
-      this.tenantDb.forReport(orgId, async (tx) => {
-        const orders = await orderRows(tx, { eventId, from: start, to: end, before, limit: PAGE });
-        const receipts = await receiptsByCheckout(
-          tx,
-          orders.flatMap(({ checkoutId }) => checkoutId ?? []),
-        );
-        return {
-          last: orders.length < PAGE ? undefined : orders.at(-1)?.id,
-          lines: orders
-            .map((order) => lineOf(order, receipts.get(order.checkoutId ?? '') ?? NO_MONEY))
-            .join(''),
-        };
-      });
-    const first = await read();
+    const readPage = (before?: string) =>
+      this.readPage(orgId, { eventId, from: start, to: end, before, limit: PAGE });
+    const firstPage = await readPage();
     await this.audit.recordForOrg(orgId, {
       actor: auditActorFor(principal),
       action: AUDIT_ACTION.ORDERS_DOWNLOADED,
@@ -79,47 +65,58 @@ export class OrdersFileService {
     });
 
     const pages = async function* () {
-      yield CSV_START + csvLine(COLUMNS) + first.lines;
-      for (let { last } = first; last !== undefined;) {
-        const next = await read(last);
-        yield next.lines;
-        ({ last } = next);
+      yield CSV_START + csvLine(COLUMNS) + firstPage.lines;
+      let { lastId } = firstPage;
+      while (lastId !== undefined) {
+        const page = await readPage(lastId);
+        yield page.lines;
+        ({ lastId } = page);
       }
     };
     return Readable.from(pages());
   }
+
+  /** `lastId` is where the next page starts, if there is one. */
+  // ponytail: every page adds up the whole ledger, so 20,000 orders take some seconds.
+  // Make the file in a workflow and mail a link when an organizer has more.
+  private readPage(orgId: string, search: OrderSearch) {
+    return this.tenantDb.forReport(orgId, async (tx) => {
+      const orders = await loadOrders(tx, search);
+      const receipts = await loadReceiptsByCheckout(
+        tx,
+        orders.flatMap(({ checkoutId }) => checkoutId ?? []),
+      );
+      const lines = orders.map((order) =>
+        orderLine(order, receipts.get(order.checkoutId ?? '') ?? NO_MONEY),
+      );
+      return {
+        lastId: orders.length < search.limit ? undefined : orders.at(-1)?.id,
+        lines: lines.join(''),
+      };
+    });
+  }
 }
 
-const lineOf = (
+const orderLine = (
   order: FoundOrder,
   { refundedMinor, feeMinor, gstMinor, yoursMinor }: typeof NO_MONEY,
 ): string => {
-  const {
-    reference,
-    createdAt,
-    status,
-    event,
-    buyer,
-    tickets,
-    currency,
-    provider,
-    providerPaymentId,
-  } = order;
+  const { event, buyer, currency } = order;
+  const amounts = [order.totalMinor, refundedMinor, feeMinor, gstMinor, yoursMinor];
+  // In the order of `COLUMNS`
   return csvLine([
-    reference,
-    sheetTime(createdAt, REPORT_TIMEZONE),
-    status,
-    harmless(event.name),
+    order.reference,
+    sheetTime(order.createdAt, REPORT_TIMEZONE),
+    order.status,
+    escapeFormula(event.name),
     sheetTime(event.startsAt, event.timezone),
-    harmless(buyer?.name ?? ''),
-    harmless(buyer?.email ?? ''),
-    tickets,
+    escapeFormula(buyer?.name ?? ''),
+    escapeFormula(buyer?.email ?? ''),
+    order.tickets,
     currency,
-    ...[order.totalMinor, refundedMinor, feeMinor, gstMinor, yoursMinor].map((minor) =>
-      inMajorUnits(minor, currency),
-    ),
-    provider ?? '',
-    providerPaymentId ?? '',
+    ...amounts.map((minor) => inMajorUnits(minor, currency)),
+    order.provider ?? '',
+    order.providerPaymentId ?? '',
     order.boxOffice?.paidBy ?? '',
   ]);
 };

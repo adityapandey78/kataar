@@ -9,7 +9,7 @@ import '@/common/components/messages.css';
 const SAID_MS = 2_000;
 
 /**
- * Copies `value` and says so for a moment. When the browser does not allow it, the value opens under the button, selected, to be copied by hand.
+ * Copies `value` and says so for a moment. A function is asked at the press: what the server drew does not know our address yet. When the browser does not allow it, the value opens under the button, selected, to be copied by hand.
  * `label` names it for those who do not see what it stands next to, and begins with the words on the button.
  */
 export const CopyButton = ({
@@ -17,7 +17,7 @@ export const CopyButton = ({
   label,
   children = 'Copy',
 }: {
-  value: string;
+  value: string | (() => string);
   label?: string;
   children?: string;
 }) => {
@@ -38,10 +38,12 @@ export const CopyButton = ({
     return () => clearTimeout(timer);
   }, [outcome, turn]);
 
+  const valueNow = () => (typeof value === 'string' ? value : value());
+
   const copy = async () => {
     try {
       // On an address without https there is no clipboard at all, which ends up below as well
-      await navigator.clipboard.writeText(value);
+      await navigator.clipboard.writeText(valueNow());
       say(COPY_RESULT.COPIED);
     } catch {
       say(COPY_RESULT.NOT_COPIED);
@@ -71,7 +73,7 @@ export const CopyButton = ({
       </TextButton>
       {outcome === COPY_RESULT.NOT_COPIED && (
         <CopyByHand
-          value={value}
+          value={valueNow()}
           button={button}
           onCopied={() => say(COPY_RESULT.COPIED)}
           onClose={() => say(null)}

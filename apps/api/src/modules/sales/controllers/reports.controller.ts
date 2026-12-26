@@ -22,12 +22,12 @@ export class ReportsController {
     @CurrentPrincipal() principal: Principal,
     @Query() query: ReportQueryDto,
   ): Promise<SalesReport> {
-    return this.reports.sales(principal, query);
+    return this.reports.loadSalesReport(principal, query);
   }
 
   @Get('till')
   till(@CurrentPrincipal() principal: Principal, @Query() query: TillQueryDto): Promise<TillView> {
-    return this.tills.view(principal, query);
+    return this.tills.loadTill(principal, query);
   }
 
   @Get('orders.csv')

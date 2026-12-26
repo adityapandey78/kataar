@@ -60,8 +60,8 @@ export class VideosService {
   async create(principal: Principal, input: NewVideoDto): Promise<NewVideo> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     await this.assertOn();
-    return this.expect(
-      await this.tenantDb.withTenant(principal.orgId, (tx) => this.place(tx, principal.orgId)),
+    return this.createUpload(
+      await this.tenantDb.withTenant(principal.orgId, (tx) => this.reserve(tx, principal.orgId)),
       input,
     );
   }
@@ -69,7 +69,9 @@ export class VideosService {
   async sent(principal: Principal, id: string): Promise<VideoFile> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     this.storage.assertOn();
-    return this.tenantDb.withTenant(principal.orgId, (tx) => this.arrived(tx, principal.orgId, id));
+    return this.tenantDb.withTenant(principal.orgId, (tx) =>
+      this.markArrived(tx, principal.orgId, id),
+    );
   }
 
   async get(principal: Principal, id: string): Promise<VideoFile> {
@@ -80,32 +82,32 @@ export class VideosService {
 
   // The rest is for other modules, which have checked who asks
 
-  place(tx: Tx, orgId: string): Promise<string> {
-    return this.files.place(tx, orgId, MEDIA_KIND.VIDEO);
+  reserve(tx: Tx, orgId: string): Promise<string> {
+    return this.files.reserve(tx, orgId, MEDIA_KIND.VIDEO);
   }
 
   /** What its sender is told about a place: the address to send the video to. */
-  async expect(id: string, { type, bytes }: NewVideoDto): Promise<NewVideo> {
+  async createUpload(id: string, { type, bytes }: NewVideoDto): Promise<NewVideo> {
     return {
       id,
       status: MEDIA_FILE_STATUS.WAITING,
       problem: null,
       video: null,
-      upload: await this.files.upload(MEDIA_KIND.VIDEO, id, type, bytes),
+      upload: await this.files.createUpload(MEDIA_KIND.VIDEO, id, type, bytes),
     };
   }
 
-  async arrived(tx: Tx, orgId: string, id: string): Promise<VideoFile> {
-    return this.told(await this.files.arrived(tx, orgId, MEDIA_KIND.VIDEO, id));
+  async markArrived(tx: Tx, orgId: string, id: string): Promise<VideoFile> {
+    return this.toVideoFile(await this.files.markArrived(tx, orgId, MEDIA_KIND.VIDEO, id));
   }
 
   async find(tx: Tx, id: string): Promise<VideoFile> {
-    return this.told(await this.files.find(tx, MEDIA_KIND.VIDEO, id));
+    return this.toVideoFile(await this.files.find(tx, MEDIA_KIND.VIDEO, id));
   }
 
   /** For somebody who is about to show it. */
-  async take(tx: Tx, id: string): Promise<void> {
-    await this.files.take(tx, MEDIA_KIND.VIDEO, id);
+  async takeReady(tx: Tx, id: string): Promise<void> {
+    await this.files.takeReady(tx, MEDIA_KIND.VIDEO, id);
   }
 
   letGo(tx: Tx, orgId: string, id: string): Promise<void> {
@@ -116,14 +118,14 @@ export class VideosService {
     return this.files.takeDown(tx, orgId, MEDIA_KIND.VIDEO, id);
   }
 
-  private told(file: MediaRow): VideoFile {
+  private toVideoFile(file: MediaRow): VideoFile {
     // `find` leaves out what is removed, and the worker writes only the problems of a video beside one
     const { id, status, problem } = file as MediaRow & Pick<VideoFile, 'status' | 'problem'>;
     return {
       id,
       status,
       problem,
-      video: status === MEDIA_FILE_STATUS.READY ? this.storage.video(file) : null,
+      video: status === MEDIA_FILE_STATUS.READY ? this.storage.toVideo(file) : null,
     };
   }
 }

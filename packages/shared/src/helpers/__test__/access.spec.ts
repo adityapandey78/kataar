@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ORG_ROLES, PERMISSIONS } from '../../constants/access.ts';
-import { can, isOrgRole } from '../access.ts';
+import { roleHasPermission, isOrgRole } from '../access.ts';
 
 describe('roles', () => {
   it('gives owners everything, and admins all but the say over where the money goes', () => {
-    expect(PERMISSIONS.filter((permission) => !can('owner', permission))).toEqual([]);
-    expect(PERMISSIONS.filter((permission) => !can('admin', permission))).toEqual([
+    expect(PERMISSIONS.filter((permission) => !roleHasPermission('owner', permission))).toEqual([]);
+    expect(PERMISSIONS.filter((permission) => !roleHasPermission('admin', permission))).toEqual([
       'payout_account.manage',
     ]);
   });
@@ -18,18 +18,21 @@ describe('roles', () => {
       'audit.read',
       'organization.update',
     ] as const) {
-      expect(ORG_ROLES.filter((role) => can(role, permission))).toEqual(['owner', 'admin']);
+      expect(ORG_ROLES.filter((role) => roleHasPermission(role, permission))).toEqual([
+        'owner',
+        'admin',
+      ]);
     }
   });
 
   it('keeps money away from those who run events, and events away from those who handle money', () => {
-    expect(ORG_ROLES.filter((role) => can(role, 'order.refund'))).toEqual([
+    expect(ORG_ROLES.filter((role) => roleHasPermission(role, 'order.refund'))).toEqual([
       'owner',
       'admin',
       'finance',
       'support',
     ]);
-    expect(ORG_ROLES.filter((role) => can(role, 'catalog.write'))).toEqual([
+    expect(ORG_ROLES.filter((role) => roleHasPermission(role, 'catalog.write'))).toEqual([
       'owner',
       'admin',
       'event_manager',
@@ -37,14 +40,14 @@ describe('roles', () => {
   });
 
   it('shows orders to those who help buyers or count money, and lets only those who run events sell', () => {
-    expect(ORG_ROLES.filter((role) => can(role, 'order.read'))).toEqual([
+    expect(ORG_ROLES.filter((role) => roleHasPermission(role, 'order.read'))).toEqual([
       'owner',
       'admin',
       'event_manager',
       'finance',
       'support',
     ]);
-    expect(ORG_ROLES.filter((role) => can(role, 'sale.operate'))).toEqual([
+    expect(ORG_ROLES.filter((role) => roleHasPermission(role, 'sale.operate'))).toEqual([
       'owner',
       'admin',
       'event_manager',

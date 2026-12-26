@@ -2,16 +2,15 @@ import { ORDER_ERROR, PAID_BY, type PaidBy } from '@kataar/shared';
 import { ConflictError } from '@/common/errors/domain-error.js';
 
 /** What the organizer took for places held at this price. A present costs nothing, and what costs nothing was not paid in cash. */
-export const takenFor = (
+export const boxOfficePayment = (
   heldMinor: number,
   paidBy: PaidBy | null,
 ): { totalMinor: number; paidBy: PaidBy | null } => {
-  if (paidBy === null) {
-    return { totalMinor: heldMinor, paidBy };
+  const wasFree = paidBy === PAID_BY.FREE || heldMinor === 0;
+  if (paidBy !== null && wasFree) {
+    return { totalMinor: 0, paidBy: PAID_BY.FREE };
   }
-  return paidBy === PAID_BY.FREE || heldMinor === 0
-    ? { totalMinor: 0, paidBy: PAID_BY.FREE }
-    : { totalMinor: heldMinor, paidBy };
+  return { totalMinor: heldMinor, paidBy };
 };
 
 /** Money that came through Kataar has to go back through it, and that is a refund. */

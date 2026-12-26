@@ -1,6 +1,6 @@
 import {
   categoryOfType,
-  distance,
+  matchRank,
   EVENT_TYPES,
   type EventCategory,
   type EventType,
@@ -78,8 +78,8 @@ export const typesFor = (typed: string): Option[] => {
   const found = CHOICES.map(({ option, phrases, category }) => ({
     option,
     far: Math.min(
-      ...phrases.map((phrase) => distance(phrase, wanted)),
-      distance(category, wanted) < Infinity ? BY_CATEGORY : Infinity,
+      ...phrases.map((phrase) => matchRank(phrase, wanted)),
+      matchRank(category, wanted) < Infinity ? BY_CATEGORY : Infinity,
     ),
   })).filter(({ far }) => far < Infinity);
   // Without a word they stay in the order of the categories

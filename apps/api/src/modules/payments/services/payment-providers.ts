@@ -12,7 +12,7 @@ export class PaymentProviders {
   private readonly enabled = new Map<PaymentProviderName, PaymentProvider>();
 
   /** Pays organizers. Null without Razorpay's credentials. */
-  readonly route: RazorpayRoute | null = null;
+  readonly razorpayRoute: RazorpayRoute | null = null;
 
   constructor(@Inject(ENV) env: Env) {
     if (env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET) {
@@ -25,7 +25,7 @@ export class PaymentProviders {
         PAYMENT_PROVIDER.RAZORPAY,
         new RazorpayProvider({ ...credentials, webhookSecret: env.RAZORPAY_WEBHOOK_SECRET }),
       );
-      this.route = new RazorpayRoute(credentials);
+      this.razorpayRoute = new RazorpayRoute(credentials);
     }
     if (env.STRIPE_SECRET_KEY && env.STRIPE_WEBHOOK_SECRET) {
       this.enabled.set(
@@ -43,7 +43,6 @@ export class PaymentProviders {
     return [...this.enabled.values()];
   }
 
-  /** The provider, if this deployment has credentials for it. */
   find(name: PaymentProviderName): PaymentProvider | undefined {
     return this.enabled.get(name);
   }

@@ -56,64 +56,55 @@ export const bookingFeePostings = (bookingFeeMinor: number): Posting[] => {
  * Undoes what a payment credited: every line is debited back, and the buyer's money becomes owed to them
  * (`refunds_payable`) until the gateway pays the refund out.
  */
-const owedBack = (postings: Posting[]): Posting[] =>
+const oweBack = (postings: Posting[]): Posting[] =>
   postings.map(({ account, amountMinor }) => ({
     account: account === LEDGER_ACCOUNT.GATEWAY_CLEARING ? LEDGER_ACCOUNT.REFUNDS_PAYABLE : account,
     amountMinor: -amountMinor,
   }));
 
 export const saleReversalPostings = (totalMinor: number, feeBps: number): Posting[] =>
-  owedBack(salePostings(totalMinor, feeBps));
+  oweBack(salePostings(totalMinor, feeBps));
 export const bookingFeeReversalPostings = (bookingFeeMinor: number): Posting[] =>
-  owedBack(bookingFeePostings(bookingFeeMinor));
+  oweBack(bookingFeePostings(bookingFeeMinor));
 
 /** A captured payment that cannot become a sale: the gateway holds it, and it is owed back to the buyer. */
-export const paymentToRefundPostings = (totalMinor: number): Posting[] => {
-  return [
-    { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: totalMinor },
-    { account: LEDGER_ACCOUNT.REFUNDS_PAYABLE, amountMinor: -totalMinor },
-  ];
-};
+export const paymentToRefundPostings = (totalMinor: number): Posting[] => [
+  { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: totalMinor },
+  { account: LEDGER_ACCOUNT.REFUNDS_PAYABLE, amountMinor: -totalMinor },
+];
 
 /** The gateway paid a refund out: nothing is owed to the buyer any more, and the gateway holds that much less. */
-export const refundPaidPostings = (totalMinor: number): Posting[] => {
-  return [
-    { account: LEDGER_ACCOUNT.REFUNDS_PAYABLE, amountMinor: totalMinor },
-    { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: -totalMinor },
-  ];
-};
+export const refundPaidPostings = (totalMinor: number): Posting[] => [
+  { account: LEDGER_ACCOUNT.REFUNDS_PAYABLE, amountMinor: totalMinor },
+  { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: -totalMinor },
+];
 
 /** The buyer's bank sent a refund back: the gateway holds the money again, and it is owed to the buyer again. */
-export const refundReturnedPostings = (totalMinor: number): Posting[] => {
-  return paymentToRefundPostings(totalMinor);
-};
+export const refundReturnedPostings = (totalMinor: number): Posting[] =>
+  paymentToRefundPostings(totalMinor);
 
 /** An organizer's share leaves for their bank account: we owe them less, and the gateway holds that much less. */
-export const payoutPostings = (amountMinor: number): Posting[] => {
-  return [
-    { account: LEDGER_ACCOUNT.ORGANIZER_PAYABLE, amountMinor },
-    { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: -amountMinor },
-  ];
-};
+export const payoutPostings = (amountMinor: number): Posting[] => [
+  { account: LEDGER_ACCOUNT.ORGANIZER_PAYABLE, amountMinor },
+  { account: LEDGER_ACCOUNT.GATEWAY_CLEARING, amountMinor: -amountMinor },
+];
 
 /** A payout did not leave: undoes `payoutPostings`. */
-export const payoutReturnedPostings = (amountMinor: number): Posting[] => {
-  return payoutPostings(amountMinor).map(({ account, amountMinor: minor }) => ({
+export const payoutReturnedPostings = (payoutMinor: number): Posting[] =>
+  payoutPostings(payoutMinor).map(({ account, amountMinor }) => ({
     account,
-    amountMinor: -minor,
+    amountMinor: -amountMinor,
   }));
-};
+
+const isWholeAmount = ({ amountMinor }: Posting): boolean =>
+  Number.isSafeInteger(amountMinor) && amountMinor !== 0;
 
 /** Throws unless the entry has at least two non-zero integer lines that sum to zero. A failure here is a bug. */
 export const assertBalanced = (postings: Posting[]): void => {
   if (postings.length < 2) {
     throw new Error('A journal entry needs at least two lines');
   }
-  if (
-    postings.some(
-      (posting) => !Number.isSafeInteger(posting.amountMinor) || posting.amountMinor === 0,
-    )
-  ) {
+  if (!postings.every(isWholeAmount)) {
     throw new Error('A journal entry line must be a non-zero whole amount');
   }
   const total = postings.reduce((sum, posting) => sum + BigInt(posting.amountMinor), 0n);

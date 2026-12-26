@@ -1,14 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { PLACES_LEFT_OPTIONS, type PlacesLeft } from '@kataar/shared';
-import { SharedAnswers } from '@/common/cache/shared-answers.js';
+import { InFlightLoads } from '@/common/cache/in-flight-loads.js';
 import { assertConnected, VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { takenPlaces } from '@/common/db/free-places.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Clock } from '@/common/types/clock.js';
-import { placesLeft } from '@/modules/discover/domain/places-left.js';
-import type { House } from '@/modules/discover/types/services.js';
+import { toPlacesLeft } from '@/modules/discover/domain/places-left.js';
+import type { EventCapacity } from '@/modules/discover/types/services.js';
 
 /** An event is counted at most about once in this time, however many people are looking. */
 const REMEMBER_SECONDS = 30;
@@ -20,7 +20,7 @@ const keyOf = (eventId: string) => `discover:left:${eventId}`;
  */
 @Injectable()
 export class PlacesLeftService {
-  private readonly counting = new SharedAnswers<PlacesLeft>();
+  private readonly counting = new InFlightLoads<PlacesLeft>();
 
   constructor(
     @Inject(CLOCK) private readonly clock: Clock,
@@ -28,63 +28,69 @@ export class PlacesLeftService {
     private readonly tenantDb: TenantDb,
   ) {}
 
-  async of(houses: House[]): Promise<Map<string, PlacesLeft>> {
-    if (houses.length === 0) {
+  async countPlacesLeft(events: EventCapacity[]): Promise<Map<string, PlacesLeft>> {
+    if (events.length === 0) {
       return new Map();
     }
-    const remembered = await this.unlessDown(() =>
-      this.valkey.mget(houses.map(({ id }) => keyOf(id))),
-    );
-    const left = new Map<string, PlacesLeft>();
-    houses.forEach(({ id }, i) => {
-      const word = PLACES_LEFT_OPTIONS.find((known) => known === remembered?.[i]);
-      if (word) {
-        left.set(id, word);
-      }
-    });
+    const placesLeft = await this.readRemembered(events.map(({ id }) => id));
+    const notRemembered = events.filter(({ id }) => !placesLeft.has(id));
 
     // One organization after another, so that one visitor never uses up the database connections
-    for (const [orgId, theirs] of Map.groupBy(
-      houses.filter(({ id }) => !left.has(id)),
-      (house) => house.orgId,
-    )) {
-      const words = await this.counting.of(
-        theirs.map(({ id }) => id),
+    for (const [orgId, ofOrg] of Map.groupBy(notRemembered, (event) => event.orgId)) {
+      const counted = await this.counting.of(
+        ofOrg.map(({ id }) => id),
         (ids) =>
-          this.count(
+          this.countInOrganization(
             orgId,
-            theirs.filter(({ id }) => ids.includes(id)),
+            ofOrg.filter(({ id }) => ids.includes(id)),
           ),
       );
-      for (const [id, word] of words) {
-        left.set(id, word);
+      for (const [id, left] of counted) {
+        placesLeft.set(id, left);
       }
     }
-    return left;
+    return placesLeft;
   }
 
-  private async count(orgId: string, houses: House[]): Promise<Map<string, PlacesLeft>> {
+  private async readRemembered(eventIds: string[]): Promise<Map<string, PlacesLeft>> {
+    const answers = await this.orNullWithoutValkey(() => this.valkey.mget(eventIds.map(keyOf)));
+    const remembered = new Map<string, PlacesLeft>();
+    eventIds.forEach((id, i) => {
+      const left = PLACES_LEFT_OPTIONS.find((option) => option === answers?.[i]);
+      if (left) {
+        remembered.set(id, left);
+      }
+    });
+    return remembered;
+  }
+
+  private async countInOrganization(
+    orgId: string,
+    events: EventCapacity[],
+  ): Promise<Map<string, PlacesLeft>> {
     const taken = await this.tenantDb.withTenant(orgId, (tx) =>
       takenPlaces(
         tx,
-        houses.map(({ id }) => id),
+        events.map(({ id }) => id),
         this.clock.now(),
       ),
     );
-    const words = new Map(
-      houses.map(({ id, capacity }) => [id, placesLeft(capacity, taken.get(id) ?? 0)]),
+    const placesLeft = new Map(
+      events.map(({ id, capacity }) => [id, toPlacesLeft(capacity, taken.get(id) ?? 0)]),
     );
-    for (const [id, word] of words) {
-      await this.unlessDown(() => this.valkey.set(keyOf(id), word, 'EX', REMEMBER_SECONDS));
+    for (const [id, left] of placesLeft) {
+      await this.orNullWithoutValkey(() =>
+        this.valkey.set(keyOf(id), left, 'EX', REMEMBER_SECONDS),
+      );
     }
-    return words;
+    return placesLeft;
   }
 
   /** Without a connection a command would wait for the next one, and Explore with it. */
-  private async unlessDown<T>(ask: () => Promise<T>): Promise<T | null> {
+  private async orNullWithoutValkey<T>(command: () => Promise<T>): Promise<T | null> {
     try {
       assertConnected(this.valkey);
-      return await ask();
+      return await command();
     } catch {
       return null;
     }

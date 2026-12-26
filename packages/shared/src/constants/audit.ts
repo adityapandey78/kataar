@@ -181,4 +181,3 @@ export const AUDIT_TARGET_TYPE = {
   WEBHOOK: 'webhook',
 } as const;
 export type AuditTargetType = ValueOf<typeof AUDIT_TARGET_TYPE>;
-export const AUDIT_TARGET_TYPES = valuesOf(AUDIT_TARGET_TYPE);

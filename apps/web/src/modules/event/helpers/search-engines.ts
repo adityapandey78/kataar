@@ -1,5 +1,5 @@
 import { parseAbsolute } from '@internationalized/date';
-import { batchNow, EVENT_STATUS, isBatchOpen } from '@kataar/shared';
+import { currentBatch, EVENT_STATUS, isBatchOpen } from '@kataar/shared';
 import { WEB_URL } from '@/common/constants/web-url';
 import { eventDays } from '@/common/helpers/event-days';
 import { formatFrom } from '@/common/helpers/format';
@@ -22,7 +22,7 @@ export const eventInOneLine = (event: EventDetails): string => {
 const byPrice = (sections: Section[]) => sections.toSorted((a, b) => a.priceMinor - b.priceMinor);
 
 const batchOf = ({ batches, now }: EventDetails, { ticketTypeId }: Section) =>
-  batchNow(
+  currentBatch(
     batches.filter((batch) => batch.ticketTypeId === ticketTypeId),
     new Date(now),
   );

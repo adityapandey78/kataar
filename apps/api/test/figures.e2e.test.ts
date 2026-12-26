@@ -37,7 +37,7 @@ describe("Kataar's own figures (e2e)", () => {
     const figures = () =>
       t.app
         .get(FiguresService, { strict: false })
-        .since(new Date(t.clock.now().getTime() - 28 * DAY_MS));
+        .loadSince(new Date(t.clock.now().getTime() - 28 * DAY_MS));
     const onSale = (change: object = {}) =>
       publishedEvent(
         organizer.api,
@@ -132,8 +132,8 @@ describe("Kataar's own figures (e2e)", () => {
           0,
         );
       }
-      await tally.write();
-      const before = await tally.since(t.clock.now());
+      await tally.flush();
+      const before = await tally.reportSince(t.clock.now());
 
       await ask({ q: 'Xylophone', city: 'Bangalore' });
       await ask({ city: 'bengaluru', q: 'the xylophone' });
@@ -141,11 +141,11 @@ describe("Kataar's own figures (e2e)", () => {
       await ask({}); // no question at all
       const { nextCursor } = await ask({ city, limit: '1' });
       await ask({ city, limit: '1', cursor: nextCursor! }); // the same search
-      await tally.write();
+      await tally.flush();
       await ask({ q: 'xylophone', city: 'Bengaluru' });
-      await tally.write();
+      await tally.flush();
 
-      const { asked, foundNothing, missing } = await tally.since(t.clock.now());
+      const { asked, foundNothing, missing } = await tally.reportSince(t.clock.now());
       expect([asked - before.asked, foundNothing - before.foundNothing]).toEqual([5, 4]);
       expect(missing).toContainEqual({ words: 'xylophone', city: 'Bengaluru', kind: '', times: 3 });
       expect(JSON.stringify(missing)).not.toContain('asha');
@@ -159,8 +159,8 @@ describe("Kataar's own figures (e2e)", () => {
         "insert into empty_searches (day, words, city, kind, times) values ($1, 'too old', '', '', 1), ($2, 'just in time', '', '', 1)",
         [dayBefore(91), dayBefore(89)],
       );
-      tally.note({ words: 'today', city: '', kind: '' }, 0);
-      await tally.write();
+      tally.record({ words: 'today', city: '', kind: '' }, 0);
+      await tally.flush();
       const kept = (await rows()).map(({ words }) => words);
       expect([
         kept.includes('too old'),
@@ -173,12 +173,12 @@ describe("Kataar's own figures (e2e)", () => {
       t.clock.advance(86_400);
       const day = indiaDay(t.clock.now());
       const today = async () => (await rows()).filter((row) => row.day === day);
-      const search = (words: string) => tally.note({ words, city: '', kind: '' }, 0);
+      const search = (words: string) => tally.record({ words, city: '', kind: '' }, 0);
 
       for (let n = 0; n < 250; n++) {
         search(`invented ${String(n).padStart(3, '0')}`);
       }
-      await tally.write();
+      await tally.flush();
       expect(await today()).toHaveLength(200);
 
       await ownerQuery(
@@ -188,7 +188,7 @@ describe("Kataar's own figures (e2e)", () => {
       for (const words of ['a new one', 'another new one', 'invented 007']) {
         search(words);
       }
-      await tally.write();
+      await tally.flush();
       const full = await today();
       expect(full).toHaveLength(2_000);
       expect(full.find(({ words }) => words === 'invented 007')?.times).toBe(2);
@@ -201,8 +201,8 @@ describe("Kataar's own figures (e2e)", () => {
       const { warn } = log;
       log.warn = (line) => void said.push(line);
       try {
-        tally.note({ words: 'a secret\u0000wish', city: '', kind: '' }, 0); // Postgres takes no such letter
-        await tally.write();
+        tally.record({ words: 'a secret\u0000wish', city: '', kind: '' }, 0); // Postgres takes no such letter
+        await tally.flush();
       } finally {
         log.warn = warn;
       }

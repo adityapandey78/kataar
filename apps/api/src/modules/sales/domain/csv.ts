@@ -5,7 +5,7 @@ export const CSV_START = '\uFEFF';
  * Someone else's words. A spreadsheet would run what starts like a formula, and in much of Europe it starts a new cell at
  * every semicolon, also at a tab.
  */
-export const harmless = (text: string): string => {
+export const escapeFormula = (text: string): string => {
   const oneCell = text.replaceAll(/[;\t\r\n]+/g, ' ');
   return /^\s*[=+\-@]/.test(oneCell) ? `'${oneCell}` : oneCell;
 };

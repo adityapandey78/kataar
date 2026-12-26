@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { subMilliseconds } from 'date-fns';
 import {
   and,
   asc,
@@ -17,8 +18,8 @@ import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND } from '@/common/constants/mails.js';
 import { isCancelled, isOver } from '@/common/db/event-times.js';
 import { vacanciesOf } from '@/common/db/free-places.js';
-import { stands, waiting } from '@/common/db/hold-size.js';
-import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { isSoldAndNotCancelled, isActiveHold } from '@/common/db/hold-size.js';
+import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import { bookings, events, holds, ticketWaits } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
@@ -56,14 +57,40 @@ export class PlacesBack {
   run(signal: AbortSignal): Promise<void> {
     return untilStopped(signal, this.logger, async () => {
       const started = performance.now();
-      await this.look(signal);
+      await this.checkWaitedEvents(signal);
       await pause(lookAgainIn(performance.now() - started), signal);
     });
   }
 
   /** `signal` ends it between two organizations or events. */
-  async look(signal?: AbortSignal): Promise<void> {
-    const waited = await this.tenantDb.asKataar(null, (tx) =>
+  async checkWaitedEvents(signal?: AbortSignal): Promise<void> {
+    const waitedEvents = await this.findWaitedEvents();
+    const stillWatched = new Map<string, Watch>();
+    for (const [orgId, itsEvents] of Map.groupBy(waitedEvents, (event) => event.orgId)) {
+      if (signal?.aborted) {
+        return;
+      }
+      const eventIds = itsEvents.filter((event) => event.isWaitedFor).map(({ eventId }) => eventId);
+      try {
+        const vacancies = await this.countVacancies(orgId, eventIds);
+        for (const [eventId, vacancy] of vacancies) {
+          if (signal?.aborted) {
+            return;
+          }
+          const watch = await this.checkEvent({ orgId, eventId }, vacancy);
+          if (watch) {
+            stillWatched.set(eventId, watch);
+          }
+        }
+      } catch (error) {
+        this.logFailure(`Organization ${orgId}`, error);
+      }
+    }
+    this.watched = stillWatched;
+  }
+
+  private findWaitedEvents() {
+    return this.tenantDb.asKataar(null, (tx) =>
       tx
         .select({
           orgId: ticketWaits.orgId,
@@ -73,52 +100,41 @@ export class PlacesBack {
         .from(ticketWaits)
         .groupBy(ticketWaits.orgId, ticketWaits.eventId),
     );
-    // The others do not wait for one that fails
-    const later = (what: string) => (error: unknown) =>
-      this.logger.error(`${what} is counted again later: ${describeError(error)}`);
-    const watched = new Map<string, Watch>();
-    for (const [orgId, theirs] of Map.groupBy(waited, (event) => event.orgId)) {
-      if (signal?.aborted) {
-        return;
-      }
-      try {
-        const vacancies = await this.count(
-          orgId,
-          theirs.filter(({ isWaitedFor }) => isWaitedFor).map(({ eventId }) => eventId),
-        );
-        for (const [eventId, { free, hasQueue }] of vacancies) {
-          if (signal?.aborted) {
-            return;
-          }
-          const now = this.clock.now();
-          const watch = keepWatch(this.watched.get(eventId) ?? null, free, now);
-          const places = restedPlaces(watch, now, hasQueue);
-          if (places > 0) {
-            await this.tenantDb
-              .asKataar(orgId, (tx) => this.tell(tx, { orgId, eventId }, places, now))
-              .catch(later(`Event ${eventId}`));
-          } else if (watch) {
-            watched.set(eventId, watch);
-          }
-        }
-      } catch (error) {
-        later(`Organization ${orgId}`)(error);
-      }
+  }
+
+  /** Tells people once its places have rested. Until then it answers what to keep watching. */
+  private async checkEvent(
+    event: { orgId: string; eventId: string },
+    { free, hasQueue }: Vacancy,
+  ): Promise<Watch | null> {
+    const now = this.clock.now();
+    const watch = keepWatch(this.watched.get(event.eventId) ?? null, free, now);
+    const places = restedPlaces(watch, now, hasQueue);
+    if (places === 0) {
+      return watch;
     }
-    this.watched = watched;
+    await this.tenantDb
+      .asKataar(event.orgId, (tx) => this.tellWaiting(tx, event, places, now))
+      .catch((error: unknown) => this.logFailure(`Event ${event.eventId}`, error));
+    return null;
+  }
+
+  /** The others do not wait for one that fails. */
+  private logFailure(what: string, error: unknown): void {
+    this.logger.error(`${what} is counted again later: ${describeError(error)}`);
   }
 
   /** Those of one organization that people could buy for, in one call. Whoever waited for one that is over or cancelled is let go. */
-  private count(orgId: string, eventIds: string[]): Promise<Map<string, Vacancy>> {
+  private countVacancies(orgId: string, eventIds: string[]): Promise<Map<string, Vacancy>> {
     return this.tenantDb.asKataar(orgId, async (tx) => {
       const now = this.clock.now();
-      const over = tx
+      const endedEvents = tx
         .select({ id: events.id })
         .from(events)
         .where(and(eq(events.orgId, orgId), or(isOver(now), isCancelled)));
       await tx
         .delete(ticketWaits)
-        .where(and(eq(ticketWaits.orgId, orgId), inArray(ticketWaits.eventId, over)));
+        .where(and(eq(ticketWaits.orgId, orgId), inArray(ticketWaits.eventId, endedEvents)));
       // Sales that are closed may open again, and then people still want to know
       const selling = new Map(
         [...(await vacanciesOf(tx, eventIds, now))].filter(([, { isSelling }]) => isSelling),
@@ -140,71 +156,85 @@ export class PlacesBack {
         and(
           inArray(ticketWaits.eventId, eventIds),
           eq(ticketWaits.waits, false),
-          lte(ticketWaits.toldAt, before(now, HEAD_START_MS)),
+          lte(ticketWaits.toldAt, subMilliseconds(now, HEAD_START_MS)),
         ),
       );
   }
 
   /** Who is told is written down with their mail, so a worker that stops halfway has told nobody, and a second one finds it done. */
-  private async tell(
+  private async tellWaiting(
     tx: Tx,
     { orgId, eventId }: { orgId: string; eventId: string },
     places: number,
     now: Date,
   ): Promise<void> {
-    await oneAtATime(tx, `waits:${eventId}`);
-    const theirs = tx
-      .select({ one: sql`1` })
-      .from(holds)
-      .leftJoin(bookings, eq(bookings.holdId, holds.id))
-      .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, ticketWaits.userId), stands));
-    await tx.delete(ticketWaits).where(and(eq(ticketWaits.eventId, eventId), exists(theirs)));
-
+    await lockUntilCommit(tx, `waits:${eventId}`);
+    await forgetBuyersWithTickets(tx, eventId);
     const toldJustNow = await tx.$count(
       ticketWaits,
-      and(eq(ticketWaits.eventId, eventId), gt(ticketWaits.toldAt, before(now, HEAD_START_MS))),
+      and(
+        eq(ticketWaits.eventId, eventId),
+        gt(ticketWaits.toldAt, subMilliseconds(now, HEAD_START_MS)),
+      ),
     );
-    const most = mayHear(places, toldJustNow);
-    if (most === 0) {
+    const limit = mayHear(places, toldJustNow);
+    const userIds = limit === 0 ? [] : await findNextWaiting(tx, eventId, limit, now);
+    if (userIds.length === 0) {
       return;
     }
-    const holding = tx
-      .select({ one: sql`1` })
-      .from(holds)
-      .where(and(eq(holds.eventId, eventId), eq(holds.buyerId, ticketWaits.userId), waiting(now)));
-    const next = await tx
-      .select({ userId: ticketWaits.userId })
-      .from(ticketWaits)
-      .where(
-        and(
-          eq(ticketWaits.eventId, eventId),
-          ticketWaits.waits,
-          not(ticketWaits.stopped),
-          or(isNull(ticketWaits.toldAt), lte(ticketWaits.toldAt, before(now, ONCE_IN_MS))),
-          notExists(holding),
-        ),
-      )
-      // Whoever never heard comes before whoever did, and each group in the order they asked
-      .orderBy(
-        sql`${ticketWaits.toldAt} nulls first`,
-        asc(ticketWaits.askedAt),
-        asc(ticketWaits.userId),
-      )
-      .limit(most);
-    if (next.length === 0) {
-      return;
-    }
-    const people = next.map(({ userId }) => userId);
     await tx
       .update(ticketWaits)
       .set({ waits: false, toldAt: now })
-      .where(and(eq(ticketWaits.eventId, eventId), inArray(ticketWaits.userId, people)));
+      .where(and(eq(ticketWaits.eventId, eventId), inArray(ticketWaits.userId, userIds)));
     await queueMail(
       tx,
       now,
-      ...people.map((userId) => ({ kind: MAIL_KIND.WAITER_PLACES_BACK, orgId, eventId, userId })),
+      ...userIds.map((userId) => ({ kind: MAIL_KIND.WAITER_PLACES_BACK, orgId, eventId, userId })),
     );
   }
 }
 
-const before = (now: Date, ms: number) => new Date(now.getTime() - ms);
+const forgetBuyersWithTickets = async (tx: Tx, eventId: string): Promise<void> => {
+  const theirTickets = tx
+    .select({ one: sql`1` })
+    .from(holds)
+    .leftJoin(bookings, eq(bookings.holdId, holds.id))
+    .where(
+      and(eq(holds.eventId, eventId), eq(holds.buyerId, ticketWaits.userId), isSoldAndNotCancelled),
+    );
+  await tx.delete(ticketWaits).where(and(eq(ticketWaits.eventId, eventId), exists(theirTickets)));
+};
+
+const findNextWaiting = async (
+  tx: Tx,
+  eventId: string,
+  limit: number,
+  now: Date,
+): Promise<string[]> => {
+  const theirOpenHolds = tx
+    .select({ one: sql`1` })
+    .from(holds)
+    .where(
+      and(eq(holds.eventId, eventId), eq(holds.buyerId, ticketWaits.userId), isActiveHold(now)),
+    );
+  const next = await tx
+    .select({ userId: ticketWaits.userId })
+    .from(ticketWaits)
+    .where(
+      and(
+        eq(ticketWaits.eventId, eventId),
+        ticketWaits.waits,
+        not(ticketWaits.stopped),
+        or(isNull(ticketWaits.toldAt), lte(ticketWaits.toldAt, subMilliseconds(now, ONCE_IN_MS))),
+        notExists(theirOpenHolds),
+      ),
+    )
+    // Whoever never heard comes before whoever did, and each group in the order they asked
+    .orderBy(
+      sql`${ticketWaits.toldAt} nulls first`,
+      asc(ticketWaits.askedAt),
+      asc(ticketWaits.userId),
+    )
+    .limit(limit);
+  return next.map(({ userId }) => userId);
+};

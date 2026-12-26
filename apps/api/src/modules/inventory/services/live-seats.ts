@@ -1,11 +1,12 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Redis } from 'ioredis';
+import { MINUTE_MS } from '@kataar/shared';
 import { VALKEY } from '@/common/cache/valkey.module.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { LIVE_SEAT_STATE, type LiveSeatState } from '@/modules/inventory/constants/inventory.js';
 
 /** Unwatched events drop out of Valkey after this long; watched ones are rebuilt far more often. */
-const TTL_MS = 60_000;
+const TTL_MS = MINUTE_MS;
 
 const seatsKey = (eventId: string) => `live:{${eventId}}:seats`;
 const changesKey = (eventId: string) => `live:{${eventId}}:changes`;

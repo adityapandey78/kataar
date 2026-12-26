@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placesLeft } from '@/modules/discover/domain/places-left.js';
+import { toPlacesLeft } from '@/modules/discover/domain/places-left.js';
 
 describe('placesLeft', () => {
   it.each([
@@ -10,6 +10,6 @@ describe('placesLeft', () => {
     [100, 100, 'none'],
     [1, 0, 'many'],
   ])('of %i places with %i taken says %s', (capacity, taken, expected) => {
-    expect(placesLeft(capacity, taken)).toBe(expected);
+    expect(toPlacesLeft(capacity, taken)).toBe(expected);
   });
 });

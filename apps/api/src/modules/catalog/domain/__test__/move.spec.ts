@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertCanMove,
-  assertInTime,
+  assertBuyersHearInTime,
   assertNotMovedTooOften,
-  movedTo,
-  reaching,
+  timesAfterMove,
+  extendPassTimes,
 } from '@/modules/catalog/domain/move.js';
 import { errorCode } from '@test/unit/domain-error.js';
 
@@ -19,9 +19,9 @@ const evening = {
   salesEndAt: null,
 };
 
-describe('movedTo', () => {
+describe('timesAfterMove', () => {
   it('takes the end and the doors along, by as much as the start', () => {
-    expect(movedTo(evening, { startsAt: at(17, '20:00') }, now)).toEqual({
+    expect(timesAfterMove(evening, { startsAt: at(17, '20:00') }, now)).toEqual({
       startsAt: at(17, '20:00'),
       endsAt: at(17, '23:00'),
       doorsAt: at(17, '19:00'),
@@ -29,13 +29,13 @@ describe('movedTo', () => {
       salesEndAt: null,
     });
     expect(
-      movedTo({ ...evening, endsAt: null, doorsAt: null }, { startsAt: at(17) }, now),
+      timesAfterMove({ ...evening, endsAt: null, doorsAt: null }, { startsAt: at(17) }, now),
     ).toMatchObject({ endsAt: null, doorsAt: null });
   });
 
   it('believes an end and doors that are said', () => {
     expect(
-      movedTo(
+      timesAfterMove(
         evening,
         { startsAt: at(17), endsAt: at(17, '21:00'), doorsAt: at(17, '19:00') },
         now,
@@ -44,15 +44,15 @@ describe('movedTo', () => {
   });
 
   it('says no doors any more when they are taken back', () => {
-    expect(movedTo(evening, { startsAt: at(17), doorsAt: null }, now).doorsAt).toBeNull();
+    expect(timesAfterMove(evening, { startsAt: at(17), doorsAt: null }, now).doorsAt).toBeNull();
   });
 
   it('ends sales as long before the start as they ended before, or with the event if they did', () => {
     expect(
-      movedTo({ ...evening, salesEndAt: at(8) }, { startsAt: at(17) }, now).salesEndAt,
+      timesAfterMove({ ...evening, salesEndAt: at(8) }, { startsAt: at(17) }, now).salesEndAt,
     ).toEqual(at(15));
     expect(
-      movedTo(
+      timesAfterMove(
         { ...evening, salesEndAt: evening.endsAt },
         { startsAt: at(17), endsAt: at(17, '23:30') },
         now,
@@ -62,7 +62,7 @@ describe('movedTo', () => {
 
   it('never lets sales go on after a shorter evening', () => {
     expect(
-      movedTo(
+      timesAfterMove(
         { ...evening, salesEndAt: at(10, '22:00') },
         { startsAt: at(17), endsAt: at(17, '20:30') },
         now,
@@ -71,14 +71,14 @@ describe('movedTo', () => {
   });
 
   it('ends sales now when the moment for it has passed by the new date', () => {
-    expect(movedTo({ ...evening, salesEndAt: at(7) }, { startsAt: at(3) }, now).salesEndAt).toEqual(
-      now,
-    );
+    expect(
+      timesAfterMove({ ...evening, salesEndAt: at(7) }, { startsAt: at(3) }, now).salesEndAt,
+    ).toEqual(now);
   });
 
   it('leaves the opening of sales where it is', () => {
     expect(
-      movedTo({ ...evening, salesOpenAt: at(2) }, { startsAt: at(17) }, now).salesOpenAt,
+      timesAfterMove({ ...evening, salesOpenAt: at(2) }, { startsAt: at(17) }, now).salesOpenAt,
     ).toEqual(at(2));
   });
 });
@@ -109,7 +109,8 @@ describe('assertCanMove', () => {
 });
 
 describe('assertInTime', () => {
-  const refusal = (after: Date) => errorCode(() => assertInTime(evening.startsAt, after, now));
+  const refusal = (after: Date) =>
+    errorCode(() => assertBuyersHearInTime(evening.startsAt, after, now));
 
   it('wants a day for whoever has to come earlier', () => {
     expect(refusal(new Date(now.getTime() + 24 * 3_600_000 - 1))).toBe('event.moved_too_soon');
@@ -117,7 +118,9 @@ describe('assertInTime', () => {
   });
 
   it('lets an evening with rain begin two hours later', () => {
-    expect(errorCode(() => assertInTime(at(1, '13:00'), at(1, '15:00'), now))).toBe('no-error');
+    expect(errorCode(() => assertBuyersHearInTime(at(1, '13:00'), at(1, '15:00'), now))).toBe(
+      'no-error',
+    );
   });
 });
 
@@ -146,34 +149,38 @@ describe('a pass whose date has moved', () => {
   const date = (day: number) => ({ ...evening, startsAt: at(day), endsAt: at(day, '22:30') });
 
   it('reaches to it, and never gets shorter', () => {
-    expect(reaching(pass, date(28))).toEqual({ ...pass, endsAt: at(28, '22:30') });
-    expect(reaching(pass, date(17))).toEqual(pass);
-    expect(reaching(pass, date(8))).toEqual({ ...pass, startsAt: at(8), doorsAt: at(8, '18:30') });
+    expect(extendPassTimes(pass, date(28))).toEqual({ ...pass, endsAt: at(28, '22:30') });
+    expect(extendPassTimes(pass, date(17))).toEqual(pass);
+    expect(extendPassTimes(pass, date(8))).toEqual({
+      ...pass,
+      startsAt: at(8),
+      doorsAt: at(8, '18:30'),
+    });
   });
 
   it('is over with its last date when nobody has said when it ends', () => {
     const open = { ...pass, endsAt: null };
-    expect(reaching(open, { ...date(17), endsAt: null }).endsAt).toEqual(at(17));
+    expect(extendPassTimes(open, { ...date(17), endsAt: null }).endsAt).toEqual(at(17));
     // It was to be over when it began, and now it begins before that
-    expect(reaching(open, { ...date(8), endsAt: null })).toMatchObject({
+    expect(extendPassTimes(open, { ...date(8), endsAt: null })).toMatchObject({
       startsAt: at(8),
       endsAt: at(10),
     });
-    expect(reaching(open, { ...date(10), endsAt: null })).toEqual(open);
+    expect(extendPassTimes(open, { ...date(10), endsAt: null })).toEqual(open);
   });
 
   it('is sold until its end if it was, and otherwise until the moment that was said', () => {
-    expect(reaching({ ...pass, salesEndAt: pass.endsAt }, date(28)).salesEndAt).toEqual(
+    expect(extendPassTimes({ ...pass, salesEndAt: pass.endsAt }, date(28)).salesEndAt).toEqual(
       at(28, '22:30'),
     );
-    expect(reaching({ ...pass, salesEndAt: at(12) }, date(28)).salesEndAt).toEqual(at(12));
+    expect(extendPassTimes({ ...pass, salesEndAt: at(12) }, date(28)).salesEndAt).toEqual(at(12));
   });
 
   it('cannot begin before its sales open, nor last longer than a year', () => {
-    expect(errorCode(() => reaching(pass, date(5)))).toBe('series.pass_cannot_follow');
+    expect(errorCode(() => extendPassTimes(pass, date(5)))).toBe('series.pass_cannot_follow');
     expect(
       errorCode(() =>
-        reaching(pass, {
+        extendPassTimes(pass, {
           ...evening,
           startsAt: new Date('2031-02-01T14:00:00.000Z'),
           endsAt: null,

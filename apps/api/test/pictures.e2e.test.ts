@@ -20,7 +20,7 @@ import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Db } from '@/common/types/db.js';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { FileQueue } from '@/worker/services/file-queue.js';
 import { PictureChecker } from '@/worker/services/picture-checker.js';
 import { eventually } from '@test/checkout-driver.js';
@@ -412,7 +412,7 @@ describe('pictures (e2e)', () => {
     for (const event of shown) {
       await publish(event.id);
     }
-    await t.app.get(RulingsService).takePoster(shown[0]!.id);
+    await t.app.get(ModerationService).takeDownPoster(shown[0]!.id);
     for (const event of shown) {
       expect(
         (await organizer.api('GET', `/v1/events/${event.id}`)).json<Json<EventSetup>>().poster,

@@ -17,7 +17,7 @@ import { DB } from '@/common/db/db.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Db } from '@/common/types/db.js';
-import { RulingsService } from '@/modules/catalog/services/rulings.service.js';
+import { ModerationService } from '@/modules/catalog/services/moderation.service.js';
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { FileQueue } from '@/worker/services/file-queue.js';
 import { VideoChecker } from '@/worker/services/video-checker.js';
@@ -472,7 +472,7 @@ describe('greetings of performers (e2e)', () => {
     const [forOver, forStopped] = [await askFor(over.id), await askFor(stopped.id)];
     const { id, upload } = (await expectVideo(forStopped.token)).json<Json<NewVideo>>();
     await put(upload);
-    await t.app.get(RulingsService).stop(stopped.id, 'We ask the venue.');
+    await t.app.get(ModerationService).stopSales(stopped.id, 'We ask the venue.');
     expect(said(await open(forStopped.token))).toEqual([422, 'greeting.event_off']);
     // Also not one that was on its way
     expect(said(await sayItIsSent(forStopped.token, id))).toEqual([422, 'greeting.event_off']);
@@ -481,7 +481,7 @@ describe('greetings of performers (e2e)', () => {
       'greeting.event_off',
     ]);
     // Until this is settled its organizer puts nothing else on sale
-    await t.app.get(RulingsService).lift(stopped.id);
+    await t.app.get(ModerationService).liftStop(stopped.id);
     expect((await open(forStopped.token)).statusCode).toBe(200);
     t.clock.advance(3 * DAY);
     expect(said(await open(forOver.token))).toEqual([422, 'greeting.event_over']);
@@ -931,7 +931,7 @@ describe('greetings of performers (e2e)', () => {
     const second = await greeted(asked.id, 'Ravi');
     await change(second.id, true);
     await force(second.fileId);
-    await t.app.get(RulingsService).takeVideo(other.id);
+    await t.app.get(ModerationService).takeDownVideo(other.id);
     expect([await videoOn(other.id), await shownOn(asked.id)]).toEqual([null, []]);
     t.clock.advance(3_660);
     expect(
@@ -1011,6 +1011,10 @@ describe('greetings of performers (e2e)', () => {
       }
     }
     expect(said(await expectVideo(third.token))).toEqual([429, 'rate_limited']);
+    // An hour, and not the minute that is counted everywhere else
+    expect(await t.app.get<Redis>(VALKEY).ttl('ratelimit:greeting:127.0.0.1')).toBeGreaterThan(
+      3000,
+    );
   });
 
   it('is turned away before anybody films one where videos are switched off', async () => {

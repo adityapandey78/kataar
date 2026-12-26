@@ -537,7 +537,7 @@ describe('checkout (e2e)', () => {
 
       it('is offered even if the database failed while the refusal was written down', async () => {
         const settle = vi
-          .spyOn(testApp.app.get(RefundsService), 'settle')
+          .spyOn(testApp.app.get(RefundsService), 'applyOutcome')
           .mockRejectedValueOnce(new Error('connection lost'));
         const { refundId } = await refusedRefund();
         expect(settle).toHaveBeenCalledTimes(2);
@@ -621,7 +621,7 @@ describe('checkout (e2e)', () => {
 
         await testApp.app
           .get(RefundsService)
-          .settle(
+          .applyOutcome(
             organizer.orgId,
             { refundId, attempt: 1 },
             'succeeded',
@@ -747,7 +747,7 @@ describe('checkout (e2e)', () => {
       const { checkout, paymentId } = await driver.soldCheckout('stripe');
       // What a crash between the refund request's commit and its workflow start leaves behind.
       await testApp.app.get(TenantDb).withTenant(organizer.orgId, (tx) =>
-        testApp.app.get(RefundsService).record(tx, {
+        testApp.app.get(RefundsService).recordRefund(tx, {
           orgId: organizer.orgId,
           checkoutId: checkout.id,
           provider: 'stripe',

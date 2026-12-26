@@ -15,7 +15,7 @@ const [, blue, , , , maroon, teal] = PALETTES;
 /** Some of the inks as a printer tries them on the edge of a sheet, before the poster is on it. */
 export const INK_STRIP = [blue.ground, blue.a, maroon.b, teal.ground, maroon.ground, maroon.paper];
 
-/** All dates of a series end in the same twelve digits (`idIn` in the API), so every page that knows one of them prints the poster of all. */
+/** All dates of a series end in the same twelve digits (`newIdInSeries` in the API), so every page that knows one of them prints the poster of all. */
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-(?<series>[\da-f]{12})$/i;
 const sheetOf = (seed: string) => UUID.exec(seed)?.groups?.series ?? seed;
 

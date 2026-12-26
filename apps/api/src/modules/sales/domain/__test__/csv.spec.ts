@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvLine, harmless, inMajorUnits, sheetTime } from '@/modules/sales/domain/csv.js';
+import { csvLine, escapeFormula, inMajorUnits, sheetTime } from '@/modules/sales/domain/csv.js';
 
 describe('the orders file', () => {
   it('quotes only what would break a line', () => {
@@ -11,16 +11,20 @@ describe('the orders file', () => {
   it.each(['=1+1', '+91 98', '-2', '@SUM(A1)', ' =1+1'])(
     'does not let %j run in a spreadsheet',
     (text) => {
-      expect(harmless(text)).toBe(`'${text}`);
+      expect(escapeFormula(text)).toBe(`'${text}`);
     },
   );
 
   it('starts no second cell where semicolons or tabs separate them', () => {
-    expect(['A;=1+1', '\t=1+1', 'A\r\n=1'].map(harmless)).toEqual(['A =1+1', "' =1+1", 'A =1']);
+    expect(['A;=1+1', '\t=1+1', 'A\r\n=1'].map(escapeFormula)).toEqual([
+      'A =1+1',
+      "' =1+1",
+      'A =1',
+    ]);
   });
 
   it('leaves names alone', () => {
-    expect(harmless('Anne-Marie = me@home')).toBe('Anne-Marie = me@home');
+    expect(escapeFormula('Anne-Marie = me@home')).toBe('Anne-Marie = me@home');
   });
 
   it('writes money and times the way a sheet reads them', () => {

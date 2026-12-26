@@ -2,13 +2,14 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { Logger } from '@nestjs/common';
+import { MINUTE_MS } from '@kataar/shared';
 import { ENVIRONMENT } from '@/common/constants/environment.js';
 import type { Env } from '@/config/env.js';
 import { runProgram } from '@/worker/helpers/run-program.js';
 import type { VideoTools } from '@/worker/types/helpers.js';
 
 /** Once, when the worker starts, which can be a busy moment. */
-const CHECK_MS = 60_000;
+const CHECK_MS = MINUTE_MS;
 
 /** The programs as they were set, or as the machine finds them. On a laptop without them, those of two packages that only development installs. */
 export const toolPaths = ({

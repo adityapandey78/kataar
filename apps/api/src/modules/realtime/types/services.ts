@@ -15,6 +15,6 @@ export interface Channel {
   state: AvailabilityState | null;
   timer: NodeJS.Timeout;
   ticks: number;
-  /** The tick in progress, so ticks never overlap and shutdown can wait for it. */
-  current: Promise<void> | null;
+  /** So that ticks never overlap and shutdown can wait for one. */
+  tickInProgress: Promise<void> | null;
 }

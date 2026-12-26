@@ -24,12 +24,12 @@ const TIMEOUT_MS = 30_000;
 /** For a video as it was sent, from the storage to the worker. */
 const VIDEO_TIMEOUT_MS = 180_000;
 /** A file never changes, so a browser keeps it. Whoever stands in front of the storage asks again every hour, so that a deleted one is gone there too. */
-const KEPT = 'public, max-age=31536000, s-maxage=3600, immutable';
+const CACHE_FOR_GOOD = 'public, max-age=31536000, s-maxage=3600, immutable';
 
 export const VIDEO_FILE = 'video.mp4';
 export const STILL_FILE = 'still.webp';
 /** Every file one of them can have. */
-const PUBLISHED: Readonly<Record<MediaKind, readonly string[]>> = {
+const PUBLISHED_FILES: Readonly<Record<MediaKind, readonly string[]>> = {
   [MEDIA_KIND.PICTURE]: PICTURE_FILES,
   [MEDIA_KIND.VIDEO]: [VIDEO_FILE, STILL_FILE],
 };
@@ -68,7 +68,7 @@ export class MediaStorage {
   }
 
   assertOn(): void {
-    this.connected();
+    this.requireConnection();
   }
 
   /** Where a browser sends a file by itself. The signature covers its type and its size, so the storage takes that one file and no other. */
@@ -78,7 +78,7 @@ export class MediaStorage {
     type: string,
     bytes: number,
   ): Promise<{ url: string; headers: Record<string, string> }> {
-    const { client, uploads } = this.connected();
+    const { client, uploads } = this.requireConnection();
     const headers = { 'content-type': type };
     const signed = await client.sign(`${uploads}/${id}?X-Amz-Expires=${UPLOAD_SECONDS[kind]}`, {
       method: 'PUT',
@@ -90,7 +90,7 @@ export class MediaStorage {
 
   /** Null when nothing was sent, or more than the signed address takes. */
   async readUpload(id: string): Promise<Uint8Array | null> {
-    const response = await this.ask('GET', `${this.connected().uploads}/${id}`);
+    const response = await this.request('GET', `${this.requireConnection().uploads}/${id}`);
     // A sender can add that the file is packed, and `fetch` would unpack a few megabytes to a thousand times as many
     if (response.ok && !response.headers.has('content-encoding')) {
       return readUpTo(response, MAX_PICTURE_BYTES);
@@ -101,9 +101,9 @@ export class MediaStorage {
 
   /** A video goes to a file on this machine, because it is too large to hold. False when nothing was sent, or more than the signed address takes. */
   async saveUpload(id: string, path: string, signal: AbortSignal): Promise<boolean> {
-    const response = await this.ask(
+    const response = await this.request(
       'GET',
-      `${this.connected().uploads}/${id}`,
+      `${this.requireConnection().uploads}/${id}`,
       { signal },
       VIDEO_TIMEOUT_MS,
     );
@@ -117,25 +117,25 @@ export class MediaStorage {
   }
 
   async publish(folder: string, file: string, type: string, body: Uint8Array): Promise<void> {
-    await this.ask('PUT', `${this.connected().published}/${folder}/${file}`, {
+    await this.request('PUT', `${this.requireConnection().published}/${folder}/${file}`, {
       body: new Uint8Array(body),
-      headers: { 'content-type': type, 'cache-control': KEPT },
+      headers: { 'content-type': type, 'cache-control': CACHE_FOR_GOOD },
     });
   }
 
   async removeUpload(id: string): Promise<void> {
-    await this.ask('DELETE', `${this.connected().uploads}/${id}`);
+    await this.request('DELETE', `${this.requireConnection().uploads}/${id}`);
   }
 
   /** Everything there may be of it. What is not there is no mistake. */
   async removePublished(kind: MediaKind, folder: string): Promise<void> {
-    for (const file of PUBLISHED[kind]) {
-      await this.ask('DELETE', `${this.connected().published}/${folder}/${file}`);
+    for (const file of PUBLISHED_FILES[kind]) {
+      await this.request('DELETE', `${this.requireConnection().published}/${folder}/${file}`);
     }
   }
 
   /** The addresses of a picture that is ready, or null without one. With the storage turned off nobody has a picture. */
-  picture({
+  toPicture({
     id,
     width,
     height,
@@ -158,7 +158,7 @@ export class MediaStorage {
   }
 
   /** The same for a video, whose folder is not called like its id. */
-  video({
+  toVideo({
     id,
     publishedAs,
     width,
@@ -188,15 +188,15 @@ export class MediaStorage {
   }
 
   /** With what is said in it. */
-  shownVideo({
+  toShownVideo({
     words,
     ...video
-  }: Parameters<MediaStorage['video']>[0] & { words: string | null }): ShownVideo | null {
-    const found = this.video(video);
+  }: Parameters<MediaStorage['toVideo']>[0] & { words: string | null }): ShownVideo | null {
+    const found = this.toVideo(video);
     return found && { ...found, words };
   }
 
-  private connected(): Connection {
+  private requireConnection(): Connection {
     if (!this.connection) {
       throw new UnavailableError(
         MEDIA_ERROR.OFF,
@@ -207,14 +207,14 @@ export class MediaStorage {
   }
 
   /** Answers 404 as well, which means that there is no such file. */
-  private async ask(
+  private async request(
     method: string,
     url: string,
     { signal, ...init }: RequestInit = {},
     timeoutMs = TIMEOUT_MS,
   ): Promise<Response> {
     const limit = AbortSignal.timeout(timeoutMs);
-    const response = await this.connected().client.fetch(url, {
+    const response = await this.requireConnection().client.fetch(url, {
       ...init,
       method,
       signal: signal ? AbortSignal.any([signal, limit]) : limit,

@@ -52,15 +52,16 @@ const ID_FIELDS = ['id', 'invitationId', 'memberId', 'organizationId', 'memberId
 const ID_OR_EMAIL = 'memberIdOrEmail';
 
 /** The first id sent to one of the routes above that is none: half an invitation link, say. The library would hand it to Postgres, which fails on it. */
-export const brokenIdIn = (sent: Record<string, unknown>): string | undefined => {
-  return ID_FIELDS.find((field) => {
+export const findBrokenId = (sent: Record<string, unknown>): string | undefined =>
+  ID_FIELDS.find((field) => {
     const value = sent[field];
-    if (typeof value !== 'string' || isUUID(value)) {
+    // The route's own validation refuses what is no text
+    if (typeof value !== 'string') {
       return false;
-    } // the route's own validation refuses what is no text
-    return field !== ID_OR_EMAIL || !value.includes('@');
+    }
+    const isEmail = field === ID_OR_EMAIL && value.includes('@');
+    return !isEmail && !isUUID(value);
   });
-};
 
 /** Routes that mail the address in their body, so anyone can make us write to anyone. */
 export const MAILING_ROUTES: ReadonlySet<string> = new Set([

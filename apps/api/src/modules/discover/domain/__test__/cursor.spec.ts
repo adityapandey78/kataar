@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readCursor, writeCursor } from '@/modules/discover/domain/cursor.js';
-import type { Place } from '@/modules/discover/types/domain.js';
+import type { CursorPosition } from '@/modules/discover/types/domain.js';
 
-const place: Place = {
+const place: CursorPosition = {
   now: new Date(1_800_000_000_000),
   value: 49_900,
   startsAt: new Date(1_800_100_000_000),

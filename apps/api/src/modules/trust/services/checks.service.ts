@@ -23,14 +23,14 @@ export class ChecksService {
   ) {}
 
   /** For an event that wants to be on Explore. Only the first one of an organizer asks. */
-  async ask(tx: Tx, orgId: string, eventId: string): Promise<void> {
+  async requestCheck(tx: Tx, orgId: string, eventId: string): Promise<void> {
     const now = this.clock.now();
-    const [asked] = await tx
+    const [firstRequest] = await tx
       .insert(organizerChecks)
       .values({ orgId, askedAt: now })
       .onConflictDoNothing()
       .returning();
-    if (asked) {
+    if (firstRequest) {
       await queueMail(
         tx,
         now,
@@ -43,20 +43,15 @@ export class ChecksService {
   /** Said again, it changes nothing and nobody hears of it twice. */
   decide(orgId: string, decision: Decision): Promise<void> {
     const now = this.clock.now();
+    const isApproved = decision.state === ORGANIZER_CHECK_STATE.APPROVED;
+    const reason = decision.state === ORGANIZER_CHECK_STATE.NOT_YET ? decision.reason : null;
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const reason = decision.state === ORGANIZER_CHECK_STATE.NOT_YET ? decision.reason : null;
       const [before] = await tx.select().from(organizerChecks).for('update');
       if (before?.state === decision.state && before.reason === reason) {
         return;
       }
-      if (
-        decision.state === ORGANIZER_CHECK_STATE.APPROVED &&
-        (await tx.$count(organizerProfiles)) === 0
-      ) {
-        throw new DomainError(
-          CHECK_ERROR.NO_PROFILE,
-          'This organizer has not said who they are, and buyers have to be told. Ask them to fill in "Who sells" in their settings first.',
-        );
+      if (isApproved) {
+        await assertHasProfile(tx);
       }
       const decided = { state: decision.state, reason, decidedAt: now };
       await tx
@@ -65,25 +60,21 @@ export class ChecksService {
         .onConflictDoUpdate({ target: organizerChecks.orgId, set: decided });
       await this.audit.record(tx, orgId, {
         actor: { type: AUDIT_ACTOR_TYPE.SYSTEM },
-        action:
-          decision.state === ORGANIZER_CHECK_STATE.APPROVED
-            ? AUDIT_ACTION.ORGANIZATION_CHECKED
-            : AUDIT_ACTION.ORGANIZATION_CHECK_OPEN,
+        action: isApproved
+          ? AUDIT_ACTION.ORGANIZATION_CHECKED
+          : AUDIT_ACTION.ORGANIZATION_CHECK_OPEN,
         target: { type: AUDIT_TARGET_TYPE.ORGANIZATION, id: orgId },
         ...(reason !== null && { metadata: { reason } }),
       });
       await queueMail(tx, now, {
-        kind:
-          decision.state === ORGANIZER_CHECK_STATE.APPROVED
-            ? MAIL_KIND.STORE_APPROVED
-            : MAIL_KIND.STORE_NOT_YET,
+        kind: isApproved ? MAIL_KIND.STORE_APPROVED : MAIL_KIND.STORE_NOT_YET,
         orgId,
       });
     });
   }
 
-  /** Who waits for an answer, the longest first. */
-  waiting(): Promise<{ orgId: string; askedAt: Date }[]> {
+  /** Who has waited longest comes first. */
+  listWaiting(): Promise<{ orgId: string; askedAt: Date }[]> {
     return this.tenantDb.asOperator((tx) =>
       tx
         .select({ orgId: organizerChecks.orgId, askedAt: organizerChecks.askedAt })
@@ -93,3 +84,12 @@ export class ChecksService {
     );
   }
 }
+
+const assertHasProfile = async (tx: Tx): Promise<void> => {
+  if ((await tx.$count(organizerProfiles)) === 0) {
+    throw new DomainError(
+      CHECK_ERROR.NO_PROFILE,
+      'This organizer has not said who they are, and buyers have to be told. Ask them to fill in "Who sells" in their settings first.',
+    );
+  }
+};

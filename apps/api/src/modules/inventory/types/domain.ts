@@ -1,6 +1,6 @@
-import type { BatchTimes as Times, PriceChange } from '@kataar/shared';
+import type { BatchChange, BatchTimes, PriceChange, TicketBatch } from '@kataar/shared';
 
-export interface BatchTimes {
+export interface BatchSchedule {
   /** Null: as soon as the one before is over. */
   opensAt: Date | null;
   /** Null for the last one. */
@@ -9,7 +9,7 @@ export interface BatchTimes {
   fullAt: Date | null;
 }
 
-export interface Batch extends BatchTimes {
+export interface Batch extends BatchSchedule {
   id: string;
   name: string;
   priceMinor: number;
@@ -22,13 +22,15 @@ export interface Batch extends BatchTimes {
   isHeld: boolean;
 }
 
-export type OverBatch = PriceChange['over'][number];
+export type SkippedBatch = PriceChange['over'][number];
 
-export interface SoldBatch extends Times {
+export interface SoldBatch extends BatchTimes {
   isTaken: boolean;
   /** Somebody has it from online, and not only from the door. */
   hasBuyers: boolean;
 }
+
+export type ChangeableBatch = TicketBatch & { mayChange: BatchChange };
 
 export interface BucketAvailability {
   bucketId: string;
@@ -40,7 +42,6 @@ export interface BucketAllocation {
   quantity: number;
 }
 
-/** What a buyer has done at one event so far. */
 export interface BuyerRecord {
   /** Bought and not given back. */
   tickets: number;
@@ -88,12 +89,12 @@ export interface TypeLine extends PriceLine {
 }
 
 /** A time in which at least one ticket type is on sale. In milliseconds: the first can begin before all time, and the last has no end. */
-export interface Stretch {
+export interface SalesWindow {
   from: number;
   to: number;
 }
 
-export interface CountedBatch extends BatchTimes {
+export interface CountedBatch extends BatchSchedule {
   /** Somebody holds tickets of it, which can come back. Asked only of one that is full. */
   isHeld: boolean;
 }

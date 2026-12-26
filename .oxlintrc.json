@@ -81,6 +81,25 @@
       }
     },
     {
+      "files": ["apps/api/src/**", "apps/gate/src/**", "packages/*/src/**"],
+      "rules": {
+        "max-lines-per-function": [
+          "error",
+          { "max": 70, "skipBlankLines": true, "skipComments": true }
+        ]
+      }
+    },
+    {
+      "files": [
+        "**/__test__/**",
+        "apps/api/src/common/db/schema/**",
+        "packages/sdk/src/generated.ts"
+      ],
+      "rules": {
+        "max-lines-per-function": "off"
+      }
+    },
+    {
       "files": ["apps/api/src/common/http/uuid.pipe.ts"],
       "rules": {
         "no-restricted-imports": "off"

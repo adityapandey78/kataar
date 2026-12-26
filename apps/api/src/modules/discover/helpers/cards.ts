@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { asBuyerPays, type DiscoveredEvent, EVENT_STATUS, outingLevelOf } from '@kataar/shared';
+import { toBuyerPrice, type DiscoveredEvent, EVENT_STATUS, outingLevelOf } from '@kataar/shared';
 import { openingAhead } from '@/common/db/event-times.js';
 import { cheapestNow, nextTicketsAt } from '@/common/db/on-sale-now.js';
 import {
@@ -11,7 +11,7 @@ import {
   venues,
 } from '@/common/db/schema/index.js';
 import type { MediaStorage } from '@/common/storage/media-storage.js';
-import type { Counted, Row } from '@/modules/discover/types/helpers.js';
+import type { CardAvailability, CardRow } from '@/modules/discover/types/helpers.js';
 
 // One currency per event, so its smallest is simply its currency
 const currency = sql<string>`(select min(${ticketTypes.currency}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
@@ -39,7 +39,7 @@ export const cardColumns = (now: Date) => ({
 });
 
 /** Only what a card needs, whatever else was asked for. */
-export const asCard = (
+export const toCard = (
   {
     id,
     name,
@@ -56,13 +56,13 @@ export const asCard = (
     venue,
     cheapest: price,
     store,
-  }: Row,
-  { left, series }: Pick<Counted, 'left' | 'series'>,
+  }: CardRow,
+  { left, series }: Pick<CardAvailability, 'left' | 'series'>,
   storage: MediaStorage,
 ): DiscoveredEvent => ({
   id,
   name,
-  poster: storage.picture(poster),
+  poster: storage.toPicture(poster),
   startsAt,
   endsAt,
   status,
@@ -73,7 +73,7 @@ export const asCard = (
   salesOpenAt,
   nextTicketsAt: next,
   venue,
-  cheapest: { ...price, priceMinor: asBuyerPays(price.priceMinor).priceMinor },
+  cheapest: { ...price, priceMinor: toBuyerPrice(price.priceMinor).priceMinor },
   store,
   left,
   series,

@@ -1,24 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, isNotNull, isNull, ne, not, sql } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import {
   type AddedDates,
   AUDIT_ACTION,
   EVENT_STATUS,
   type EventSetup,
   PERMISSION,
-  type PublicEventStatus,
-  salesEndOf,
 } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { oneRow } from '@/common/db/db.js';
-import { isOver } from '@/common/db/event-times.js';
-import {
-  events,
-  eventSections,
-  placesOf,
-  ticketTypes,
-  venueSections,
-} from '@/common/db/schema/index.js';
+import { events, ticketTypes } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
@@ -27,58 +18,52 @@ import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import {
   assertBatchesFit,
-  assertFewerThanPlaces,
-  validateBatches,
+  assertPlacesLeftForLastBatch,
 } from '@/modules/catalog/domain/batches.js';
 import {
-  agesOf,
-  assertCanChange,
-  assertGuessFits,
-  assertNeverOnSale,
-  assertNoneStopped,
-  assertNotOpened,
-  assertNotStopped,
-  assertOpensInFuture,
-  assertPublished,
-  assertStillToCome,
-  assertTimesFit,
-  assertUnchanged,
-  classify,
-  limited,
-  nextStatusOnPublish,
-  validateEventSettings,
+  resolveSectionLimits,
   validateTicketTypes,
-} from '@/modules/catalog/domain/event-rules.js';
+} from '@/modules/catalog/domain/event-sections.js';
 import {
-  alongWith,
-  assertFitInOneGo,
-  assertHasDates,
+  assertIsDraft,
+  assertIsLatestVersion,
+  assertNeverOnSale,
+} from '@/modules/catalog/domain/event-state.js';
+import { assertDraftTimesFit } from '@/modules/catalog/domain/event-times.js';
+import {
   assertIsDate,
-  assertPassFits,
-  assertPassKeepsDates,
-  isSameTime,
+  assertIsInSeries,
+  assertPassKeepsADate,
+  isSameTimeOfDay,
+  shiftWithSeries,
 } from '@/modules/catalog/domain/series.js';
-import type { ChangeEventDto, ChangeOpeningDto } from '@/modules/catalog/dto/change-event.dto.js';
+import type { ChangeEventDto } from '@/modules/catalog/dto/change-event.dto.js';
 import type {
   CreateEventDto,
   EventDateDto,
   EventDto,
 } from '@/modules/catalog/dto/create-event.dto.js';
-import { saidIn } from '@/modules/catalog/dto/visit.dto.js';
-import { batchesFrom } from '@/modules/catalog/services/batches.service.js';
+import {
+  toBatches,
+  toEventColumns,
+  toTimesOfNewDate,
+} from '@/modules/catalog/helpers/event-columns.js';
+import { isMediaChoice } from '@/modules/catalog/helpers/media-choice.js';
+import { copyPrices, insertPrices } from '@/modules/catalog/repositories/event-prices.js';
+import {
+  findOthersNotCancelled,
+  insertDrafts,
+  newIdInSeries,
+} from '@/modules/catalog/repositories/series.js';
+import { findVenue } from '@/modules/catalog/repositories/venues.js';
 import { EventVideosService } from '@/modules/catalog/services/event-videos.service.js';
 import { PeopleService } from '@/modules/catalog/services/people.service.js';
 import { PostersService } from '@/modules/catalog/services/posters.service.js';
 import { SetupsService } from '@/modules/catalog/services/setups.service.js';
-import { findVenue } from '@/modules/catalog/services/venues.service.js';
-import type { EventTimes, SectionLimit, SharedSection } from '@/modules/catalog/types/domain.js';
-import type { WhichDates } from '@/modules/catalog/types/services.js';
-import { InventoryService } from '@/modules/inventory/services/inventory.service.js';
-import { copyBatches, insertBatches } from '@/modules/inventory/services/set-batches.js';
-import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
-import { ChecksService } from '@/modules/trust/services/checks.service.js';
+import type { EventTimes } from '@/modules/catalog/types/domain.js';
+import type { EventColumns, WhichDates } from '@/modules/catalog/types/services.js';
 
-/** From a draft to the end of its sales. What is only said about an event is `DetailsService`'s. */
+/** Drafts: made, changed, copied to more dates and deleted. `EventSalesService` puts them on sale, and `DetailsService` changes what is only said about an event. */
 @Injectable()
 export class EventsService {
   constructor(
@@ -87,100 +72,79 @@ export class EventsService {
     private readonly posters: PostersService,
     private readonly videos: EventVideosService,
     private readonly people: PeopleService,
-    private readonly inventory: InventoryService,
-    private readonly rooms: RoomsService,
-    private readonly checks: ChecksService,
     private readonly storage: MediaStorage,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
+  get(orgId: string, eventId: string): Promise<EventSetup> {
+    return this.tenantDb.withTenant(orgId, (tx) => this.setups.find(tx, eventId));
+  }
+
   create(principal: Principal, input: CreateEventDto): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const fields = this.checked(input);
+    const columns = toEventColumns(input, this.clock.now());
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const seriesId = input.passFor === undefined ? null : await this.seriesOf(tx, input.passFor);
-      const { limits, capacity } = await checkPricing(tx, input, fields, this.clock.now());
-      const poster = await this.posters.columnsFor(tx, input.posterId ?? null);
-      const video = await this.videos.columnsFor(
+      const passColumns = await this.findPassColumns(tx, input.passFor);
+      const { limits, capacity } = await checkPrices(tx, input, columns, this.clock.now());
+      const poster = await this.posters.takeColumns(tx, input.posterId ?? null);
+      const video = await this.videos.takeColumns(
         tx,
         input.videoId ?? null,
         input.videoWords ?? null,
       );
-      const ofSeries = seriesId === null ? {} : { id: idIn(seriesId), seriesId, isPass: true };
-      const { id } = oneRow(
+      const { id: eventId } = oneRow(
         await tx
           .insert(events)
-          .values({ orgId, ...fields, ...poster, ...video, capacity, ...ofSeries })
+          .values({ orgId, ...columns, ...poster, ...video, capacity, ...passColumns })
           .returning({ id: events.id }),
       );
-      await priceSections(tx, orgId, id, input.ticketTypes, limits);
-      await this.people.replace(tx, principal, [id], input);
-      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_CREATED, id);
+      await insertPrices(tx, { orgId, eventId }, input.ticketTypes, limits);
+      await this.people.replace(tx, principal, [eventId], input);
+      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_CREATED, eventId);
       if (input.moreDates?.length) {
-        await this.add(tx, principal, id, input.moreDates);
+        await this.insertDates(tx, principal, eventId, input.moreDates);
       }
-      return this.setups.find(tx, id);
+      return this.setups.find(tx, eventId);
     });
   }
 
-  /** Replaces a draft with what is sent, prices included. `which` also changes the other drafts of its series: each keeps its day. */
+  /** Replaces a draft with what is sent, prices included. `scope` can also change the other drafts of its series: each keeps its day. */
   change(
     principal: Principal,
     eventId: string,
     input: ChangeEventDto,
-    which: WhichDates,
+    scope: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt, ...fields } = this.checked(input);
+    const columns = toEventColumns(input, this.clock.now());
     const { orgId } = principal;
 
     return this.tenantDb.withTenant(orgId, async (tx) => {
-      const { event, others } = await this.setups.lock(tx, eventId, which);
-      assertCanChange(event.status);
-      assertUnchanged(event.version, input.version);
-      const times = { startsAt, endsAt, doorsAt, salesOpenAt, salesEndAt };
-      const { limits, capacity, timezone } = await checkPricing(tx, input, times, this.clock.now());
-      const drafts = others.filter(({ status }) => status === EVENT_STATUS.DRAFT);
-      for (const one of [event, ...drafts]) {
-        const its = one === event ? times : alongWith(one, event, times, timezone);
-        // Whoever keeps the end keeps what is known of it
-        const endIsGuess = isSameTime(one, event)
-          ? fields.endIsGuess && its.endsAt !== null
-          : one.endIsGuess;
-        if (one !== event) {
-          this.checkTimes(its, endIsGuess);
-        }
-        // Left out by whoever does not know of it, it stays as it is: a private event does not get on Explore by that
-        await tx
-          .update(events)
-          .set({
-            ...fields,
-            ...its,
-            endIsGuess,
-            capacity,
-            onExplore: input.onExplore ?? one.onExplore,
-          })
-          .where(eq(events.id, one.id));
-        // With the storage off a form sees no poster and no video. What it sends back is not a wish to take them off
-        if (input.posterId !== undefined && (input.posterId !== null || this.storage.isOn)) {
-          await this.posters.replace(tx, orgId, one.id, input.posterId);
-        }
-        if (input.videoId !== undefined && (input.videoId !== null || this.storage.isOn)) {
-          await this.videos.replace(tx, orgId, one.id, input.videoId, input.videoWords ?? null);
-        }
-        await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_UPDATED, one.id);
+      const { event, others } = await this.setups.lock(tx, eventId, scope);
+      assertIsDraft(event.status);
+      assertIsLatestVersion(event.version, input.version);
+      const prices = await checkPrices(tx, input, columns, this.clock.now());
+      const { limits, capacity, timezone } = prices;
+
+      await this.updateDraft(tx, principal, event, input, { ...columns, capacity });
+      const otherDrafts = others.filter(({ status }) => status === EVENT_STATUS.DRAFT);
+      for (const draft of otherDrafts) {
+        const times = this.timesOfOtherDraft(draft, event, columns, timezone);
+        await this.updateDraft(tx, principal, draft, input, { ...columns, ...times, capacity });
       }
-      const along = drafts.map(({ id }) => id);
+
+      const otherIds = otherDrafts.map(({ id }) => id);
+      const changedIds = [eventId, ...otherIds];
       // Takes the sections' prices with them
-      await tx.delete(ticketTypes).where(inArray(ticketTypes.eventId, [eventId, ...along]));
-      await priceSections(tx, orgId, eventId, input.ticketTypes, limits);
-      await copyPrices(tx, eventId, along);
-      await this.people.replace(tx, principal, [eventId, ...along], input);
-      await this.setups.checkDates(tx, event.seriesId);
+      await tx.delete(ticketTypes).where(inArray(ticketTypes.eventId, changedIds));
+      await insertPrices(tx, { orgId, eventId }, input.ticketTypes, limits);
+      await copyPrices(tx, eventId, otherIds);
+      await this.people.replace(tx, principal, changedIds, input);
+      await this.setups.assertSeriesDatesFit(tx, event.seriesId);
       if (input.moreDates?.length) {
-        await this.add(tx, principal, eventId, input.moreDates);
+        await this.insertDates(tx, principal, eventId, input.moreDates);
       }
       return this.setups.find(tx, eventId);
     });
@@ -192,22 +156,9 @@ export class EventsService {
     const { orgId } = principal;
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const { event } = await this.setups.lock(tx, eventId);
-      const { seriesId } = event;
       assertNeverOnSale(event);
-      if (seriesId !== null) {
-        assertPassKeepsDates(
-          event,
-          await tx
-            .select({ isPass: events.isPass })
-            .from(events)
-            .where(
-              and(
-                eq(events.seriesId, seriesId),
-                ne(events.id, eventId),
-                isNull(events.cancelledAt),
-              ),
-            ),
-        );
+      if (event.seriesId !== null) {
+        assertPassKeepsADate(event, await findOthersNotCancelled(tx, eventId, event.seriesId));
       }
       // Pictures and a video that nothing else shows are let go, and performers take their greetings along
       await this.posters.replace(tx, orgId, eventId, null);
@@ -223,151 +174,65 @@ export class EventsService {
     });
   }
 
-  get(orgId: string, eventId: string): Promise<EventSetup> {
-    return this.tenantDb.withTenant(orgId, (tx) => this.setups.find(tx, eventId));
-  }
-
   /** Drafts like the event, with its prices and words. They make it a series, if it is none yet. */
   addDates(principal: Principal, eventId: string, dates: EventDateDto[]): Promise<AddedDates> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     return this.tenantDb.withTenant(principal.orgId, (tx) =>
-      this.add(tx, principal, eventId, dates),
+      this.insertDates(tx, principal, eventId, dates),
     );
   }
 
-  async publish(
-    principal: Principal,
-    eventId: string,
-    version: string | undefined,
-    which: WhichDates,
-  ): Promise<EventSetup> {
-    assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { orgId } = principal;
-    const now = this.clock.now();
-
-    return this.tenantDb.withTenant(orgId, async (tx) => {
-      const { event, others } = await this.setups.lock(tx, eventId, which);
-      const status = nextStatusOnPublish(event.status);
-      await assertNothingStopped(tx);
-      assertUnchanged(event.version, version);
-      const drafts = [event, ...others.filter((other) => other.status === EVENT_STATUS.DRAFT)];
-      const ids = drafts.map(({ id }) => id);
-      if (drafts.length > 1) {
-        assertFitInOneGo(await this.inventory.seatsOf(tx, ids), drafts.length);
-      }
-      await this.setups.onEach(
-        tx,
-        event,
-        drafts,
-        async ({ id, onExplore, ticketTypes: types, ...times }) => {
-          // A draft may have waited past its own start, or past its early bird
-          assertStillToCome(times, now);
-          assertBatchesFit(types, times, now);
-          await tx.update(events).set({ status, publishedAt: now }).where(eq(events.id, id));
-          await this.inventory.stockEvent(tx, orgId, id);
-          if (onExplore) {
-            await this.checks.ask(tx, orgId, id);
-          }
-          await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_PUBLISHED, id);
-        },
-      );
-      if (event.seriesId !== null) {
-        assertPassFits(await this.sharedSections(tx, event.seriesId));
-      }
-      return this.setups.find(tx, eventId);
-    });
-  }
-
-  /** Closes or reopens the sales of a published event. Holds already placed can still be paid for. */
-  async setSales(
-    principal: Principal,
-    eventId: string,
-    status: PublicEventStatus,
-    which: WhichDates,
-  ): Promise<EventSetup> {
-    assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { setup, changed } = await this.setups.each(
-      principal,
-      eventId,
-      which,
-      async (tx, event) => {
-        assertPublished(event.status);
-        // Also to closing it: they would read that it worked, and Kataar would open it again
-        assertNotStopped(event.stoppedBecause);
-        if (event.status === status) {
-          return;
-        }
-        if (status === EVENT_STATUS.ON_SALE) {
-          await assertNothingStopped(tx);
-        }
-        await tx.update(events).set({ status }).where(eq(events.id, event.id));
-        await this.setups.record(
-          tx,
-          principal,
-          status === EVENT_STATUS.CLOSED
-            ? AUDIT_ACTION.EVENT_SALES_CLOSED
-            : AUDIT_ACTION.EVENT_SALES_REOPENED,
-          event.id,
-        );
-      },
-      (other) => other.status !== EVENT_STATUS.DRAFT && other.stoppedBecause === null,
-    );
-    await this.refresh(principal, changed);
-    return setup;
-  }
-
-  async changeOpening(
-    principal: Principal,
-    eventId: string,
-    { salesOpenAt, waitingRoom }: ChangeOpeningDto,
-    which: WhichDates,
-  ): Promise<EventSetup> {
-    assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const now = this.clock.now();
-    const opening = salesOpenAt === null ? now : new Date(salesOpenAt);
-    const { setup, changed } = await this.setups.each(
-      principal,
-      eventId,
-      which,
-      async (tx, event) => {
-        assertPublished(event.status);
-        assertNotOpened(event.salesOpenAt, now);
-        if (salesOpenAt !== null) {
-          assertOpensInFuture(opening, now);
-        }
-        assertTimesFit({ ...event, salesOpenAt: opening });
-        // Nobody notices by themselves that no early bird is left. No sales have opened, so all of them can still get other times
-        for (const type of event.ticketTypes) {
-          validateBatches(type, type.batches, { opensAt: opening, endsAt: salesEndOf(event) });
-        }
-        await tx
-          .update(events)
-          .set({ salesOpenAt: opening, waitingRoom })
-          .where(eq(events.id, event.id));
-        await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_OPENING_CHANGED, event.id);
-      },
-      (other) =>
-        other.status !== EVENT_STATUS.DRAFT &&
-        other.salesOpenAt !== null &&
-        other.salesOpenAt > now,
-    );
-    await this.refresh(principal, changed);
-    return setup;
-  }
-
-  private async refresh({ orgId }: Principal, ids: string[]): Promise<void> {
-    for (const id of ids) {
-      await this.rooms.refresh(orgId, id);
+  /** What makes a new event a pass for all dates of the series that `dateId` belongs to. */
+  private async findPassColumns(tx: Tx, dateId: string | undefined) {
+    if (dateId === undefined) {
+      return {};
     }
+    const { event } = await this.setups.lock(tx, dateId);
+    assertIsInSeries(event);
+    const { seriesId } = event;
+    return { id: newIdInSeries(seriesId), seriesId, isPass: true };
   }
 
-  private async seriesOf(tx: Tx, eventId: string): Promise<string> {
-    const { event } = await this.setups.lock(tx, eventId);
-    assertHasDates(event);
-    return event.seriesId;
+  private async updateDraft(
+    tx: Tx,
+    principal: Principal,
+    draft: EventSetup,
+    input: ChangeEventDto,
+    columns: EventColumns & { capacity: number | null },
+  ): Promise<void> {
+    const { orgId } = principal;
+    const { onExplore, posterId, videoId, videoWords } = input;
+    // Left out by whoever does not know of it, it stays as it is: a private event does not get on Explore by that
+    await tx
+      .update(events)
+      .set({ ...columns, onExplore: onExplore ?? draft.onExplore })
+      .where(eq(events.id, draft.id));
+    if (isMediaChoice(posterId, this.storage.isOn)) {
+      await this.posters.replace(tx, orgId, draft.id, posterId);
+    }
+    if (isMediaChoice(videoId, this.storage.isOn)) {
+      await this.videos.replace(tx, orgId, draft.id, videoId, videoWords ?? null);
+    }
+    await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_UPDATED, draft.id);
   }
 
-  private async add(
+  /** When another draft of the series takes place, once `event` has got the times in `columns`. */
+  private timesOfOtherDraft(
+    draft: EventSetup,
+    event: EventSetup,
+    columns: EventColumns,
+    timezone: string,
+  ): EventTimes & { endIsGuess: boolean } {
+    const times = shiftWithSeries(draft, event, columns, timezone);
+    const takesOverEnd = isSameTimeOfDay(draft, event);
+    const endIsGuess = takesOverEnd
+      ? columns.endIsGuess && times.endsAt !== null
+      : draft.endIsGuess;
+    assertDraftTimesFit(times, endIsGuess, this.clock.now());
+    return { ...times, endIsGuess };
+  }
+
+  private async insertDates(
     tx: Tx,
     principal: Principal,
     eventId: string,
@@ -380,169 +245,33 @@ export class EventsService {
       await tx.update(events).set({ seriesId }).where(eq(events.id, eventId));
     }
 
-    const now = this.clock.now();
-    const salesOpenAt = event.salesOpenAt && event.salesOpenAt > now ? event.salesOpenAt : null;
-    const times = dates
-      .map((date) => ({ ...timesOf(date, event), salesOpenAt }))
-      .toSorted((a, b) => Number(a.startsAt) - Number(b.startsAt));
-    for (const one of times) {
-      this.checkTimes(one, event.endIsGuess);
-    }
-
-    // What Kataar has said against the event is copied too, so that nobody gets around it with one more date. That somebody picked it is not:
-    // nobody has seen this one, and it can become anything before it is published
-    const {
-      id: _id,
-      createdAt: _createdAt,
-      ...same
-    } = oneRow(await tx.select().from(events).where(eq(events.id, eventId)));
-    const fresh = {
-      status: 'draft' as const,
-      publishedAt: null,
-      stoppedBecause: null,
-      statusBeforeStop: null,
-      cancelledAt: null,
-      pickedAt: null,
-    };
-    const added = await tx
-      .insert(events)
-      .values(
-        times.map((one) => ({
-          ...same,
-          ...fresh,
-          ...one,
-          id: idIn(seriesId),
-          endIsGuess: event.endIsGuess && one.endsAt !== null,
-        })),
-      )
-      .returning({ id: events.id, startsAt: events.startsAt });
-    await this.setups.checkDates(tx, seriesId);
-    const ids = added.map(({ id }) => id);
-    await copyPrices(tx, eventId, ids);
-    await this.people.copy(tx, eventId, ids);
-    for (const id of ids) {
+    const added = await insertDrafts(tx, eventId, seriesId, this.timesOfNewDates(event, dates));
+    await this.setups.assertSeriesDatesFit(tx, seriesId);
+    const addedIds = added.map(({ id }) => id);
+    await copyPrices(tx, eventId, addedIds);
+    await this.people.copyToDates(tx, eventId, addedIds);
+    for (const id of addedIds) {
       await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_CREATED, id);
     }
     return { seriesId, added };
   }
 
-  /** The sections that both a pass and a date sell, of all that is published and not over or cancelled. */
-  private async sharedSections(tx: Tx, seriesId: string): Promise<SharedSection[]> {
-    const ofPasses = sql<number>`sum(${placesOf}) filter (where ${events.isPass})`.mapWith(Number);
-    const ofDate = sql<number>`max(${placesOf}) filter (where not ${events.isPass})`.mapWith(
-      Number,
-    );
-    return tx
-      .select({ name: venueSections.name, capacity: venueSections.capacity, ofPasses, ofDate })
-      .from(events)
-      .innerJoin(eventSections, eq(eventSections.eventId, events.id))
-      .innerJoin(venueSections, eq(venueSections.id, eventSections.sectionId))
-      .where(
-        and(
-          eq(events.seriesId, seriesId),
-          ne(events.status, EVENT_STATUS.DRAFT),
-          isNull(events.cancelledAt),
-          not(isOver(this.clock.now())),
-        ),
-      )
-      .groupBy(venueSections.id)
-      .having(sql`bool_or(${events.isPass}) and not bool_and(${events.isPass})`)
-      .orderBy(venueSections.id);
-  }
-
-  private checked({
-    venueId,
-    name,
-    description,
-    minAge,
-    allAges,
-    languages,
-    terms,
-    type,
-    category,
-    suggestedType,
-    startsAt,
-    endsAt,
-    endIsGuess = false,
-    doorsAt,
-    salesOpenAt,
-    salesEndAt,
-    waitingRoom = false,
-    onExplore = true,
-    holdTtlSeconds,
-    maxTicketsPerHold,
-    maxTicketsPerPerson,
-    ...rest
-  }: EventDto) {
-    const times = {
-      startsAt: new Date(startsAt),
-      endsAt: said(endsAt),
-      doorsAt: said(doorsAt),
-      salesOpenAt: said(salesOpenAt),
-      salesEndAt: said(salesEndAt),
-    };
-    this.checkTimes(times, endIsGuess);
-    return {
-      venueId,
-      name,
-      description: description ?? null,
-      ...agesOf({ minAge, allAges }),
-      languages: languages ?? [],
-      terms: terms ?? null,
-      ...saidIn(rest),
-      ...classify({ type, category, suggestedType }),
-      ...times,
-      endIsGuess: endIsGuess && times.endsAt !== null,
-      waitingRoom,
-      onExplore,
-      ...validateEventSettings({ holdTtlSeconds, maxTicketsPerHold, maxTicketsPerPerson }),
-    };
-  }
-
-  private checkTimes(times: EventTimes, endIsGuess: boolean): void {
-    assertStillToCome(times, this.clock.now());
-    assertTimesFit(times);
-    if (endIsGuess) {
-      assertGuessFits(times);
+  /** The soonest first. */
+  private timesOfNewDates(event: EventSetup, dates: EventDateDto[]): EventTimes[] {
+    const now = this.clock.now();
+    const salesOpenAt = event.salesOpenAt && event.salesOpenAt > now ? event.salesOpenAt : null;
+    const allTimes = dates
+      .map((date) => ({ ...toTimesOfNewDate(date, event), salesOpenAt }))
+      .toSorted((a, b) => Number(a.startsAt) - Number(b.startsAt));
+    for (const times of allTimes) {
+      assertDraftTimesFit(times, event.endIsGuess, now);
     }
+    return allTimes;
   }
 }
 
-/** Of a further date. What is left out is as far from its start as on the `first`; null is said, and means none. */
-const timesOf = (
-  date: EventDateDto,
-  first: Pick<EventTimes, 'startsAt' | 'endsAt' | 'doorsAt' | 'salesEndAt'>,
-) => {
-  const startsAt = new Date(date.startsAt);
-  const like = (own: string | null | undefined, ofFirst: Date | null) =>
-    own === undefined && ofFirst
-      ? new Date(ofFirst.getTime() - first.startsAt.getTime() + startsAt.getTime())
-      : said(own);
-  return {
-    startsAt,
-    endsAt: like(date.endsAt, first.endsAt),
-    doorsAt: like(date.doorsAt, first.doorsAt),
-    salesEndAt: like(date.salesEndAt, first.salesEndAt),
-  };
-};
-
-/** Null and not undefined, so that a change can take it away. Who sends back what the API answered sends null. */
-const said = (moment: string | null | undefined) => (moment ? new Date(moment) : null);
-
-/** A new id for one more event of a series. It ends like that of the first, and the drawn poster is made of that end, so all of them look alike wherever they show. */
-const idIn = (seriesId: string) =>
-  sql<string>`(left(uuidv7()::text, 24) || right(${seriesId}::text, 12))::uuid`;
-
-const assertNothingStopped = async (tx: Tx): Promise<void> => {
-  const [stopped] = await tx
-    .select({ name: events.name })
-    .from(events)
-    .where(isNotNull(events.stoppedBecause))
-    .limit(1);
-  assertNoneStopped(stopped?.name ?? null);
-};
-
-const checkPricing = async (
+/** Checks the ticket types, limits and batches that were sent against the venue. */
+const checkPrices = async (
   tx: Tx,
   { venueId, ticketTypes: types, sectionLimits }: EventDto,
   times: EventTimes,
@@ -550,63 +279,14 @@ const checkPricing = async (
 ) => {
   const { sections, timezone } = await findVenue(tx, venueId);
   validateTicketTypes(
-    sections.map((section) => section.id),
+    sections.map(({ id }) => id),
     types,
   );
-  const { limits, capacity } = limited(sections, sectionLimits ?? []);
-  const inBatches = types.map((type) => ({ ...type, batches: batchesFrom(type.batches) }));
-  assertBatchesFit(inBatches, times, now);
-  for (const type of inBatches) {
-    assertFewerThanPlaces(type, type.batches, sections, limits);
+  const { limits, capacity } = resolveSectionLimits(sections, sectionLimits ?? []);
+  const typesWithBatches = types.map((type) => ({ ...type, batches: toBatches(type.batches) }));
+  assertBatchesFit(typesWithBatches, times, now);
+  for (const type of typesWithBatches) {
+    assertPlacesLeftForLastBatch(type, type.batches, sections, limits);
   }
   return { limits, capacity, timezone };
-};
-
-const priceSections = async (
-  tx: Tx,
-  orgId: string,
-  eventId: string,
-  types: EventDto['ticketTypes'],
-  limits: SectionLimit[],
-): Promise<void> => {
-  const places = new Map(limits.map((limit) => [limit.sectionId, limit.places]));
-  for (const { name, priceMinor, currency, sectionIds, batches } of types) {
-    const ticketType = oneRow(
-      await tx
-        .insert(ticketTypes)
-        .values({ orgId, eventId, name, priceMinor, currency })
-        .returning({ id: ticketTypes.id }),
-    );
-    await tx.insert(eventSections).values(
-      sectionIds.map((sectionId) => ({
-        orgId,
-        eventId,
-        sectionId,
-        ticketTypeId: ticketType.id,
-        places: places.get(sectionId) ?? null,
-      })),
-    );
-    await insertBatches(tx, { orgId, eventId, ticketTypeId: ticketType.id }, batchesFrom(batches));
-  }
-};
-
-/** A few statements, however many dates there are. A ticket type's name is unique in its event. */
-const copyPrices = async (tx: Tx, from: string, to: string[]): Promise<void> => {
-  if (to.length === 0) {
-    return;
-  }
-  await tx.execute(sql`
-    insert into ticket_types (org_id, event_id, name, price_minor, currency)
-    select type.org_id, date.id, type.name, type.price_minor, type.currency
-    from ticket_types type cross join unnest(${sql.param(to)}::uuid[]) date (id)
-    where type.event_id = ${from}
-    order by date.id, type.id`);
-  await tx.execute(sql`
-    insert into event_sections (org_id, event_id, section_id, ticket_type_id, places)
-    select priced.org_id, copy.event_id, priced.section_id, copy.id, priced.places
-    from event_sections priced
-    join ticket_types type on type.id = priced.ticket_type_id
-    join ticket_types copy on copy.name = type.name and copy.event_id = any(${sql.param(to)}::uuid[])
-    where priced.event_id = ${from}`);
-  await copyBatches(tx, from, to);
 };

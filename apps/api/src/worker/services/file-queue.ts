@@ -1,7 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { addMilliseconds } from 'date-fns';
 import { and, asc, desc, eq, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { MEDIA_FILE_STATUS, MEDIA_KIND, type MediaKind } from '@kataar/shared';
+import { MEDIA_FILE_STATUS, MEDIA_KIND, type MediaKind, MINUTE_MS } from '@kataar/shared';
 import { CLOCK } from '@/common/clock/clock.js';
 import { UNUSED_FILE_MS } from '@/common/constants/media.js';
 import { DB } from '@/common/db/db.js';
@@ -10,7 +11,7 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { describeError } from '@/common/errors/describe-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
-import type { Db } from '@/common/types/db.js';
+import type { Db, Tx } from '@/common/types/db.js';
 import { retryDelayMs } from '@/worker/domain/retry.js';
 import { pause, untilStopped } from '@/worker/helpers/until-stopped.js';
 import type { Checked, FileWork, Queue, Queued } from '@/worker/types/services.js';
@@ -19,7 +20,7 @@ const IDLE_MS = 500;
 /** Also ends a file that stops the worker each time it is opened. */
 const MAX_TRIES = 8;
 /** Until somebody else may be there who can check it. */
-const ELSEWHERE_MS = 60_000;
+const ELSEWHERE_MS = MINUTE_MS;
 
 const QUEUES: Readonly<Record<MediaKind, Queue>> = {
   [MEDIA_KIND.PICTURE]: mediaQueue,
@@ -76,7 +77,7 @@ export class FileQueue {
       .for('update', { skipLocked: true });
     const [queued] = await this.db
       .update(queue)
-      .set({ dueAt: this.later(leaseMs), tries: sql`${queue.tries} + 1`, takenAt: now })
+      .set({ dueAt: this.inFuture(leaseMs), tries: sql`${queue.tries} + 1`, takenAt: now })
       // Not `in`: with that, Postgres may look for the one that is due again and again, and take them all
       .where(eq(queue.fileId, due))
       .returning();
@@ -84,73 +85,79 @@ export class FileQueue {
   }
 
   private async handle(queued: Queued, work: FileWork, signal: AbortSignal): Promise<void> {
-    const { fileId, orgId, tries } = queued;
     try {
-      const [file] = await this.tenantDb.withTenant(orgId, (tx) =>
-        tx
-          .select({ status: mediaFiles.status, publishedAs: mediaFiles.publishedAs })
-          .from(mediaFiles)
-          .where(eq(mediaFiles.id, fileId)),
-      );
-      if (file?.status !== MEDIA_FILE_STATUS.CHECKING) {
-        await this.sweep(queued, work);
-      } else if (work.check === null) {
-        await this.giveBack(queued, work, ELSEWHERE_MS);
-      } else {
-        await this.finish(
-          queued,
-          work,
-          tries > MAX_TRIES
-            ? { problem: 'failed' }
-            : await work.check(fileId, file.publishedAs ?? fileId),
-        );
-      }
+      await this.checkOrDelete(queued, work);
     } catch (error) {
       this.logger.error(
-        `The ${work.kind} ${fileId} is looked at again later: ${describeError(error)}`,
+        `The ${work.kind} ${queued.fileId} is looked at again later: ${describeError(error)}`,
       );
       // Stopped in the middle of it, which is no fault of the file: the next worker begins at once
       if (signal.aborted) {
         await this.giveBack(queued, work, 0);
       } else {
-        await this.db
-          .update(QUEUES[work.kind])
-          .set({ dueAt: this.later(retryDelayMs(tries)) })
-          .where(stillOurs(queued, work));
+        await this.tryLater(queued, work);
       }
     }
+  }
+
+  private async checkOrDelete(queued: Queued, work: FileWork): Promise<void> {
+    const { fileId, orgId, tries } = queued;
+    const [file] = await this.tenantDb.withTenant(orgId, (tx) =>
+      tx
+        .select({ status: mediaFiles.status, publishedAs: mediaFiles.publishedAs })
+        .from(mediaFiles)
+        .where(eq(mediaFiles.id, fileId)),
+    );
+    if (file?.status !== MEDIA_FILE_STATUS.CHECKING) {
+      return this.deleteIfUnused(queued, work);
+    }
+    const { check } = work;
+    if (check === null) {
+      return this.giveBack(queued, work, ELSEWHERE_MS);
+    }
+    if (tries > MAX_TRIES) {
+      return this.saveResult(queued, work, { problem: 'failed' });
+    }
+    await this.saveResult(queued, work, await check(fileId, file.publishedAs ?? fileId));
+  }
+
+  private async tryLater(queued: Queued, work: FileWork): Promise<void> {
+    await this.db
+      .update(QUEUES[work.kind])
+      .set({ dueAt: this.inFuture(retryDelayMs(queued.tries)) })
+      .where(isStillOurs(queued, work));
   }
 
   /** To whoever takes it after this long, as if this worker had never had it. */
   private async giveBack(queued: Queued, work: FileWork, afterMs: number): Promise<void> {
     await this.db
       .update(QUEUES[work.kind])
-      .set({ dueAt: this.later(afterMs), tries: queued.tries - 1 })
-      .where(stillOurs(queued, work));
+      .set({ dueAt: this.inFuture(afterMs), tries: queued.tries - 1 })
+      .where(isStillOurs(queued, work));
   }
 
-  private async finish(
+  private async saveResult(
     { fileId, orgId }: Queued,
     { kind }: FileWork,
     checked: Checked,
   ): Promise<void> {
-    const { problem, ...made } = checked;
+    const { problem, ...published } = checked;
     const queue = QUEUES[kind];
     await this.tenantDb.withTenant(orgId, async (tx) => {
-      const [finished] = await tx
+      const [saved] = await tx
         .update(mediaFiles)
         .set(
           problem === null
-            ? { status: MEDIA_FILE_STATUS.READY, ...made }
+            ? { status: MEDIA_FILE_STATUS.READY, ...published }
             : { status: MEDIA_FILE_STATUS.REFUSED, problem },
         )
         .where(and(eq(mediaFiles.id, fileId), eq(mediaFiles.status, MEDIA_FILE_STATUS.CHECKING)))
         .returning({ id: mediaFiles.id });
       // Somebody took it away meanwhile, and it is deleted when they said
-      if (finished) {
+      if (saved) {
         await tx
           .update(queue)
-          .set({ dueAt: this.later(UNUSED_FILE_MS), tries: 0 })
+          .set({ dueAt: this.inFuture(UNUSED_FILE_MS), tries: 0 })
           .where(eq(queue.fileId, fileId));
       }
     });
@@ -163,53 +170,61 @@ export class FileQueue {
   }
 
   /** Deletes a file that nobody uses. One that is used leaves the queue until whoever names it lets go of it. */
-  private async sweep(queued: Queued, work: FileWork): Promise<void> {
+  private async deleteIfUnused(queued: Queued, work: FileWork): Promise<void> {
     const { fileId, orgId } = queued;
-    const { kind, isUsed } = work;
-    const found = await this.tenantDb.withTenant(orgId, async (tx) => {
-      // From here on nobody can take it
-      const [file] = await tx
-        .select({ status: mediaFiles.status, publishedAs: mediaFiles.publishedAs })
-        .from(mediaFiles)
-        .where(eq(mediaFiles.id, fileId))
-        .for('update');
-      // It arrived a moment ago, and with that it is due again
-      if (!file || file.status === MEDIA_FILE_STATUS.CHECKING) {
-        return null;
-      }
-      const isNamed = await isUsed(tx, fileId);
-      // What was taken down goes, whoever still names it
-      const isShown = isNamed && file.status !== MEDIA_FILE_STATUS.REMOVED;
-      if (!isShown) {
-        await tx
-          .update(mediaFiles)
-          .set({ status: MEDIA_FILE_STATUS.REMOVED, problem: null })
-          .where(eq(mediaFiles.id, fileId));
-      }
-      return { isNamed, isShown, folder: file.publishedAs ?? fileId };
-    });
-    if (!found) {
+    const { kind } = work;
+    const usage = await this.tenantDb.withTenant(orgId, (tx) =>
+      this.markRemovedIfUnused(tx, fileId, work),
+    );
+    if (!usage) {
       return;
     }
     await this.storage.removeUpload(fileId);
-    if (!found.isShown) {
-      await this.storage.removePublished(kind, found.folder);
+    if (!usage.isShown) {
+      await this.storage.removePublished(kind, usage.folder);
     }
     // What is named keeps its row, and its place in the queue goes with the row of any other
-    if (found.isNamed) {
-      await this.db.delete(QUEUES[kind]).where(stillOurs(queued, work));
-    } else {
-      await this.tenantDb.withTenant(orgId, (tx) =>
-        tx.delete(mediaFiles).where(eq(mediaFiles.id, fileId)),
-      );
+    if (usage.isNamed) {
+      await this.db.delete(QUEUES[kind]).where(isStillOurs(queued, work));
+      return;
     }
+    await this.tenantDb.withTenant(orgId, (tx) =>
+      tx.delete(mediaFiles).where(eq(mediaFiles.id, fileId)),
+    );
   }
 
-  private later(ms: number): Date {
-    return new Date(this.clock.now().getTime() + ms);
+  /** Null when it is not to be deleted now: it is gone, or arrived a moment ago and is due again. */
+  private async markRemovedIfUnused(
+    tx: Tx,
+    fileId: string,
+    { isUsed }: FileWork,
+  ): Promise<{ isNamed: boolean; isShown: boolean; folder: string } | null> {
+    // From here on nobody can take it
+    const [file] = await tx
+      .select({ status: mediaFiles.status, publishedAs: mediaFiles.publishedAs })
+      .from(mediaFiles)
+      .where(eq(mediaFiles.id, fileId))
+      .for('update');
+    if (!file || file.status === MEDIA_FILE_STATUS.CHECKING) {
+      return null;
+    }
+    const isNamed = await isUsed(tx, fileId);
+    // What was taken down goes, whoever still names it
+    const isShown = isNamed && file.status !== MEDIA_FILE_STATUS.REMOVED;
+    if (!isShown) {
+      await tx
+        .update(mediaFiles)
+        .set({ status: MEDIA_FILE_STATUS.REMOVED, problem: null })
+        .where(eq(mediaFiles.id, fileId));
+    }
+    return { isNamed, isShown, folder: file.publishedAs ?? fileId };
+  }
+
+  private inFuture(ms: number): Date {
+    return addMilliseconds(this.clock.now(), ms);
   }
 }
 
 /** Not once somebody else took it, or the API asked for it at another time: that is what counts then. */
-const stillOurs = ({ fileId, dueAt }: Queued, { kind }: FileWork) =>
+const isStillOurs = ({ fileId, dueAt }: Queued, { kind }: FileWork) =>
   and(eq(QUEUES[kind].fileId, fileId), eq(QUEUES[kind].dueAt, dueAt));

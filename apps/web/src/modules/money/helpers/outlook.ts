@@ -1,5 +1,5 @@
 import {
-  mayLeave,
+  canPayOut,
   MIN_PAYOUT_MINOR,
   PAYOUT_ACCOUNT_STATUS,
   PAYOUT_COOLING_HOURS,
@@ -30,7 +30,7 @@ export const outlook = ({
 }: Pick<Payouts, 'now' | 'account' | 'upcoming'>): { amountMinor: number; text: string } => {
   const amountMinor = total(upcoming);
   // What Kataar holds back leaves later than it says, but refunds of it are taken off all the same
-  const free = upcoming.filter((row) => mayLeave(row.stopped, row.amountMinor));
+  const free = upcoming.filter((row) => canPayOut(row.stopped, row.amountMinor));
   const due = total(free.filter(({ payableAt }) => payableAt <= now));
 
   const textFor = (): string => {

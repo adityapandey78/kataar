@@ -5,7 +5,7 @@ paths:
 # API code
 
 - A module has only the folders it needs: `controllers`, `services`, `repositories`, `domain`, `dto`, `guards`, `decorators`, `helpers`, `providers`, `constants`, `types`.
-- `domain/` imports no framework, database or network: only itself, Node, `@kataar/shared`, the `constants` and `types` of its own module, and `common`'s constants, types and domain errors.
+- `domain/` imports no framework, database or network: only itself, Node, `@kataar/shared`, `date-fns`, `es-toolkit`, the `constants` and `types` of its own module, and `common`'s constants, types, helpers and domain errors. `common/helpers` keeps to the same.
 - Modules import each other in one direction. When you add or remove a dependency, update the diagram in `docs/architecture.md`; lint compares them.
 - A module changes only its own tables. It may read others' in its queries. To change another's, call its service with your transaction (`tx`).
 - Take locks in the order the existing code does, and never wait on a seat another buyer is taking: fail fast.

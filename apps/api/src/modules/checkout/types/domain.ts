@@ -35,7 +35,7 @@ export interface PaymentEventFacts {
   providerPaymentId: string;
 }
 
-export interface Returnable {
+export interface ReturnableOrder {
   /** When the event was last moved since these tickets were chosen. */
   movedAt: Date | null;
   startsAt: Date;

@@ -24,23 +24,28 @@ export class EventVideosService {
     principal: Principal,
     eventId: string,
     { videoId, words }: ChangeVideoDto,
-    which: WhichDates,
+    scope: WhichDates,
   ): Promise<EventSetup> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
-    const { setup } = await this.setups.each(principal, eventId, which, async (tx, { id }) => {
-      const videoBefore = await this.replace(tx, principal.orgId, id, videoId, words);
-      await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_VIDEO_CHANGED, id, {
-        videoId,
-        videoBefore,
-      });
-    });
+    const { setup } = await this.setups.changeEventAndSeries(
+      principal,
+      eventId,
+      scope,
+      async (tx, { id }) => {
+        const videoBefore = await this.replace(tx, principal.orgId, id, videoId, words);
+        await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_VIDEO_CHANGED, id, {
+          videoId,
+          videoBefore,
+        });
+      },
+    );
     return setup;
   }
 
   /** What an event keeps about its video. */
-  async columnsFor(tx: Tx, videoId: string | null, words: string | null) {
+  async takeColumns(tx: Tx, videoId: string | null, words: string | null) {
     if (videoId !== null) {
-      await this.videos.take(tx, videoId);
+      await this.videos.takeReady(tx, videoId);
       // Its performer sent it for one event. And a file with one use is gone everywhere when it is taken down
       if ((await tx.$count(eventGreetings, eq(eventGreetings.fileId, videoId))) > 0) {
         throw new DomainError(
@@ -60,16 +65,16 @@ export class EventVideosService {
     videoId: string | null,
     words: string | null,
   ): Promise<string | null> {
-    const { before } = oneRow(
-      await tx.select({ before: events.videoId }).from(events).where(eq(events.id, eventId)),
+    const { videoId: videoBefore } = oneRow(
+      await tx.select({ videoId: events.videoId }).from(events).where(eq(events.id, eventId)),
     );
     await tx
       .update(events)
-      .set(await this.columnsFor(tx, videoId, words))
+      .set(await this.takeColumns(tx, videoId, words))
       .where(eq(events.id, eventId));
-    if (before !== null && before !== videoId) {
-      await this.videos.letGo(tx, orgId, before);
+    if (videoBefore !== null && videoBefore !== videoId) {
+      await this.videos.letGo(tx, orgId, videoBefore);
     }
-    return before;
+    return videoBefore;
   }
 }

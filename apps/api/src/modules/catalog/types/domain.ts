@@ -1,9 +1,12 @@
 import type {
   EventCategory,
+  EventPeople,
+  EventSetup,
   EventStatus,
   EventType,
   Placement,
   SECTION_KIND,
+  Visit,
 } from '@kataar/shared';
 
 export interface TicketTypeSpec {
@@ -25,7 +28,7 @@ export interface SectionLimit {
   places: number;
 }
 
-export interface Kind {
+export interface EventKind {
   type?: EventType;
   category?: EventCategory;
   suggestedType?: string;
@@ -33,22 +36,22 @@ export interface Kind {
 
 export interface EventTimes {
   startsAt: Date;
-  /** Null, like the others: it does not say. */
+  /** Null, here and below: nobody has said. */
   endsAt: Date | null;
   doorsAt: Date | null;
   salesOpenAt: Date | null;
   salesEndAt: Date | null;
 }
 
-export type End = Pick<EventTimes, 'endsAt' | 'startsAt'> & { endIsGuess: boolean };
+export type EventEnd = Pick<EventTimes, 'endsAt' | 'startsAt'> & { endIsGuess: boolean };
 
-/** Between them online sales run. */
+/** When online sales run. */
 export interface SalesTimes {
   opensAt: Date;
   endsAt: Date;
 }
 
-export type AssertHasDates = (event: {
+export type AssertIsInSeries = (event: {
   seriesId: string | null;
 }) => asserts event is { seriesId: string };
 
@@ -56,8 +59,8 @@ export type AssertHasDates = (event: {
 export interface SharedSection {
   name: string;
   capacity: number;
-  ofPasses: number;
-  ofDate: number;
+  placesForPasses: number;
+  placesForDate: number;
 }
 
 export interface RowSpec {
@@ -80,8 +83,14 @@ export interface GateSpec {
   sectionIds: string[];
 }
 
-export interface Entry {
+export interface NamedEntry {
   id?: string | undefined;
+  name: string;
+}
+
+export interface PersonOnEvent {
+  eventId: string;
+  id: string;
   name: string;
 }
 
@@ -93,9 +102,15 @@ export interface NewDate {
   doorsAt?: Date | null;
 }
 
-export type Movable = Pick<EventTimes, 'startsAt'> & {
+export type MovableEvent = Pick<EventTimes, 'startsAt'> & {
   status: EventStatus;
   cancelledAt: Date | null;
   stoppedBecause: string | null;
   isPass: boolean;
 };
+
+/** What an event may have or not. */
+export interface VersionedDetails extends Pick<EventSetup, 'sectionLimits' | 'video'> {
+  people: EventPeople;
+  visit: Visit;
+}

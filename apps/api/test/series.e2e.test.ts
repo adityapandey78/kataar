@@ -314,10 +314,12 @@ describe('an event on several dates (e2e)', () => {
           name: 'Elsewhere',
           startsAt: saturday(0, '20:00'),
           endsAt: saturday(0, '23:00'),
+          endIsGuess: true,
           maxTicketsPerPerson: 10,
         }),
       );
       const dates = await datesOf(first.id);
+      expect(dates.map(({ endIsGuess }) => endIsGuess)).toEqual([false, true, true]);
       expect(dates.map(({ startsAt, endsAt }) => [startsAt, endsAt])).toEqual([
         [saturday(0, '16:00'), saturday(0, '18:00')],
         [saturday(0, '20:00'), saturday(0, '23:00')],

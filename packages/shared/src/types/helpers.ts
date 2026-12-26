@@ -1,7 +1,7 @@
 import type { EventType } from '../constants/event-types.ts';
 import type { EventCategory } from '../constants/event.ts';
 import type { Language } from '../constants/languages.ts';
-import type { NotePurpose } from '../constants/waiting-room.ts';
+import type { TokenPurpose } from '../constants/waiting-room.ts';
 import type { Visit } from '../contracts/visit.ts';
 
 /** The type of one value of a constant such as `HOLD_STATUS`. */
@@ -9,8 +9,8 @@ export type ValueOf<Constant> = Constant[keyof Constant];
 
 // Written with the web's own crypto, which Node, browsers and edge workers all have.
 
-export interface Note {
-  purpose: NotePurpose;
+export interface TokenPayload {
+  purpose: TokenPurpose;
   eventId: string;
   buyerId: string;
   /** Order of arrival, in a place. */
@@ -19,7 +19,7 @@ export interface Note {
   until: number;
 }
 
-export type NoteKey = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
+export type HmacKey = Awaited<ReturnType<typeof crypto.subtle.importKey>>;
 
 /** `size` is how many had joined when sales opened: the numbers 1 to `size` are drawn, later ones queue behind them. */
 export interface Draw {

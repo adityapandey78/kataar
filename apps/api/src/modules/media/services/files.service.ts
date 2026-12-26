@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { addMilliseconds, addSeconds, subMilliseconds } from 'date-fns';
 import { and, eq, gt, notInArray, or } from 'drizzle-orm';
 import {
+  HOUR_MS,
   MEDIA_ERROR,
   MEDIA_FILE_STATUS,
   MEDIA_KIND,
@@ -18,35 +20,39 @@ import {
   UNUSED_FILE_MS,
 } from '@/common/constants/media.js';
 import { oneRow } from '@/common/db/db.js';
-import { oneAtATime } from '@/common/db/one-at-a-time.js';
+import { lockUntilCommit } from '@/common/db/lock-until-commit.js';
 import { mediaFiles, mediaQueue, videoQueue } from '@/common/db/schema/index.js';
 import { DomainError } from '@/common/errors/domain-error.js';
 import { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Clock } from '@/common/types/clock.js';
 import type { Tx } from '@/common/types/db.js';
-import type { MediaRow, Rules } from '@/modules/media/types/services.js';
+import type { MediaRow, FileRules } from '@/modules/media/types/services.js';
 
 /** Pages drawn a moment ago still show the file that was replaced. */
-const STILL_SHOWN_MS = 60 * 60 * 1000;
+const STILL_SHOWN_MS = HOUR_MS;
 
-const RULES: Readonly<Record<MediaKind, Rules>> = {
+const RULES: Readonly<Record<MediaKind, FileRules>> = {
   [MEDIA_KIND.PICTURE]: {
-    most: MAX_FILES_PER_ORGANIZATION,
-    checking: MAX_CHECKING_PER_ORGANIZATION,
+    maxFiles: MAX_FILES_PER_ORGANIZATION,
+    maxChecking: MAX_CHECKING_PER_ORGANIZATION,
     unsentMs: UNUSED_FILE_MS,
-    notFound: 'Picture not found',
-    tooMany: `An organization can keep ${MAX_FILES_PER_ORGANIZATION} pictures. Take some off events that are over, and there is room again within a day.`,
-    stillChecking: 'We are still checking your last pictures. Send this one again in a minute.',
-    notReady: 'This picture cannot be used, because it is still being checked or was refused.',
+    messages: {
+      notFound: 'Picture not found',
+      tooMany: `An organization can keep ${MAX_FILES_PER_ORGANIZATION} pictures. Take some off events that are over, and there is room again within a day.`,
+      stillChecking: 'We are still checking your last pictures. Send this one again in a minute.',
+      notReady: 'This picture cannot be used, because it is still being checked or was refused.',
+    },
   },
   [MEDIA_KIND.VIDEO]: {
-    most: MAX_VIDEOS_PER_ORGANIZATION,
-    checking: MAX_CHECKING_VIDEOS,
+    maxFiles: MAX_VIDEOS_PER_ORGANIZATION,
+    maxChecking: MAX_CHECKING_VIDEOS,
     unsentMs: UNSENT_VIDEO_MS,
-    notFound: 'Video not found',
-    tooMany: `An organization can keep ${MAX_VIDEOS_PER_ORGANIZATION} videos. Take some off events that are over, and there is room again within a day.`,
-    stillChecking: 'We are still preparing your last videos. Send this one again in a minute.',
-    notReady: 'This video cannot be used, because it is still being prepared or was refused.',
+    messages: {
+      notFound: 'Video not found',
+      tooMany: `An organization can keep ${MAX_VIDEOS_PER_ORGANIZATION} videos. Take some off events that are over, and there is room again within a day.`,
+      stillChecking: 'We are still preparing your last videos. Send this one again in a minute.',
+      notReady: 'This video cannot be used, because it is still being prepared or was refused.',
+    },
   },
 };
 
@@ -58,21 +64,22 @@ export class FilesService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** A place for one file. */
-  async place(tx: Tx, orgId: string, kind: MediaKind): Promise<string> {
-    await oneAtATime(tx, orgId);
-    const { most, tooMany, unsentMs } = RULES[kind];
+  /** A place for one file, empty until the file is sent. */
+  async reserve(tx: Tx, orgId: string, kind: MediaKind): Promise<string> {
+    await lockUntilCommit(tx, orgId);
+    const { maxFiles, unsentMs, messages } = RULES[kind];
     const now = this.clock.now();
     // What never came or was refused is no file any more, but a greeting can go on naming it
     const isFile = or(
       notInArray(mediaFiles.status, [MEDIA_FILE_STATUS.REFUSED, MEDIA_FILE_STATUS.WAITING]),
       and(
         eq(mediaFiles.status, MEDIA_FILE_STATUS.WAITING),
-        gt(mediaFiles.createdAt, new Date(now.getTime() - unsentMs)),
+        gt(mediaFiles.createdAt, subMilliseconds(now, unsentMs)),
       ),
     );
-    if ((await tx.$count(mediaFiles, and(eq(mediaFiles.kind, kind), isFile))) >= most) {
-      throw new DomainError(MEDIA_ERROR.TOO_MANY, tooMany);
+    const files = await tx.$count(mediaFiles, and(eq(mediaFiles.kind, kind), isFile));
+    if (files >= maxFiles) {
+      throw new DomainError(MEDIA_ERROR.TOO_MANY, messages.tooMany);
     }
     const publishedAs = kind === MEDIA_KIND.VIDEO ? randomUUID() : null;
     const { id } = oneRow(
@@ -81,12 +88,12 @@ export class FilesService {
         .values({ orgId, kind, publishedAs, createdAt: now })
         .returning({ id: mediaFiles.id }),
     );
-    await this.look(tx, orgId, kind, id, unsentMs);
+    await this.scheduleCheck(tx, orgId, kind, id, unsentMs);
     return id;
   }
 
   /** The address to send it to. */
-  async upload(
+  async createUpload(
     kind: MediaKind,
     id: string,
     type: string,
@@ -95,30 +102,27 @@ export class FilesService {
     const upload = await this.storage.uploadAddress(kind, id, type, bytes);
     return {
       ...upload,
-      expiresAt: new Date(this.clock.now().getTime() + UPLOAD_SECONDS[kind] * 1000),
+      expiresAt: addSeconds(this.clock.now(), UPLOAD_SECONDS[kind]),
     };
   }
 
   /** The file is there, so the worker can check it. Said twice, it is checked once. */
-  async arrived(tx: Tx, orgId: string, kind: MediaKind, id: string): Promise<MediaRow> {
-    await oneAtATime(tx, orgId);
-    const isThis = and(eq(mediaFiles.id, id), eq(mediaFiles.kind, kind));
+  async markArrived(tx: Tx, orgId: string, kind: MediaKind, id: string): Promise<MediaRow> {
+    await lockUntilCommit(tx, orgId);
     const [arrived] = await tx
       .update(mediaFiles)
       .set({ status: MEDIA_FILE_STATUS.CHECKING })
-      .where(and(isThis, eq(mediaFiles.status, MEDIA_FILE_STATUS.WAITING)))
+      .where(
+        and(
+          eq(mediaFiles.id, id),
+          eq(mediaFiles.kind, kind),
+          eq(mediaFiles.status, MEDIA_FILE_STATUS.WAITING),
+        ),
+      )
       .returning({ id: mediaFiles.id });
     if (arrived) {
-      const { checking, stillChecking } = RULES[kind];
-      if (
-        (await tx.$count(
-          mediaFiles,
-          and(eq(mediaFiles.kind, kind), eq(mediaFiles.status, MEDIA_FILE_STATUS.CHECKING)),
-        )) > checking
-      ) {
-        throw new DomainError(MEDIA_ERROR.STILL_CHECKING, stillChecking);
-      }
-      await this.look(tx, orgId, kind, id, 0);
+      await assertNotTooManyChecking(tx, kind);
+      await this.scheduleCheck(tx, orgId, kind, id, 0);
     }
     return this.find(tx, kind, id);
   }
@@ -129,13 +133,13 @@ export class FilesService {
       .from(mediaFiles)
       .where(and(eq(mediaFiles.id, id), eq(mediaFiles.kind, kind)));
     if (!file || file.status === MEDIA_FILE_STATUS.REMOVED) {
-      throw new NotFoundException(RULES[kind].notFound);
+      throw new NotFoundException(RULES[kind].messages.notFound);
     }
     return file;
   }
 
   /** For somebody who is about to show it. Holds the file until the end of the transaction, so that the worker does not delete it meanwhile. */
-  async take(tx: Tx, kind: MediaKind, id: string): Promise<MediaRow> {
+  async takeReady(tx: Tx, kind: MediaKind, id: string): Promise<MediaRow> {
     await tx
       .select({ id: mediaFiles.id })
       .from(mediaFiles)
@@ -143,7 +147,7 @@ export class FilesService {
       .for('key share');
     const file = await this.find(tx, kind, id);
     if (file.status !== MEDIA_FILE_STATUS.READY) {
-      throw new DomainError(MEDIA_ERROR.NOT_READY, RULES[kind].notReady);
+      throw new DomainError(MEDIA_ERROR.NOT_READY, RULES[kind].messages.notReady);
     }
     return file;
   }
@@ -156,7 +160,7 @@ export class FilesService {
       .from(mediaFiles)
       .where(eq(mediaFiles.id, id))
       .for('update');
-    await this.look(tx, orgId, kind, id, STILL_SHOWN_MS);
+    await this.scheduleCheck(tx, orgId, kind, id, STILL_SHOWN_MS);
   }
 
   /**
@@ -172,27 +176,38 @@ export class FilesService {
   }
 
   /** Tells the worker to look at it after this long. */
-  private async look(
+  private async scheduleCheck(
     tx: Tx,
     orgId: string,
     kind: MediaKind,
     fileId: string,
     afterMs: number,
   ): Promise<void> {
-    const due = { dueAt: new Date(this.clock.now().getTime() + afterMs), tries: 0 };
-    const place = { fileId, orgId, ...due };
+    const due = { dueAt: addMilliseconds(this.clock.now(), afterMs), tries: 0 };
+    const row = { fileId, orgId, ...due };
     switch (kind) {
       case MEDIA_KIND.PICTURE:
         await tx
           .insert(mediaQueue)
-          .values(place)
+          .values(row)
           .onConflictDoUpdate({ target: mediaQueue.fileId, set: due });
         return;
       case MEDIA_KIND.VIDEO:
         await tx
           .insert(videoQueue)
-          .values(place)
+          .values(row)
           .onConflictDoUpdate({ target: videoQueue.fileId, set: due });
     }
   }
 }
+
+const assertNotTooManyChecking = async (tx: Tx, kind: MediaKind): Promise<void> => {
+  const { maxChecking, messages } = RULES[kind];
+  const checking = await tx.$count(
+    mediaFiles,
+    and(eq(mediaFiles.kind, kind), eq(mediaFiles.status, MEDIA_FILE_STATUS.CHECKING)),
+  );
+  if (checking > maxChecking) {
+    throw new DomainError(MEDIA_ERROR.STILL_CHECKING, messages.stillChecking);
+  }
+};

@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import * as fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { batchNow, isBatchOpen } from '@kataar/shared';
+import { currentBatch, isBatchOpen } from '@kataar/shared';
 import { cheapestNow, nextTicketsAt } from '@/common/db/on-sale-now.js';
 import { events, ticketBatches, ticketTypes } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
@@ -118,7 +118,7 @@ describe('what a query says is on sale', () => {
               .from(events)
               .where(eq(events.id, eventId));
             const sells = types.map((one) => {
-              const found = batchNow(
+              const found = currentBatch(
                 one.batches.map((own) => ({
                   priceMinor: own.priceMinor,
                   opensAt: at(own.opensAt),

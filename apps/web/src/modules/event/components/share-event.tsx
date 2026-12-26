@@ -8,7 +8,6 @@ import { toastFailed } from '@/common/helpers/toast';
 const neverChanges = () => () => undefined;
 /** A phone knows where its owner sends things. Whoever has a mouse wants the link, and pastes it where they like. */
 const hasSheet = () => 'share' in navigator && matchMedia('(pointer: coarse)').matches;
-const ownAddress = () => window.location.origin;
 
 /** They looked at the sheet and closed it again. */
 const thoughtBetter = (failure: unknown) =>
@@ -17,19 +16,19 @@ const thoughtBetter = (failure: unknown) =>
 /** `path` is the page of the event, and for a series that of the date that is shown. */
 export const ShareEvent = ({ name, path }: { name: string; path: string }) => {
   const sheet = useSyncExternalStore(neverChanges, hasSheet, () => false);
-  const url = useSyncExternalStore(neverChanges, ownAddress, () => '') + path;
+  const address = () => window.location.origin + path;
   const [sheetFailed, setSheetFailed] = useState(false);
 
   if (!sheet || sheetFailed) {
     return (
-      <CopyButton value={url} label={`Copy link: ${name}`}>
+      <CopyButton value={address} label={`Copy link: ${name}`}>
         Copy link
       </CopyButton>
     );
   }
   const share = async () => {
     try {
-      await navigator.share({ title: name, url });
+      await navigator.share({ title: name, url: address() });
     } catch (failure) {
       if (thoughtBetter(failure)) {
         return;
