@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   EVENTS_FOR_CHOICE,
   EVENTS_FOR_SHELF,
+  EVENTS_FOR_TOOLS,
   MOST_OF_CITY,
   MOST_OF_ORGANIZER,
   TELLING_DESCRIPTION,
@@ -10,7 +11,7 @@ import { TextLink } from '@/common/components/text-link';
 import { ROUTE } from '@/common/constants/routes';
 
 /** What the API does in `modules/discover`. A rule that changes there changes here on the same day, with this date. */
-const LAST_CHANGED = '25 December 2026';
+const LAST_CHANGED = '26 December 2026';
 
 export const HowPage = () => (
   <article className="mx-auto max-w-[84rem] px-5 pt-20 pb-10 lg:px-10 lg:pt-28">
@@ -63,23 +64,50 @@ const ListRules = () => (
 const ShelfRules = () => (
   <Part title="On a shelf">
     <p>
-      &quot;This weekend&quot;, &quot;New this week&quot; and &quot;Elsewhere in India&quot; have
-      room for a few events only. Four things decide, the most important first:
+      Above the full list are shelves, such as &quot;This weekend&quot;, &quot;Under ₹500&quot; and
+      &quot;For children&quot;. Each has room for a few events only. Four things decide, the most
+      important first:
     </p>
     <ol className="grid list-decimal gap-2 pl-6">
-      <li>It fits the shelf: the days and the city.</li>
+      <li>It fits the shelf: the city, and what the name of the shelf says.</li>
       <li>It has places left.</li>
       <li>
         It has a poster, a description and an address, so that you know what you are going to. In a
-        place with {EVENTS_FOR_CHOICE} events or more, the others are left out. With fewer, they
-        stand behind.
+        place with {EVENTS_FOR_CHOICE} events or more, the others are left out, unless a person has
+        picked them. With fewer, they stand behind.
       </li>
       <li>
         No organizer gets more than {MOST_OF_ORGANIZER} places on one shelf, and no city more than{' '}
-        {MOST_OF_CITY} on &quot;Elsewhere in India&quot;. After that, soonest first.
+        {MOST_OF_CITY} on a shelf for all of India. After that, soonest first.
       </li>
     </ol>
-    <p>A shelf with fewer than {EVENTS_FOR_SHELF} events is not shown.</p>
+    <p>
+      No event stands on two shelves. What a person has picked is placed first, then what is for
+      children, and then the others from the top of the page to its end. An event that is passed
+      over because of that still stands in the list behind &quot;See all&quot;.
+    </p>
+    <Points>
+      <li>A shelf with fewer than {EVENTS_FOR_SHELF} events is not shown.</li>
+      <li>
+        A place with fewer than {EVENTS_FOR_TOOLS} events has no shelves of its own. From{' '}
+        {EVENTS_FOR_CHOICE} on it has all of them. In between it has &quot;This weekend&quot;,
+        &quot;Picked by Kataar&quot;, &quot;Under ₹500&quot;, &quot;For children&quot; and &quot;New
+        this week&quot;.
+      </li>
+      <li>
+        &quot;By city&quot; and &quot;By kind&quot; begin with the one that has the most events. How
+        many tickets those sell does not count.
+      </li>
+      <li>
+        &quot;Under ₹500&quot; is what the cheapest ticket costs you in the end, with the booking
+        fee in it. Free events are in there too. As on every card, that ticket can be sold out while
+        dearer ones are left.
+      </li>
+      <li>
+        The last shelf of a city is for events in the language of the place, such as Marathi in
+        Pune.
+      </li>
+    </Points>
   </Part>
 );
 

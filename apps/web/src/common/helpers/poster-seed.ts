@@ -50,6 +50,11 @@ export const inkOn = ({ ground, paper, dark }: Palette): string => {
   return contrast(paper, ground) > contrast(dark, ground) ? paper : dark;
 };
 
+/** The grounds that small print can stand on. */
+export const LABEL_PALETTES: readonly Palette[] = PALETTES.filter(
+  (palette) => contrast(inkOn(palette), palette.ground) >= 4.5,
+);
+
 export const pickBySeed = (seed: string, count: number): number => {
   return hash(`${sheetOf(seed)}:art`) % count;
 };

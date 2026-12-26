@@ -48,5 +48,11 @@ export const needsFilterMenu = (filters: Filters, counts: Counts | null): boolea
   return counts === null || counts.total >= EVENTS_FOR_FILTERS;
 };
 
-export const hasTopShelves = ({ weekend, picked, fresh }: ShelvesAnswer): boolean =>
-  weekend !== null || picked.length > 0 || fresh.length > 0;
+export const hasTopShelves = ({
+  elsewhere: _elsewhere,
+  weekend,
+  inLanguage,
+  now: _now,
+  ...rows
+}: ShelvesAnswer): boolean =>
+  weekend !== null || inLanguage !== null || Object.values(rows).some(({ length }) => length > 0);

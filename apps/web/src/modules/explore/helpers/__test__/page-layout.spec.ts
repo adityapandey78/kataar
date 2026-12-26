@@ -5,8 +5,9 @@ import {
   isCityWithFewEvents,
   isStrolling,
   chooseLayout,
+  hasTopShelves,
 } from '@/modules/explore/helpers/page-layout';
-import type { Counts, Filters } from '@/modules/explore/types/explore';
+import type { Counts, Filters, ShelvesAnswer } from '@/modules/explore/types/explore';
 
 const counts = (more: Partial<Counts> = {}): Counts => ({
   total: 50,
@@ -22,7 +23,32 @@ const counts = (more: Partial<Counts> = {}): Counts => ({
 });
 const filters = (more: Partial<Filters>): Filters => ({ ...NO_FILTERS, ...more });
 
+const NO_SHELVES: ShelvesAnswer = {
+  weekend: null,
+  picked: [],
+  affordable: [],
+  forChildren: [],
+  nextWeekend: [],
+  fresh: [],
+  festivals: [],
+  outdoors: [],
+  inLanguage: null,
+  elsewhere: [],
+  now: '2027-01-02T10:00:00.000Z',
+};
+
 describe('a page of Explore', () => {
+  it('has shelves on top as soon as one of them has events, and other cities are not one', () => {
+    const events = [{}] as unknown as ShelvesAnswer['picked'];
+    expect(hasTopShelves(NO_SHELVES)).toBe(false);
+    expect(hasTopShelves({ ...NO_SHELVES, elsewhere: events })).toBe(false);
+    expect(hasTopShelves({ ...NO_SHELVES, weekend: { days: [], events: 4 } })).toBe(true);
+    expect(hasTopShelves({ ...NO_SHELVES, inLanguage: { language: 'mr', events } })).toBe(true);
+    for (const shelf of ['picked', 'affordable', 'festivals', 'outdoors'] as const) {
+      expect(hasTopShelves({ ...NO_SHELVES, [shelf]: events })).toBe(true);
+    }
+  });
+
   it('is for strolling while nothing but a city is chosen', () => {
     expect(isStrolling(filters({ city: 'Pune' }))).toBe(true);
     for (const more of [

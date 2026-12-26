@@ -44,12 +44,12 @@ describe('where an event stands with Explore', () => {
   });
 });
 
-describe('why an event is or is not at the top of its city', () => {
+describe('why an event does or does not stand on a shelf of its city', () => {
   const shelfTextFor = (miss: ShelfMiss | null, city: string | null = 'Pune') =>
     shelfText({ city, top: { shelf: 'weekend', miss } }, 'Sat 2 Jan');
 
   it.each([
-    [null, 'On the shelf "This weekend", at the top of Pune.'],
+    [null, 'On the shelf "This weekend", on the page of Pune.'],
     [
       { why: 'few_events', events: 3 },
       'Shelves show in a city from 8 events. Pune has 3 at the moment.',
@@ -99,7 +99,7 @@ describe('why an event is or is not at the top of its city', () => {
       'Not on "This weekend", because it has already begun.',
     );
     expect(shelfText({ city: 'Pune', top: { shelf: 'picked', miss: null } }, 'Sat 2 Jan')).toBe(
-      'On the shelf "Picked by Kataar", at the top of Pune.',
+      'On the shelf "Picked by Kataar", on the page of Pune.',
     );
   });
 

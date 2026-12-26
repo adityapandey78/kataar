@@ -35,6 +35,7 @@ export const CARD_SHAPE = {
   LYING: 'lying',
   LARGE: 'large',
   BESIDE: 'beside',
+  WIDE: 'wide',
 } as const;
 export type CardShape = ValueOf<typeof CARD_SHAPE>;
 

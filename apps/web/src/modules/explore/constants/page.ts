@@ -36,3 +36,9 @@ export const AUDIENCES = valuesOf(AUDIENCE);
 
 export const STRIP_DAY = { ON: 'on', WEEKEND: 'weekend', ORDINARY: 'day' } as const;
 export type StripDay = ValueOf<typeof STRIP_DAY>;
+
+/** What stands in front of an event in a list without posters. */
+export const EVENT_LINE = { PRICE: 'price', DAY: 'day', DATE: 'date' } as const;
+export type EventLine = ValueOf<typeof EVENT_LINE>;
+
+export const LIST_ID = 'events';

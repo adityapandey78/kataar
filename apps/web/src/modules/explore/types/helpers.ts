@@ -99,3 +99,17 @@ export interface Stroke {
   /** How much taller it is before it moves. Left out: it is not there yet. */
   initialScale?: number;
 }
+
+/** "₹349" and under it "Sat 2 Jan". */
+export interface LineText {
+  lead: string;
+  /** "From ₹349": what the eye reads off the list has to be said. */
+  spokenLead: string;
+  detail: string;
+}
+
+export interface Tile {
+  name: string;
+  events: number;
+  filters: Filters;
+}

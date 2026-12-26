@@ -7,7 +7,6 @@ import { useViewer } from '@/common/services/auth-client';
 import { BlankResults } from '@/modules/explore/components/blank-results';
 import { FoundEvents } from '@/modules/explore/components/found-events';
 import { HoldOrNextTicket } from '@/modules/explore/components/hold-or-next-ticket';
-import { ListFooter } from '@/modules/explore/components/list-footer';
 import { ListHeader } from '@/modules/explore/components/list-header';
 import { ResultSummary } from '@/modules/explore/components/result-summary';
 import { OtherCitiesShelf, TopShelves } from '@/modules/explore/components/shelves';
@@ -83,6 +82,7 @@ export const ExplorePage = ({
       <ResultSummary
         countText={describeCount()}
         hasFewEvents={hasFewEvents}
+        hasShelvesAbove={topShelves !== null}
         isLoading={isLoading}
         isSearching={isSearching}
         filters={filters}
@@ -98,7 +98,9 @@ export const ExplorePage = ({
       >
         {error && <LoadError onRetry={retry}>{error}</LoadError>}
         {isLoading && <BlankResults layout={chooseLayout(answeredFilters, null)} />}
-        {topShelves && <TopShelves filters={answeredFilters} shelves={topShelves} />}
+        {topShelves && (
+          <TopShelves filters={answeredFilters} shelves={topShelves} counts={answeredCounts} />
+        )}
         {results && (
           <FoundEvents
             filters={answeredFilters}
@@ -111,7 +113,6 @@ export const ExplorePage = ({
         )}
         {shelves && <OtherCitiesShelf shelves={shelves} />}
       </div>
-      {!isLoading && <ListFooter />}
     </div>
   );
 };

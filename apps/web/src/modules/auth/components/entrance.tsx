@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import type { CSSProperties } from 'react';
+import { Logo } from '@/common/components/logo';
 import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
 import { SoundSwitch } from '@/common/components/sound-switch';
@@ -24,8 +25,8 @@ export const Entrance = ({ title, progress = 0, error, children, footer }: Entra
   return (
     <main className="ambient min-h-dvh" style={GLOW}>
       <div className="mx-auto max-w-[84rem] px-5 pt-5 pb-16 lg:px-10 lg:pt-8">
-        <Link href="/" className="display inline-flex min-h-11 items-center text-[1.75rem]">
-          Kataar
+        <Link href="/" aria-label="Kataar" className="inline-flex min-h-11 items-center">
+          <Logo className="h-7" />
         </Link>
         <div className="grid gap-10 pt-10 lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-end lg:gap-20 lg:pt-[14vh]">
           <div>

@@ -35,6 +35,7 @@ import type {
 import type { FileUpload, NextPage } from '@/common/types/hooks';
 import type { Progress, Show } from '@/common/types/services';
 import type { SuggestionGroup } from '@/common/types/suggestion';
+import type { Viewer } from '@/common/types/viewer';
 
 export interface ButtonLook {
   tone?: ButtonTone;
@@ -305,6 +306,28 @@ export interface EmptyProps {
   size?: EmptySize;
   children?: ReactNode;
   action?: ReactNode;
+}
+
+export interface LogoProps {
+  className?: string;
+}
+
+export interface SiteFooterProps {
+  isSignedIn: boolean;
+  hasSoundSwitch: boolean;
+}
+
+export interface StoreFooterProps {
+  /** Null on a page that is nobody's store, such as signing in. */
+  name: string | null;
+  hasSoundSwitch: boolean;
+}
+
+export interface MainNavProps {
+  storeSlug: string | null;
+  isSecret: boolean;
+  viewer: Viewer | null;
+  isSignedOut: boolean;
 }
 
 export interface ShellProps {

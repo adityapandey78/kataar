@@ -12,6 +12,7 @@ import {
   type ShelfName,
   TELLING_DESCRIPTION,
 } from '@kataar/shared';
+import { SHELF_TITLES } from '@/common/constants/shelf-titles';
 import { formatCount, formatList } from '@/common/helpers/format';
 import type { EventExploreStanding } from '@/modules/shows/types/helpers';
 
@@ -58,11 +59,11 @@ const shownPlacesText = (categories: string[], city: string | null): string => {
   return `Buyers find it under ${formatList(places)}.`;
 };
 
-const SHELF_NAMES: Readonly<Record<ShelfName, string>> = {
-  [SHELF_NAME.WEEKEND]: '"This weekend"',
-  [SHELF_NAME.PICKED]: '"Picked by Kataar"',
-  [SHELF_NAME.FRESH]: '"New this week"',
-};
+const nameShelf = (shelf: ShelfName): string =>
+  shelf === SHELF_NAME.IN_LANGUAGE
+    ? 'for events in the language of the place'
+    : `"${SHELF_TITLES[shelf]}"`;
+
 /** The longest one last. */
 const LISTING_PART_NAMES: [ListingPart, string][] = [
   [LISTING_PART.POSTER, 'poster'],
@@ -73,12 +74,12 @@ const LISTING_PART_NAMES: [ListingPart, string][] = [
 /** `firstDay` is null once it has begun. */
 export const shelfText = ({ city, top }: Json<ExplorePlace>, firstDay: string | null): string => {
   if (top === null) {
-    return `Not on ${SHELF_NAMES.weekend}, because it ${firstDay === null ? 'has already begun' : `starts on ${firstDay}`}.`;
+    return `Not on ${nameShelf(SHELF_NAME.WEEKEND)}, because it ${firstDay === null ? 'has already begun' : `starts on ${firstDay}`}.`;
   }
   const { miss } = top;
-  const shelf = SHELF_NAMES[top.shelf];
+  const shelf = nameShelf(top.shelf);
   if (miss === null) {
-    return `On the shelf ${shelf}, at the top of ${city ?? 'Explore'}.`;
+    return `On the shelf ${shelf}, on ${city === null ? 'Explore' : `the page of ${city}`}.`;
   }
   switch (miss.why) {
     case SHELF_MISS.FEW_EVENTS:

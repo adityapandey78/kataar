@@ -12,6 +12,7 @@ import {
   createShowOnSale,
   signInFromHere,
   findTitleWord,
+  fitsNarrowPhone,
 } from '@e2e/support';
 
 /** Every other test puts events on sale too. A place that only this one knows has its own lists. */
@@ -20,14 +21,6 @@ const explore = (path: string, query: Record<string, string>) =>
   `/explore${path}?${new URLSearchParams(query)}`;
 const results = (page: Page) => page.locator('.explore-results');
 const theirDays = (page: Page) => results(page).getByRole('heading', { level: 3 });
-
-/** The narrowest phone that people still use. Nothing may stand beyond its edge. */
-const fitsNarrowPhone = async (page: Page) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBeLessThanOrEqual(360);
-};
 
 const getOneOfTheFloor = async (page: Page) => {
   await page
@@ -429,7 +422,7 @@ test('what a person at Kataar picks has a shelf of its own and a list, and a pag
   ]);
   await expect(shelf).toContainText('Chosen by a person. Nobody paid for it.');
   await fitsNarrowPhone(page);
-  await shelf.getByRole('link', { name: 'See the list' }).click();
+  await shelf.getByRole('link', { name: 'See all Picked by Kataar' }).click();
   await expect(page.getByRole('button', { name: 'Remove Picked by Kataar' })).toBeVisible();
   await expect(page.getByText('4 events, soonest first')).toBeVisible();
 

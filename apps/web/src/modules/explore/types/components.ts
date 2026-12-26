@@ -1,7 +1,8 @@
 import type { ReactNode, Ref } from 'react';
 import type { EventCategory } from '@kataar/shared';
 import type { CardShape } from '@/common/constants/looks';
-import type { ListLayout } from '@/modules/explore/constants/page';
+import type { SHELF_TITLES } from '@/common/constants/shelf-titles';
+import type { EventLine, ListLayout } from '@/modules/explore/constants/page';
 import type { Counts, Filters, Results, ShelvesAnswer } from '@/modules/explore/types/explore';
 import type {
   ActiveFilter,
@@ -96,6 +97,8 @@ export interface ListHeaderProps extends ListControlProps {
 export interface ResultSummaryProps {
   countText: string | null;
   hasFewEvents: boolean;
+  /** So the whole list begins far below. */
+  hasShelvesAbove: boolean;
   isLoading: boolean;
   isSearching: boolean;
   filters: Filters;
@@ -110,6 +113,50 @@ export interface FoundEventsProps {
   hasFewEvents: boolean;
   hasShelvesAbove: boolean;
   onChange(filters: Filters): void;
+}
+
+export interface ShelfProps {
+  title: string;
+  subtitle: string;
+  href: string;
+  /** "See all" without one. */
+  linkText?: string;
+  children: ReactNode;
+}
+
+export interface NamedShelfProps {
+  name: keyof typeof SHELF_TITLES;
+  subtitle: string;
+  filters: Filters;
+  /** None: no shelf. */
+  events: FoundEvent[];
+  children: ReactNode;
+}
+
+export interface EventRowProps {
+  events: FoundEvent[];
+  now: string;
+}
+
+export interface LineListProps {
+  events: FoundEvent[];
+  line: EventLine;
+}
+
+export interface LineProps {
+  event: FoundEvent;
+  line: EventLine;
+}
+
+export interface TileShelfProps {
+  filters: Filters;
+  counts: Counts;
+}
+
+export interface TopShelvesProps {
+  filters: Filters;
+  shelves: ShelvesAnswer;
+  counts: Counts | null;
 }
 
 export interface WeekendShelfProps {

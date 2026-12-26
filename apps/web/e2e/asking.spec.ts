@@ -13,6 +13,7 @@ import {
   createShowOnSale,
   signInWithCode,
   takeSeats,
+  findWayToExplore,
 } from '@e2e/support';
 
 const questions = (page: Page): string[] => {
@@ -109,8 +110,8 @@ test('without a connection a buyer still sees the tickets they looked at before,
   page.on('requestfailed', (request) => onTheWay.delete(request));
   const show = await createShowOnSale({ free: true });
   await getFreeTicket(page, show);
+  await page.goto('/tickets');
   const places = page.getByRole('navigation', { name: 'Main' });
-  await places.getByRole('link', { name: /tickets/i }).click();
   const theirs = page.getByRole('region', { name: 'Next up' });
   await expect(theirs).toContainText(show.name);
   await places.getByRole('link', { name: 'Explore' }).click();
@@ -264,10 +265,7 @@ test('going back to an event shows what its tickets cost by now, and not when it
   await page.goto(show.path);
   const prices = page.getByRole('list', { name: 'Prices' }).getByRole('listitem');
   await expect(prices.first()).toHaveText(/On sale now/);
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Explore' })
-    .click();
+  await findWayToExplore(page).click();
   await page.waitForURL('**/explore');
   await page.clock.fastForward(2 * 60 * 60_000);
   await page.goBack();

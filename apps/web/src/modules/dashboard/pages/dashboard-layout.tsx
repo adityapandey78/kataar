@@ -1,7 +1,9 @@
 'use client';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { DEFAULT_PREFERENCES, MINUTE_MS } from '@kataar/shared';
+import { Mark } from '@/common/components/logo';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
@@ -71,10 +73,19 @@ export const DashboardLayout = ({ children }: { children: ReactNode }) => {
         <main id="main" tabIndex={-1} className="grow outline-none">
           {children}
         </main>
+        <WorkspaceFooter />
       </Workspace>
     </AccountContext>
   );
 };
+
+const WorkspaceFooter = () => (
+  <footer className="mx-auto flex w-full max-w-[84rem] flex-wrap items-center gap-x-6 px-5 pt-16 pb-8 text-[0.9375rem] text-mute lg:px-10 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
+    <Mark className="h-5" />
+    <Link href={ROUTE.HOW_EXPLORE_WORKS}>How we order events</Link>
+    <Link href={ROUTE.DOCS}>API for your software</Link>
+  </footer>
+);
 
 const TITLES: Readonly<Record<string, string>> = {
   [ROUTE.EVENTS]: 'Events',
