@@ -92,4 +92,12 @@ If a request goes against one of these, say so and ask. Do not quietly build som
 4. Never commit, push, or touch a pull request unless asked for that exact action in this conversation. No AI
    attribution in commits or pull requests.
 
+## The guide
+
+`docs/guide` explains the project to people. The same files are the owner's private artifact: https://claude.ai/artifact/5ujqjYNXHt9kvvS2N7CAM2
+
+- When the owner comments on the artifact, change the `.md` file in `docs/guide`, update the artifact with it, and answer in the thread. This needs no further question.
+- `docs/guide/index.html` is that page as HTML. It reads the `.md` files, so a changed text is in it at once. A comment on the page itself (look, menu, diagrams) is changed there, and in the artifact.
+- The folder and the artifact never differ: whatever changes in one goes to the other in the same work. Then say which changes are not on GitHub yet.
+
 Text people read (documents, interface, pull requests) is plain English without em dashes.
