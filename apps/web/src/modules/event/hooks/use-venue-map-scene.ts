@@ -1,6 +1,7 @@
 'use client';
 import { type RefObject, useEffect, useState } from 'react';
 import { formatPrice } from '@/common/helpers/format';
+import { logFailure } from '@/common/helpers/log-failure';
 import { priceColours } from '@/common/helpers/price-colours';
 import type { EventSection } from '@/common/types/event';
 import type { PlacedSection } from '@/common/types/helpers';
@@ -50,7 +51,13 @@ export const useVenueMapScene = (
       watcher.observe(element);
       setStatus(MAP_STATUS.READY);
     };
-    start().catch(() => isCurrent && setStatus(MAP_STATUS.FAILED)); // no WebGL: the list below still sells every seat
+    start().catch((failure: unknown) => {
+      logFailure(failure);
+      // No WebGL, most likely. The list below still sells every seat
+      if (isCurrent) {
+        setStatus(MAP_STATUS.FAILED);
+      }
+    });
     return () => {
       isCurrent = false;
       watcher.disconnect();

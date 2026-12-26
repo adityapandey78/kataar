@@ -8,6 +8,7 @@ import {
   reasonFor,
   ActionCancelledError,
 } from '@/common/helpers/announce-result';
+import { logFailure } from '@/common/helpers/log-failure';
 import { useClearPrivateQueries } from '@/common/hooks/use-api-query';
 import { messageOf } from '@/common/services/api';
 import type { ActionMessages } from '@/common/types/helpers';
@@ -60,6 +61,7 @@ export const useAction = (explain: (error: unknown) => string = messageOf) => {
         flushSync(() => setState(ACTION_STATE.IDLE));
         return false;
       }
+      logFailure(thrown);
       setFailure(thrown);
       setError(reasonFor(thrown, messages, explain));
       if (messages) {

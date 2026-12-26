@@ -1,6 +1,5 @@
 import {
   type GreetingInvitation,
-  HTTP_METHOD,
   type Json,
   type NewVideo,
   UPLOAD_SECONDS,
@@ -18,7 +17,7 @@ const buildPath = (token: string) => `/v1/greeting-links/${encodeURIComponent(to
 export const greetingLinkQuery = (token: string) => ({
   key: ['greeting', token],
   fetch: (): Promise<GreetingLink> =>
-    api<Json<GreetingInvitation>>(HTTP_METHOD.GET, buildPath(token)).then(
+    api.get<Json<GreetingInvitation>>(buildPath(token)).then(
       (invitation) => ({ invitation, refusal: null, answeredAt: performance.now() }),
       (failure: unknown) => {
         if (isRefusal(failure)) {
@@ -34,12 +33,12 @@ export const sendGreeting =
   (token: string) =>
   (file: File, signal: AbortSignal, onProgress: (progress: Progress) => void) => {
     const confirmSent = (id: string) =>
-      api<Json<VideoFile>>(HTTP_METHOD.POST, `${buildPath(token)}/videos/${id}/sent`);
+      api.post<Json<VideoFile>>(`${buildPath(token)}/videos/${id}/sent`);
     return sendFile(
       file,
       {
         createUpload: () =>
-          api<Json<NewVideo>>(HTTP_METHOD.POST, `${buildPath(token)}/videos`, {
+          api.post<Json<NewVideo>>(`${buildPath(token)}/videos`, {
             type: file.type,
             bytes: file.size,
           }),

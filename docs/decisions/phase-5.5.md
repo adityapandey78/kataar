@@ -665,6 +665,19 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Not checked:** a real screen reader. The words and the moves of the keyboard are, in a browser.
 - **Proven by:** `apps/web/e2e/long-lists.spec.ts`, `apps/web/e2e/explore.spec.ts` (28 events, and back), `apps/api/test/sales.e2e.test.ts` (periods with a late payment, a cursor and a stranger) and the unit tests of `wall-clock.ts`, `order-filters.ts` and `activity-filters.ts`.
 
+### D28. The website calls the API with axios, and every failure stands in the console
+
+- **Decision:** the website's calls go through axios, as those to Razorpay and Stripe do (`phase-2.md`, D13). `common/services/api.ts` makes one client for the API and gives it our rules; the waiting room has one of
+  its own, which sends no cookies. Uploads go through axios too, because it says how much of a file is gone.
+- **Why:** chosen by the owner on 2026-12-26, because `api.post('/v1/venues', venue)` is what everybody who knows axios can read. Before, it was `fetch` behind a function of our own.
+- **Our rules stay:** a question is given up after 20 seconds and a change never, because nobody would know whether it happened. What went wrong becomes an `ApiError` or a `NetworkError`, with words for people.
+- **Failures in the console:** `logFailure` writes each one once, with what was asked, the status, the `code` and the details. Never what was sent, because that may be a password, nor what stands behind the question mark, because an organizer searches for a buyer's email address. That nobody is signed in, or that a page is not
+  there, is an answer and not a failure, so a question that gets it stays quiet.
+- **Three settings that look odd:** axios sends through `fetch`, the only way to finish a request after somebody has left the page, and the same on the server. It does not say its own name, because
+  Safari and Firefox would first ask the API whether that header is allowed, and it is not. And a change without a body sends `{}`, because axios would call it a form.
+- **What stays on `fetch`:** the sign-in library, which sends by itself.
+- **Cost:** axios is about 22 KB compressed that every visitor downloads once.
+
 ## 5. Order of work
 
 **Changed on 2026-12-24.** The steps of the table below are taken up in this order:

@@ -2,6 +2,7 @@
 import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { MINUTE_MS } from '@kataar/shared';
+import { logFailure } from '@/common/helpers/log-failure';
 import { clearPrivateQueries } from '@/common/hooks/use-api-query';
 import { ACCOUNT_QUERY_KEY } from '@/common/services/account';
 import { statusOf } from '@/common/services/api';
@@ -14,6 +15,7 @@ const createQueryClient = (): QueryClient => {
   const client = new QueryClient({
     queryCache: new QueryCache({
       onError: (error) => {
+        logFailure(error);
         if (!isLockedOut(error)) {
           return;
         }

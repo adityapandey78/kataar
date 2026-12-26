@@ -175,13 +175,13 @@ describe('a sale whose answer is lost', () => {
       Promise.reject(new TypeError('Failed to fetch')),
       Promise.resolve(Response.json({ id: 'b', paidBy: 'cash' })),
     ];
-    const asked = vi.fn<typeof fetch>(() => answers.shift()!);
+    const asked = vi.fn<(request: Request) => Promise<Response>>(() => answers.shift()!);
     vi.stubGlobal('fetch', asked);
     const sale = { paidBy: 'upi', buyerName: '', buyerEmail: null } as const;
     await expect(sellAtDoor('h1', sale)).rejects.toBeInstanceOf(NetworkError);
     await expect(sellAtDoor('h1', sale)).resolves.toBe('cash');
     // The API alone knows: nothing is looked up, and nothing is guessed from it
-    expect(asked.mock.calls.map(([, init]) => init?.method)).toEqual(['POST', 'POST']);
+    expect(asked.mock.calls.map(([{ method }]) => method)).toEqual(['POST', 'POST']);
   });
 
   it('may have happened until the API says no to the sale itself', () => {

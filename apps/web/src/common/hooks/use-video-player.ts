@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { PLAYER_STATE, type PlayerState } from '@/common/constants/progress';
+import { logFailure } from '@/common/helpers/log-failure';
 import type { VideoEvents } from '@/common/types/hooks';
 
 /** A second one would talk over it. */
@@ -54,7 +55,8 @@ export const useVideoPlayer = () => {
     if (video.error) {
       video.load();
     }
-    video.play().catch(() => {
+    video.play().catch((failure: unknown) => {
+      logFailure(failure);
       // Stopped before it began, or not allowed by the browser. What did not load is said by `onError`
       if (!video.error) {
         setState(PLAYER_STATE.PAUSED);

@@ -2,7 +2,6 @@ import {
   ADMISSION_HEADER,
   CHECK_HEADER,
   type HoldView,
-  HTTP_METHOD,
   type Json,
   type RoomPass,
 } from '@kataar/shared';
@@ -16,24 +15,21 @@ const eventPath = (storeSlug: string, eventId: string) =>
   `/v1/store/${storeSlug}/events/${eventId}`;
 
 export const getEvent = (storeSlug: string, eventId: string) =>
-  api<EventDetails>(HTTP_METHOD.GET, eventPath(storeSlug, eventId));
+  api.get<EventDetails>(eventPath(storeSlug, eventId));
 
 export const getSeries = (storeSlug: string, seriesId: string) =>
-  api<SeriesDates>(HTTP_METHOD.GET, `/v1/store/${storeSlug}/series/${seriesId}`);
+  api.get<SeriesDates>(`/v1/store/${storeSlug}/series/${seriesId}`);
 
 export const reportEvent = (storeSlug: string, eventId: string, report: Report) =>
-  api(HTTP_METHOD.POST, `${eventPath(storeSlug, eventId)}/reports`, report);
+  api.post(`${eventPath(storeSlug, eventId)}/reports`, report);
 
 export const seatMapQuery = (storeSlug: string, eventId: string) => ({
   key: ['seat-map', storeSlug, eventId],
-  fetch: () => api<SeatMap>(HTTP_METHOD.GET, `${eventPath(storeSlug, eventId)}/seatmap`),
+  fetch: () => api.get<SeatMap>(`${eventPath(storeSlug, eventId)}/seatmap`),
 });
 
 const getSectionSeats = (storeSlug: string, eventId: string, sectionId: string) =>
-  api<SectionSeats>(
-    HTTP_METHOD.GET,
-    `${eventPath(storeSlug, eventId)}/sections/${sectionId}/seats`,
-  );
+  api.get<SectionSeats>(`${eventPath(storeSlug, eventId)}/sections/${sectionId}/seats`);
 
 export const seatIdsAt = async (
   storeSlug: string,
@@ -64,17 +60,15 @@ export const placeHold = (
   request: HoldRequest,
   { admission, check }: { admission: string | null; check?: string },
 ) =>
-  api<Pick<Json<HoldView>, 'id' | 'expiresAt'>>(
-    HTTP_METHOD.POST,
+  api.post<Pick<Json<HoldView>, 'id' | 'expiresAt'>>(
     `${eventPath(storeSlug, eventId)}/holds`,
     request,
-    { ...(admission && { [ADMISSION_HEADER]: admission }), ...checkHeaders(check) },
+    { headers: { ...(admission && { [ADMISSION_HEADER]: admission }), ...checkHeaders(check) } },
   );
 
 export const getRoomPass = (storeSlug: string, eventId: string, check?: string) =>
-  api<RoomPass>(
-    HTTP_METHOD.POST,
+  api.post<RoomPass>(
     `${eventPath(storeSlug, eventId)}/room-pass`,
-    undefined,
-    checkHeaders(check),
+    {},
+    { headers: checkHeaders(check) },
   );

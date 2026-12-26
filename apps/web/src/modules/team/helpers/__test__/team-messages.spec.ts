@@ -20,7 +20,7 @@ const pressUndo = async ({
   members?: object[];
   change?: Response;
 }) => {
-  const asked = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async (url) => {
+  const asked = vi.fn<(request: Request) => Promise<Response>>(async ({ url }) => {
     if (url.endsWith('/v1/account')) {
       return Response.json(account);
     }
@@ -41,9 +41,11 @@ const pressUndo = async ({
   return {
     tone,
     text,
-    changed: asked.mock.calls
-      .filter(([url]) => url.endsWith('/update-member-role'))
-      .map(([, { body }]) => JSON.parse(body as string)),
+    changed: await Promise.all(
+      asked.mock.calls
+        .filter(([{ url }]) => url.endsWith('/update-member-role'))
+        .map(([request]) => request.json()),
+    ),
   };
 };
 

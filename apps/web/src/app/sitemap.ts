@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { connection } from 'next/server';
-import { HTTP_METHOD, type Json, type OnSaleOverview } from '@kataar/shared';
+import { type Json, type OnSaleOverview } from '@kataar/shared';
 import { ROUTE } from '@/common/constants/routes';
 import { WEB_URL } from '@/common/constants/web-url';
 import { api } from '@/common/services/api';
@@ -12,10 +12,7 @@ import { listsForSearchEngines } from '@/modules/explore/helpers/search-engines'
  */
 const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
   await connection();
-  const { groups, events } = await api<Json<OnSaleOverview>>(
-    HTTP_METHOD.GET,
-    '/v1/discover/overview',
-  );
+  const { groups, events } = await api.get<Json<OnSaleOverview>>('/v1/discover/overview');
   const stores = new Set(events.map(({ store }) => store));
   const paths = [
     '/',

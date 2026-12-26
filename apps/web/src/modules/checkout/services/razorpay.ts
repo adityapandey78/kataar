@@ -1,4 +1,5 @@
 import { loadScript } from '@/common/helpers/load-script';
+import { logFailure } from '@/common/helpers/log-failure';
 import { NetworkError } from '@/common/services/api';
 import type { RazorpayOptions } from '@/modules/checkout/types/services';
 
@@ -38,7 +39,8 @@ export const payWithRazorpay = async (payment: {
         modal: { ondismiss: () => resolve(false) },
       }).open();
     });
-  } catch {
+  } catch (failure) {
+    logFailure(failure);
     // A blocked or broken script, most likely. Kataar itself has answered, so it is not to blame
     throw new NetworkError(true);
   }

@@ -1,5 +1,4 @@
 import {
-  HTTP_METHOD,
   type Json,
   MEDIA_FILE_STATUS,
   type NewGreeting,
@@ -27,10 +26,10 @@ export const sendVideo = (
     file,
     {
       createUpload: () =>
-        api<Json<NewVideo>>(HTTP_METHOD.POST, '/v1/videos', { type: file.type, bytes: file.size }),
+        api.post<Json<NewVideo>>('/v1/videos', { type: file.type, bytes: file.size }),
       sendForMs: UPLOAD_SECONDS.video * 1_000,
-      confirmSent: (id) => api<Json<VideoFile>>(HTTP_METHOD.POST, `/v1/videos/${id}/sent`),
-      checkStatus: (id) => api<Json<VideoFile>>(HTTP_METHOD.GET, `/v1/videos/${id}`),
+      confirmSent: (id) => api.post<Json<VideoFile>>(`/v1/videos/${id}/sent`),
+      checkStatus: (id) => api.get<Json<VideoFile>>(`/v1/videos/${id}`),
       toResult: ({ status, problem, video }) => {
         if (status === MEDIA_FILE_STATUS.REFUSED) {
           throw new ApiError(422, VIDEO_ERROR.REFUSED, refusedVideo(problem));
@@ -49,22 +48,22 @@ export const sendVideo = (
   );
 
 export const changeVideo = (eventId: string, change: VideoChange, which?: WhichDates) =>
-  api(HTTP_METHOD.PUT, eventPartPath(eventId, '/video', which), change);
+  api.put(eventPartPath(eventId, '/video', which), change);
 
 /** Greetings go with their performers, so `onStage` is in the key: they are asked for again when somebody leaves the list or has another name. */
 export const greetingsQuery = (eventId: string, onStage: string) => ({
   key: ['shows', eventId, 'greetings', onStage],
   fetch: () =>
-    api<{ greetings: GreetingRow[] }>(HTTP_METHOD.GET, eventPartPath(eventId, '/greetings')).then(
-      ({ greetings }) => greetings,
-    ),
+    api
+      .get<{ greetings: GreetingRow[] }>(eventPartPath(eventId, '/greetings'))
+      .then(({ greetings }) => greetings),
 });
 /** The answer is the only one that ever has the link. */
 export const createGreetingLink = (eventId: string, performerId: string) =>
-  api<Json<NewGreeting>>(HTTP_METHOD.POST, eventPartPath(eventId, '/greetings'), { performerId });
+  api.post<Json<NewGreeting>>(eventPartPath(eventId, '/greetings'), { performerId });
 export const changeGreeting = (
   id: string,
   change: { shown: boolean; onAllDates: boolean; words: string | null },
-) => api<GreetingRow>(HTTP_METHOD.PUT, `/v1/greetings/${id}`, change);
+) => api.put<GreetingRow>(`/v1/greetings/${id}`, change);
 /** Ends the link, or deletes what came through it. */
-export const removeGreeting = (id: string) => api(HTTP_METHOD.DELETE, `/v1/greetings/${id}`);
+export const removeGreeting = (id: string) => api.delete(`/v1/greetings/${id}`);

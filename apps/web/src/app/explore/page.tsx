@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { cache } from 'react';
-import { HTTP_METHOD } from '@kataar/shared';
 import { api, messageOf } from '@/common/services/api';
 import { LIST_LAYOUT } from '@/modules/explore/constants/page';
 import { exploreHref } from '@/modules/explore/helpers/address';
@@ -22,7 +21,7 @@ interface Props {
 
 /** Asked once for the title and the page together. An error is an answer too: the page and its filters stay, and say it where the results would be. */
 const searchEvents = cache((query: string) =>
-  api<Results>(HTTP_METHOD.GET, `/v1/discover?${query}`).then(
+  api.get<Results>(`/v1/discover?${query}`).then(
     (results) => ({ results, error: null }),
     (error: unknown) => ({ results: null, error: messageOf(error) }),
   ),
@@ -34,7 +33,7 @@ const loadShelves = async (filters: Filters): Promise<ShelvesAnswer | null> => {
     return null;
   }
   const params = new URLSearchParams(filters.city ? { city: filters.city } : {});
-  return api<ShelvesAnswer>(HTTP_METHOD.GET, `/v1/discover/shelves?${params}`).catch(() => null);
+  return api.get<ShelvesAnswer>(`/v1/discover/shelves?${params}`).catch(() => null);
 };
 
 export const generateMetadata = async ({ searchParams }: Props): Promise<Metadata> => {

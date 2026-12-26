@@ -4,6 +4,7 @@ import { CopyByHand } from '@/common/components/controls';
 import { Alert, Copy, Tick } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import { COPY_RESULT, type CopyResult } from '@/common/constants/progress';
+import { logFailure } from '@/common/helpers/log-failure';
 import '@/common/components/messages.css';
 
 const SHOW_COPIED_MS = 2_000;
@@ -47,7 +48,8 @@ export const CopyButton = ({
       // On an address without https there is no clipboard at all, which ends up below as well
       await navigator.clipboard.writeText(getValue());
       setResult(COPY_RESULT.COPIED);
-    } catch {
+    } catch (failure) {
+      logFailure(failure);
       setResult(COPY_RESULT.NOT_COPIED);
     }
   };

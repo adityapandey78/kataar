@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { UPLOAD_STEP } from '@/common/constants/progress';
+import { logFailure } from '@/common/helpers/log-failure';
 import { messageOf } from '@/common/services/api';
 import type { FileUpload, FileUploader } from '@/common/types/hooks';
 import type { Progress } from '@/common/types/services';
@@ -55,7 +56,10 @@ export const useFileUploads = <Result>(
         onReady(place, result);
       });
     } catch (caught) {
-      unlessStopped(() => update(place, null, messageOf(caught)));
+      unlessStopped(() => {
+        logFailure(caught);
+        update(place, null, messageOf(caught));
+      });
     }
   };
   const uploads = Object.values(states);

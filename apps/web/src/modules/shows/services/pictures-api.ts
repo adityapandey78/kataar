@@ -1,5 +1,4 @@
 import {
-  HTTP_METHOD,
   type Json,
   MEDIA_FILE_STATUS,
   type NewPicture,
@@ -23,13 +22,13 @@ export const sendPicture = (
     file,
     {
       createUpload: () =>
-        api<Json<NewPicture>>(HTTP_METHOD.POST, '/v1/pictures', {
+        api.post<Json<NewPicture>>('/v1/pictures', {
           type: file.type,
           bytes: file.size,
         }),
       sendForMs: UPLOAD_SECONDS.picture * 1_000,
-      confirmSent: (id) => api<Json<PictureFile>>(HTTP_METHOD.POST, `/v1/pictures/${id}/sent`),
-      checkStatus: (id) => api<Json<PictureFile>>(HTTP_METHOD.GET, `/v1/pictures/${id}`),
+      confirmSent: (id) => api.post<Json<PictureFile>>(`/v1/pictures/${id}/sent`),
+      checkStatus: (id) => api.get<Json<PictureFile>>(`/v1/pictures/${id}`),
       toResult: ({ status, problem, picture }) => {
         if (status === MEDIA_FILE_STATUS.REFUSED) {
           throw new ApiError(422, PICTURE_ERROR.REFUSED, refusedPictureText(problem));

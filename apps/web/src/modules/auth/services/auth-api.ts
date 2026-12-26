@@ -1,4 +1,4 @@
-import { AUTH_ERROR, HTTP_METHOD } from '@kataar/shared';
+import { AUTH_ERROR } from '@kataar/shared';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { api, authPost, isRefusal } from '@/common/services/api';
 import { authClient, throwOnAuthError } from '@/common/services/auth-client';
@@ -26,21 +26,22 @@ export const resetPassword = (token: string, newPassword: string) =>
 export const invitationQuery = (userId: string, invitationId: string) => ({
   key: [{ person: userId }, 'invitation', invitationId],
   fetch: () =>
-    api<Invitation>(
-      HTTP_METHOD.GET,
-      `/v1/auth/organization/get-invitation?id=${encodeURIComponent(invitationId)}`,
-    ).then(
-      (invitation) => ({ invitation }),
-      (failure: unknown) => {
-        if (!isRefusal(failure)) {
-          throw failure;
-        }
-        return {
-          refusal: explainAuth(failure),
-          isForSomebodyElse: failure.code === AUTH_ERROR.INVITED_SOMEBODY_ELSE,
-        };
-      },
-    ),
+    api
+      .get<Invitation>(
+        `/v1/auth/organization/get-invitation?id=${encodeURIComponent(invitationId)}`,
+      )
+      .then(
+        (invitation) => ({ invitation }),
+        (failure: unknown) => {
+          if (!isRefusal(failure)) {
+            throw failure;
+          }
+          return {
+            refusal: explainAuth(failure),
+            isForSomebodyElse: failure.code === AUTH_ERROR.INVITED_SOMEBODY_ELSE,
+          };
+        },
+      ),
 });
 
 export const acceptInvitation = (invitationId: string) =>

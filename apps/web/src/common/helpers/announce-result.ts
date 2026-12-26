@@ -1,5 +1,6 @@
 import { TOAST_TONE } from '@/common/constants/progress';
 import { isSilentError } from '@/common/helpers/auth-message';
+import { logFailure } from '@/common/helpers/log-failure';
 import { playSound } from '@/common/helpers/sound';
 import { getToasts, dismissToast, toast, toastFailed } from '@/common/helpers/toast';
 import { type ApiError, isOutcomeUnknown } from '@/common/services/api';
@@ -35,6 +36,7 @@ export const announceFailed = (
   if (isSilentError(error)) {
     return;
   }
+  logFailure(error);
   const { failure, unknownOutcome } = messages;
   const toMessage = (): ToastContent => {
     if (isOutcomeUnknown(error)) {

@@ -3,6 +3,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { CopyButton } from '@/common/components/copy-button';
 import { Share } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
+import { logFailure } from '@/common/helpers/log-failure';
 import { neverChanges } from '@/common/helpers/never-changes';
 import { toastFailed } from '@/common/helpers/toast';
 
@@ -32,6 +33,7 @@ export const ShareEvent = ({ name, path }: { name: string; path: string }) => {
       if (isDismissed(failure)) {
         return;
       }
+      logFailure(failure);
       setHasFailed(true);
       toastFailed('Not shared. You can copy the link instead');
     }

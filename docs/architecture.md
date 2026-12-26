@@ -58,6 +58,9 @@ What a page asks for in the browser goes through `useApiQuery`, and a list with 
 every key; what belongs to a buyer begins with `{ person: email }`; what everybody may read begins with a word. TanStack Query keeps the answers in the memory of the tab and nowhere else, and only
 `use-api-query.ts`, `use-api-list.ts` and `query-provider.tsx` may import it (`.oxlintrc.json`). The rules behind it are in `docs/decisions/phase-5.5.md`, D7.
 
+A `services` file calls the API with `api.get`, `api.post`, `api.put`, `api.patch` and `api.delete` from `common/services/api.ts`, which is axios with our rules in one place. A call gives the answer itself, or
+throws an `ApiError` (the API said no, with its `code`) or a `NetworkError` (no answer came). Every failure is written to the console once, by `logFailure` (`docs/decisions/phase-5.5.md`, D28).
+
 A change goes through `useAction`, which afterwards forgets every remembered answer that belongs to somebody and is not on screen; "Undo" in a toast does the same. What is on screen is asked for again with
 `reload`. An answer that is copied into a form is asked for with `skipCache`, so it never comes out of memory. When the API answers that somebody is signed out or may not see something, `query-provider.tsx` forgets
 everything of theirs and the page asks again who they are. The live seats, the waiting room and the checkout's own questions about a payment keep their own connections.

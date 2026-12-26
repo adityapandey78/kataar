@@ -1,4 +1,4 @@
-import { HTTP_METHOD, type Json, type Suggestions } from '@kataar/shared';
+import { type Json, type Suggestions } from '@kataar/shared';
 import { api } from '@/common/services/api';
 import type { Results, SuggestionsAnswer } from '@/modules/explore/types/explore';
 
@@ -6,7 +6,7 @@ import type { Results, SuggestionsAnswer } from '@/modules/explore/types/explore
 export const resultsQuery = (query: string, drawnAt: string) => ({
   key: ['explore', query, drawnAt],
   fetch: (cursor: string | null) =>
-    api<Results>(HTTP_METHOD.GET, `/v1/discover?${query}${cursor ? `&cursor=${cursor}` : ''}`),
+    api.get<Results>(`/v1/discover?${query}${cursor ? `&cursor=${cursor}` : ''}`),
 });
 
 export const suggestionsQuery = (q: string, city: string | null) => ({
@@ -14,6 +14,6 @@ export const suggestionsQuery = (q: string, city: string | null) => ({
   fetch: async (): Promise<SuggestionsAnswer> => {
     const params = new URLSearchParams({ q, ...(city && { city }) });
     const path = `/v1/discover/suggestions?${params}`;
-    return { query: q, suggestions: await api<Json<Suggestions>>(HTTP_METHOD.GET, path) };
+    return { query: q, suggestions: await api.get<Json<Suggestions>>(path) };
   },
 });

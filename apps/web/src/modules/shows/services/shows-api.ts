@@ -6,7 +6,6 @@ import {
   type EventPeople,
   type ExploreAnswer,
   type FairnessReport,
-  HTTP_METHOD,
   type Json,
   type RoomFigures,
   type ShowDates,
@@ -35,9 +34,9 @@ export const eventPartPath = (eventId: string, part: string, which?: WhichDates)
   `${eventPath(eventId)}${part}${which ? `?dates=${which}` : ''}`;
 
 const putEventPart = (eventId: string, part: string, body: object, which?: WhichDates) =>
-  api(HTTP_METHOD.PUT, eventPartPath(eventId, part, which), body);
+  api.put(eventPartPath(eventId, part, which), body);
 
-const fetchSetup = (eventId: string) => api<Setup>(HTTP_METHOD.GET, eventPath(eventId));
+const fetchSetup = (eventId: string) => api.get<Setup>(eventPath(eventId));
 export const setupQuery = (eventId: string) => ({
   key: ['shows', eventId, 'setup'],
   fetch: () => fetchSetup(eventId),
@@ -45,7 +44,7 @@ export const setupQuery = (eventId: string) => ({
 
 /** Every date of an event and its passes, drafts too. An event with a single date is the only one. */
 export const fetchDates = (eventId: string) =>
-  api<Json<ShowDates>>(HTTP_METHOD.GET, `${eventPath(eventId)}/dates`);
+  api.get<Json<ShowDates>>(`${eventPath(eventId)}/dates`);
 export const datesQuery = (eventId: string) => ({
   key: ['shows', eventId, 'dates'],
   fetch: () => fetchDates(eventId),
@@ -65,7 +64,7 @@ export const formQuery = (eventId: string) => ({
 });
 
 export const fetchCancellation = (eventId: string) =>
-  api<Cancellation>(HTTP_METHOD.GET, `${eventPath(eventId)}/cancellation`);
+  api.get<Cancellation>(`${eventPath(eventId)}/cancellation`);
 export const cancellationQuery = (eventId: string) => ({
   key: ['shows', eventId, 'cancellation'],
   fetch: () => fetchCancellation(eventId),
@@ -73,43 +72,41 @@ export const cancellationQuery = (eventId: string) => ({
 
 export const roomQuery = (eventId: string) => ({
   key: ['shows', eventId, 'room'],
-  fetch: () => api<RoomFigures>(HTTP_METHOD.GET, `${eventPath(eventId)}/room`),
+  fetch: () => api.get<RoomFigures>(`${eventPath(eventId)}/room`),
 });
 
 export const fairnessQuery = (eventId: string) => ({
   key: ['shows', eventId, 'fairness'],
-  fetch: () => api<Json<FairnessReport>>(HTTP_METHOD.GET, `${eventPath(eventId)}/fairness`),
+  fetch: () => api.get<Json<FairnessReport>>(`${eventPath(eventId)}/fairness`),
 });
 
 /** Null while Explore does not show it. */
 export const placeQuery = (eventId: string) => ({
   key: ['shows', eventId, 'place'],
   fetch: () =>
-    api<Json<ExploreAnswer>>(HTTP_METHOD.GET, `${eventPath(eventId)}/explore`).then(
-      ({ place }) => place,
-    ),
+    api.get<Json<ExploreAnswer>>(`${eventPath(eventId)}/explore`).then(({ place }) => place),
 });
 
-export const createShow = (body: EventBody) => api<Setup>(HTTP_METHOD.POST, '/v1/events', body);
+export const createShow = (body: EventBody) => api.post<Setup>('/v1/events', body);
 
 /** What is left out goes back to its default, so the body is always whole. */
 export const changeShow = (
   { id, version }: Pick<Setup, 'id' | 'version'>,
   body: EventBody,
   which?: WhichDates,
-) => api<Setup>(HTTP_METHOD.PUT, eventPartPath(id, '', which), { ...body, version });
+) => api.put<Setup>(eventPartPath(id, '', which), { ...body, version });
 
 /** Answers what it was. One that is gone already is deleted, as it was asked: the first answer may have been lost. */
 export const deleteShow = async (eventId: string): Promise<Setup | null> => {
   const setup = await nullIfNotFound(fetchSetup(eventId));
   if (setup) {
-    await nullIfNotFound(api(HTTP_METHOD.DELETE, eventPath(eventId)));
+    await nullIfNotFound(api.delete(eventPath(eventId)));
   }
   return setup;
 };
 
 export const addDates = (eventId: string, dates: DateTimes[]) =>
-  api<Json<AddedDates>>(HTTP_METHOD.POST, `${eventPath(eventId)}/dates`, { dates });
+  api.post<Json<AddedDates>>(`${eventPath(eventId)}/dates`, { dates });
 
 /** Whoever asks again because an answer was lost is refused for what the first try has done. That is what they wanted, and no failure, unless sales were closed since. */
 const acceptIfOnSale = (eventId: string, code: string) => async (error: unknown) => {
@@ -121,9 +118,9 @@ const acceptIfOnSale = (eventId: string, code: string) => async (error: unknown)
 
 /** With a `version`, only while the event is still as it was then. */
 export const publishShow = (eventId: string, version?: string, which?: WhichDates) =>
-  api(HTTP_METHOD.POST, eventPartPath(eventId, '/publish', which), { version }).catch(
-    acceptIfOnSale(eventId, EVENT_ERROR.NOT_DRAFT),
-  );
+  api
+    .post(eventPartPath(eventId, '/publish', which), { version })
+    .catch(acceptIfOnSale(eventId, EVENT_ERROR.NOT_DRAFT));
 
 /** Until sales have opened. Without a time: now. */
 export const changeOpening = (
@@ -139,17 +136,15 @@ export const changeOpening = (
 
 /** Holds that were placed before can still be paid for. */
 export const closeSales = (eventId: string, which?: WhichDates) =>
-  api(HTTP_METHOD.POST, eventPartPath(eventId, '/close', which));
+  api.post(eventPartPath(eventId, '/close', which));
 export const reopenSales = (eventId: string, which?: WhichDates) =>
-  api(HTTP_METHOD.POST, eventPartPath(eventId, '/reopen', which));
+  api.post(eventPartPath(eventId, '/reopen', which));
 
 /** For good. Asked for twice, it is done once. */
-export const cancelShow = (eventId: string) =>
-  api(HTTP_METHOD.POST, `${eventPath(eventId)}/cancel`);
+export const cancelShow = (eventId: string) => api.post(`${eventPath(eventId)}/cancel`);
 
 /** All that the payment company has refused. Asked for twice, each is sent once. */
-export const retryRefunds = (eventId: string) =>
-  api(HTTP_METHOD.POST, `${eventPath(eventId)}/refunds/retry`);
+export const retryRefunds = (eventId: string) => api.post(`${eventPath(eventId)}/refunds/retry`);
 
 export const changeDescription = (eventId: string, description: string, which?: WhichDates) =>
   putEventPart(eventId, '/description', { description: description.trim() || null }, which);

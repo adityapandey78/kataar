@@ -1,4 +1,3 @@
-import { HTTP_METHOD } from '@kataar/shared';
 import { toQueryString } from '@/common/helpers/query-string';
 import { dayRangeToIsoPeriod } from '@/common/helpers/wall-clock';
 import { api } from '@/common/services/api';
@@ -14,8 +13,7 @@ import type { Activity } from '@/modules/settings/types/services';
 export const activityQuery = ({ actor, kind, days }: ActivityFilters, timeZone: string) => ({
   key: ['activity', actor, kind, days, timeZone],
   fetch: (cursor: string | null) =>
-    api<Activity>(
-      HTTP_METHOD.GET,
+    api.get<Activity>(
       `/v1/audit-events?${toQueryString({ actor, kind: kind === EVERYTHING ? null : kind, ...(days && dayRangeToIsoPeriod(days, timeZone)), cursor })}`,
     ),
 });

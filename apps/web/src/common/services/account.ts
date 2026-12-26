@@ -1,4 +1,3 @@
-import { HTTP_METHOD } from '@kataar/shared';
 import { clearPersonalStorage } from '@/common/helpers/personal-storage';
 import { api, authPost, statusOf } from '@/common/services/api';
 import type { QueryDefinition } from '@/common/types/hooks';
@@ -9,7 +8,7 @@ export const ACCOUNT_QUERY_KEY = 'account';
 
 const fetchAccount = async (): Promise<Account | null> => {
   try {
-    return await api<Account>(HTTP_METHOD.GET, '/v1/account');
+    return await api.get<Account>('/v1/account');
   } catch (error) {
     if (statusOf(error) === 401) {
       return null;

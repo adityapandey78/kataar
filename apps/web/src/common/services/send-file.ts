@@ -1,5 +1,7 @@
+import axios, { type AxiosError } from 'axios';
 import { FILE_ERROR, MEDIA_ERROR } from '@kataar/shared';
 import { UPLOAD_STEP } from '@/common/constants/progress';
+import { logFailure } from '@/common/helpers/log-failure';
 import { ApiError, NetworkError, codeOf } from '@/common/services/api';
 import type { PendingUpload, Progress, UploadFlow } from '@/common/types/services';
 
@@ -54,28 +56,31 @@ const waitForResult = async <Answer, Result>(
 const isWorthAskingAgain = (error: unknown): boolean =>
   error instanceof NetworkError || codeOf(error) === MEDIA_ERROR.STILL_CHECKING;
 
-/** `fetch` cannot say how much of a file is gone, and on a phone that is a minute of nothing. */
-const putFile = (
+/** How the console calls it. */
+const UPLOAD = 'PUT to the storage';
+
+const putFile = async (
   file: File,
   { url, headers }: PendingUpload['upload'],
   { sendForMs, messages }: Pick<UploadFlow<unknown, unknown>, 'sendForMs' | 'messages'>,
   signal: AbortSignal,
   onShare: (share: number) => void,
-) =>
-  new Promise<void>((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open('PUT', url);
-    for (const [name, value] of Object.entries(headers)) {
-      request.setRequestHeader(name, value);
-    }
-    request.timeout = sendForMs;
-    request.upload.onprogress = ({ loaded, total }) => onShare(loaded / total);
-    request.onload = () =>
-      request.status < 300
-        ? resolve()
-        : reject(new ApiError(request.status, FILE_ERROR.NOT_SENT, messages.lost));
-    request.onerror = request.ontimeout = () => reject(new NetworkError(false));
-    request.onabort = () => reject(signal.reason as Error);
-    signal.addEventListener('abort', () => request.abort(), { once: true });
-    request.send(file);
-  });
+): Promise<void> => {
+  try {
+    await axios.put(url, file, {
+      headers,
+      signal,
+      timeout: sendForMs,
+      onUploadProgress: ({ progress = 0 }) => onShare(progress),
+    });
+  } catch (error) {
+    signal.throwIfAborted();
+    // Not the error itself: its address lets whoever has it write to our storage for a while
+    const { response, message } = error as AxiosError;
+    const failure = response
+      ? new ApiError(response.status, FILE_ERROR.NOT_SENT, messages.lost, {}, UPLOAD)
+      : new NetworkError(false, `${UPLOAD}: ${message}`);
+    logFailure(failure);
+    throw failure;
+  }
+};

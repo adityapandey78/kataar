@@ -18,6 +18,7 @@
     "@internationalized/date": "3.12.4",
     "@kataar/shared": "workspace:*",
     "@tanstack/react-query": "5.108.9",
+    "axios": "1.22.0",
     "better-auth": "1.7.30",
     "next": "16.5.2",
     "pixi.js": "8.23.0",

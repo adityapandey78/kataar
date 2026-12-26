@@ -1,4 +1,4 @@
-import { HTTP_METHOD, type Json, type StoreHome } from '@kataar/shared';
+import { type Json, type StoreHome } from '@kataar/shared';
 import { clockOffset } from '@/common/hooks/use-server-time';
 import { api, ApiError, isOutcomeUnknown } from '@/common/services/api';
 import type { Ticket, TicketCodes } from '@/modules/tickets/types/tickets';
@@ -6,7 +6,7 @@ import type { Ticket, TicketCodes } from '@/modules/tickets/types/tickets';
 export const storeTicketsQuery = (email: string, storeSlug: string) => ({
   key: [{ person: email }, 'wallet', storeSlug],
   fetch: async () =>
-    (await api<{ tickets: Ticket[] }>(HTTP_METHOD.GET, `/v1/store/${storeSlug}/tickets`)).tickets,
+    (await api.get<{ tickets: Ticket[] }>(`/v1/store/${storeSlug}/tickets`)).tickets,
 });
 
 const NO_SIGNAL =
@@ -15,7 +15,7 @@ const NO_SIGNAL =
 export const ticketCodesQuery = (email: string, storeSlug: string, ticketId: string) => ({
   key: [{ person: email }, 'codes', storeSlug, ticketId],
   fetch: () =>
-    api<TicketCodes>(HTTP_METHOD.GET, `/v1/store/${storeSlug}/tickets/${ticketId}/codes`).then(
+    api.get<TicketCodes>(`/v1/store/${storeSlug}/tickets/${ticketId}/codes`).then(
       // Taken the moment the answer arrives, because `now` is older with every second
       ({ codes, now }) => ({ codes, clockOffsetMs: clockOffset(now) }),
       (failure: unknown) => {
@@ -26,13 +26,12 @@ export const ticketCodesQuery = (email: string, storeSlug: string, ticketId: str
 
 export const storeHomeQuery = (storeSlug: string) => ({
   key: ['store', storeSlug],
-  fetch: () => api<Json<StoreHome>>(HTTP_METHOD.GET, `/v1/store/${storeSlug}`),
+  fetch: () => api.get<Json<StoreHome>>(`/v1/store/${storeSlug}`),
 });
 
 /** `code` is from the mail, so nobody has to be signed in. */
-export const stopEventMails = (code: string) =>
-  api<void>(HTTP_METHOD.POST, '/v1/account/waits/stop', { code });
+export const stopEventMails = (code: string) => api.post<void>('/v1/account/waits/stop', { code });
 
 /** Gives back all tickets of one order, after its event was moved. Safe to send twice. */
 export const returnOrder = (storeSlug: string, bookingId: string) =>
-  api(HTTP_METHOD.POST, `/v1/store/${storeSlug}/bookings/${bookingId}/return`);
+  api.post(`/v1/store/${storeSlug}/bookings/${bookingId}/return`);

@@ -1,4 +1,4 @@
-import { EVENT_STATUS, HTTP_METHOD, type PaidBy } from '@kataar/shared';
+import { EVENT_STATUS, type PaidBy } from '@kataar/shared';
 import { toQueryString } from '@/common/helpers/query-string';
 import { api, nullIfNotFound } from '@/common/services/api';
 import { salesQuery } from '@/common/services/sales';
@@ -26,8 +26,8 @@ export const doorSaleQuery = (storeSlug: string, eventId: string) => ({
 
 /** `key` names this one try, so that pressing again after an answer got lost gives the same places and not more of them. */
 export const holdAtDoor = (eventId: string, places: DoorRequest, key: string) =>
-  api<DoorHold>(HTTP_METHOD.POST, `/v1/events/${eventId}/holds`, places, {
-    'idempotency-key': key,
+  api.post<DoorHold>(`/v1/events/${eventId}/holds`, places, {
+    headers: { 'idempotency-key': key },
   });
 
 /**
@@ -35,18 +35,14 @@ export const holdAtDoor = (eventId: string, places: DoorRequest, key: string) =>
  * order as it was made the first time.
  */
 export const sellAtDoor = async (holdId: string, sale: Sale): Promise<PaidBy> => {
-  const { paidBy } = await api<{ paidBy: PaidBy | null }>(
-    HTTP_METHOD.POST,
-    `/v1/holds/${holdId}/confirm`,
-    sale,
-  );
+  const { paidBy } = await api.post<{ paidBy: PaidBy | null }>(`/v1/holds/${holdId}/confirm`, sale);
   return paidBy ?? sale.paidBy;
 };
 
-export const releaseDoorHold = (holdId: string) => api(HTTP_METHOD.DELETE, `/v1/holds/${holdId}`);
+export const releaseDoorHold = (holdId: string) => api.delete(`/v1/holds/${holdId}`);
 
 /** Null: today. */
 export const tillQuery = (day: string | null) => ({
   key: ['till', day],
-  fetch: () => api<Till>(HTTP_METHOD.GET, `/v1/reports/till?${toQueryString({ day })}`),
+  fetch: () => api.get<Till>(`/v1/reports/till?${toQueryString({ day })}`),
 });

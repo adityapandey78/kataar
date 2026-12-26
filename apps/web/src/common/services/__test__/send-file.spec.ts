@@ -1,3 +1,11 @@
+import axios, {
+  AxiosError,
+  type AxiosProgressEvent,
+  type AxiosRequestConfig,
+  type AxiosResponse,
+  CanceledError,
+  type InternalAxiosRequestConfig,
+} from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NetworkError } from '@/common/services/api';
 import { sendFile } from '@/common/services/send-file';
@@ -5,24 +13,25 @@ import type { Progress } from '@/common/types/services';
 
 type Answer = { status: 'checking' | 'ready' | 'refused' };
 
-/** Stands in for the browser's own, and does what a test tells it. */
-class FakeRequest {
-  status = 200;
-  upload = { onprogress: (_event: { loaded: number; total: number }) => {} };
-  onload = () => {};
-  onerror = () => {};
-  onabort = () => {};
-  open = () => {};
-  setRequestHeader = () => {};
-  send = () => {};
-  abort = () => this.onabort();
-
-  constructor() {
-    requests.push(this);
-  }
+/** Stands in for sending to the storage, and does what a test tells it. */
+interface Sending {
+  config: AxiosRequestConfig;
+  arrive(): void;
+  fail(error: Error): void;
 }
-const requests: FakeRequest[] = [];
-const lastRequest = () => requests.at(-1)!;
+const logged = vi.spyOn(console, 'error');
+const sendings: Sending[] = [];
+const lastSending = () => sendings.at(-1)!;
+const refusedWith = (status: number) =>
+  new AxiosError(
+    '',
+    undefined,
+    { url: 'http://storage' } as InternalAxiosRequestConfig,
+    undefined,
+    {
+      status,
+    } as AxiosResponse,
+  );
 
 const file = {} as File;
 const checkStatus = vi.fn<(id: string) => Promise<Answer>>();
@@ -45,13 +54,20 @@ const flow = {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal('XMLHttpRequest', FakeRequest);
+  logged.mockReset().mockImplementation(() => {});
+  vi.spyOn(axios, 'put').mockImplementation(
+    (_url, _file, config = {}) =>
+      new Promise((arrive, fail) => {
+        sendings.push({ config, arrive: () => arrive({}), fail });
+        config.signal?.addEventListener?.('abort', () => fail(new CanceledError()));
+      }),
+  );
   checkStatus.mockReset();
   confirmSent.mockReset().mockResolvedValue({ status: 'checking' });
 });
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
+  vi.mocked(axios.put).mockRestore();
 });
 
 const start = (stopping = new AbortController()) => {
@@ -68,8 +84,8 @@ describe('sendFile', () => {
     checkStatus.mockResolvedValue({ status: 'ready' });
     const { sending, told } = start();
     await untilSent();
-    lastRequest().upload.onprogress({ loaded: 1, total: 4 });
-    lastRequest().onload();
+    lastSending().config.onUploadProgress!({ progress: 0.25 } as AxiosProgressEvent);
+    lastSending().arrive();
     await vi.advanceTimersByTimeAsync(1_000);
     expect(await sending).toBe('the file');
     expect(told).toEqual([
@@ -85,7 +101,7 @@ describe('sendFile', () => {
       .mockResolvedValue({ status: 'ready' });
     const { sending } = start();
     await untilSent();
-    lastRequest().onload();
+    lastSending().arrive();
     await vi.advanceTimersByTimeAsync(2_000);
     expect(await sending).toBe('the file');
   });
@@ -97,7 +113,7 @@ describe('sendFile', () => {
       .mockResolvedValue({ status: 'ready' });
     const { sending, told } = start();
     await untilSent();
-    lastRequest().onload();
+    lastSending().arrive();
     await vi.advanceTimersByTimeAsync(2_000);
     expect(await sending).toBe('the file');
     expect(confirmSent.mock.calls).toEqual([['f'], ['f'], ['f']]);
@@ -111,7 +127,7 @@ describe('sendFile', () => {
     );
     const full = start();
     await untilSent();
-    lastRequest().onload();
+    lastSending().arrive();
     await vi.advanceTimersByTimeAsync(11_000);
     await expect(full.sending).rejects.toThrow('It takes too long.');
 
@@ -120,7 +136,7 @@ describe('sendFile', () => {
       .mockRejectedValue(new ApiError(422, 'greeting.event_over', 'This event is over.'));
     const over = start();
     await untilSent();
-    lastRequest().onload();
+    lastSending().arrive();
     await untilSent();
     await expect(over.sending).rejects.toThrow('This event is over.');
     expect(confirmSent).toHaveBeenCalledTimes(1);
@@ -130,14 +146,14 @@ describe('sendFile', () => {
     checkStatus.mockResolvedValue({ status: 'checking' });
     const slow = start();
     await untilSent();
-    lastRequest().onload();
+    lastSending().arrive();
     await vi.advanceTimersByTimeAsync(11_000);
     await expect(slow.sending).rejects.toThrow('It takes too long.');
 
     checkStatus.mockResolvedValue({ status: 'refused' });
     const refused = start();
     await untilSent();
-    lastRequest().onload();
+    lastSending().arrive();
     await vi.advanceTimersByTimeAsync(1_000);
     await expect(refused.sending).rejects.toThrow('No.');
   });
@@ -145,13 +161,13 @@ describe('sendFile', () => {
   it('knows a file that the storage did not take from a connection that was lost', async () => {
     const notTaken = start();
     await untilSent();
-    lastRequest().status = 403;
-    lastRequest().onload();
+    lastSending().fail(refusedWith(403));
     await expect(notTaken.sending).rejects.toThrow('It did not arrive.');
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('http://storage');
 
     const lost = start();
     await untilSent();
-    lastRequest().onerror();
+    lastSending().fail(new AxiosError('Network Error'));
     await expect(lost.sending).rejects.toBeInstanceOf(NetworkError);
   });
 
@@ -164,7 +180,7 @@ describe('sendFile', () => {
     checkStatus.mockResolvedValue({ status: 'ready' });
     const waiting = start();
     await untilSent();
-    lastRequest().onload();
+    lastSending().arrive();
     await untilSent();
     waiting.stopping.abort();
     await vi.advanceTimersByTimeAsync(1_000);

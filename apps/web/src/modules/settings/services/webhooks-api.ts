@@ -1,6 +1,5 @@
 import {
   type DeliveryState,
-  HTTP_METHOD,
   type Json,
   type NewWebhook,
   type WebhookDeliveries,
@@ -14,32 +13,26 @@ const webhookApiPath = (id: string, rest = '') => `/v1/webhooks/${encodeURICompo
 
 export const webhooksQuery = {
   key: ['webhooks'],
-  fetch: () => api<Json<WebhookList>>(HTTP_METHOD.GET, '/v1/webhooks').then(({ data }) => data),
+  fetch: () => api.get<Json<WebhookList>>('/v1/webhooks').then(({ data }) => data),
 };
 /** Null when there is none. */
 export const webhookQuery = (id: string) => ({
   key: ['webhooks', id],
-  fetch: () => nullIfNotFound(api<Webhook>(HTTP_METHOD.GET, webhookApiPath(id))),
+  fetch: () => nullIfNotFound(api.get<Webhook>(webhookApiPath(id))),
 });
 export const createWebhook = (values: WebhookValues) =>
-  api<Json<NewWebhook>>(HTTP_METHOD.POST, '/v1/webhooks', values);
+  api.post<Json<NewWebhook>>('/v1/webhooks', values);
 export const updateWebhook = (id: string, change: Partial<WebhookValues> & { enabled?: boolean }) =>
-  api<Webhook>(HTTP_METHOD.PATCH, webhookApiPath(id), change);
+  api.patch<Webhook>(webhookApiPath(id), change);
 /** Gone already, after an answer that was lost or by somebody else, is what they wanted. */
-export const removeWebhook = (id: string) =>
-  nullIfNotFound(api(HTTP_METHOD.DELETE, webhookApiPath(id)));
+export const removeWebhook = (id: string) => nullIfNotFound(api.delete(webhookApiPath(id)));
 export const deliveriesQuery = (id: string, state: DeliveryState | null) => ({
   key: ['webhooks', id, 'deliveries', state],
   fetch: (cursor: string | null) =>
-    api<Json<WebhookDeliveries>>(
-      HTTP_METHOD.GET,
+    api.get<Json<WebhookDeliveries>>(
       webhookApiPath(id, `/deliveries?${toQueryString({ state, cursor })}`),
     ),
 });
-export const sendTest = (id: string) =>
-  api<Delivery>(HTTP_METHOD.POST, webhookApiPath(id, '/test'));
+export const sendTest = (id: string) => api.post<Delivery>(webhookApiPath(id, '/test'));
 export const resendDelivery = (id: string, deliveryId: string) =>
-  api<Delivery>(
-    HTTP_METHOD.POST,
-    webhookApiPath(id, `/deliveries/${encodeURIComponent(deliveryId)}/resend`),
-  );
+  api.post<Delivery>(webhookApiPath(id, `/deliveries/${encodeURIComponent(deliveryId)}/resend`));
