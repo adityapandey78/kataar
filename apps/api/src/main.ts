@@ -1,14 +1,16 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
-import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from '@/app.module.js';
-import { configureApp } from '@/app.setup.js';
-import { ENV, type Env } from '@/config/env.js';
+import { configureApp, createHttpAdapter } from '@/app.setup.js';
+import { loadEnv } from '@/config/env.js';
 
-const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
+const env = loadEnv();
+const app = await NestFactory.create<NestFastifyApplication>(AppModule, createHttpAdapter(env), {
   // Webhook signatures are checked over the exact bytes received.
   rawBody: true,
 });
 configureApp(app);
-app.enableShutdownHooks();
-await app.listen({ port: app.get<Env>(ENV).PORT, host: '0.0.0.0' });
+// In a container nobody else ends the process once everything is closed
+app.enableShutdownHooks([], { useProcessExit: true });
+await app.listen({ port: env.PORT, host: '0.0.0.0' });
