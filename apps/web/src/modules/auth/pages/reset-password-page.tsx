@@ -9,21 +9,15 @@ import { ROUTE } from '@/common/constants/routes';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
 import { Entrance } from '@/modules/auth/components/entrance';
-import { PASSWORD_RESET } from '@/modules/auth/helpers/says';
+import { NEW_PASSWORD_MESSAGES } from '@/modules/auth/helpers/auth-messages';
+import { readField } from '@/modules/auth/helpers/read-field';
 import { resetPassword } from '@/modules/auth/services/auth-api';
 
 export const ResetPasswordPage = () => {
   const { busy, error, run } = useAction(explainAuth);
-  const [done, setDone] = useState(false);
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const password = String(new FormData(event.currentTarget).get('password'));
-    // After the #, so that it never reached a server's log.
-    const token = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
-    void run(() => resetPassword(token, password), PASSWORD_RESET).then(setDone);
-  };
+  const [isSaved, setIsSaved] = useState(false);
 
-  if (done) {
+  if (isSaved) {
     return (
       <Entrance title="Your password is changed" progress={1}>
         <p className="mb-6 text-lg leading-snug">
@@ -35,15 +29,21 @@ export const ResetPasswordPage = () => {
       </Entrance>
     );
   }
+
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const newPassword = readField(event.currentTarget, 'password');
+    void run(() => resetPassword(readToken(), newPassword), NEW_PASSWORD_MESSAGES).then(setIsSaved);
+  };
   return (
     <Entrance
       title="Choose a new password"
       progress={0.6}
       error={error}
-      footer={<TextLink href="/forgot-password">Ask for a new link</TextLink>}
+      footer={<TextLink href={ROUTE.FORGOT_PASSWORD}>Ask for a new link</TextLink>}
     >
       {/* `post` as on the login page, to keep the password out of the address */}
-      <form method="post" onSubmit={submit} className="grid gap-5">
+      <form method="post" onSubmit={handleSubmit} className="grid gap-5">
         <Field
           label="New password"
           name="password"
@@ -60,3 +60,7 @@ export const ResetPasswordPage = () => {
     </Entrance>
   );
 };
+
+/** From the link in the email. It stands after the #, so that it never reached a server's log. */
+const readToken = (): string =>
+  new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';

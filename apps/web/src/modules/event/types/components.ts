@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
-import type { OrganizerProfile, Picture } from '@kataar/shared';
-import type { EventSection, SeatMapRow, SeriesDates } from '@/common/types/event';
+import type { ReactNode, RefObject } from 'react';
+import type { OrganizerProfile, Picture, ReportReason } from '@kataar/shared';
+import type { EventDetails, EventSection, SeatMapRow, SeriesDates } from '@/common/types/event';
+import type { Point } from '@/common/types/helpers';
 import type { MAP_PRESS } from '@/modules/event/constants/seats';
 import type { QueueScene } from '@/modules/event/constants/waiting-room';
 import type {
@@ -9,69 +10,82 @@ import type {
   OpenSection,
   VenueMapData,
 } from '@/modules/event/types/event';
-import type { DayToChoose } from '@/modules/event/types/helpers';
+import type { DayToChoose, EventScreenState, Report } from '@/modules/event/types/helpers';
+import type { CounterPlaces } from '@/modules/event/types/hooks';
 
-export interface FrameProps {
+export interface EventFrameProps {
   eventId: string;
-  /** Unknown while the event loads. Its poster is not: the id is enough to print it. */
   name?: string;
   picture?: Picture | null;
-  /** Leaves more of a phone's first screen to what is below the poster. */
-  low?: boolean;
+  isCompact?: boolean;
   children: ReactNode;
 }
 
-export interface DatesOfEvent {
+export interface SeriesDatesProps {
   /** Null: they did not come. */
   series: SeriesDates | null;
-  /** The date that was pressed and is on its way. */
-  going: string | null;
-  /** This page is one that a press has just brought, so the keyboard has to be put back where it was. */
-  isNext: boolean;
+  loadingDateId: string | null;
+  /** A press has just brought this date, so the keyboard has to be put back where it was. */
+  wasJustChosen: boolean;
   onChoose(id: string): void;
   onRetry(): void;
 }
 
-export interface TicketProps {
+export interface DateRowProps {
+  name: string;
+  series: SeriesDates;
+  days: DayToChoose[];
+  eventId: string;
+  chosenDay: DayToChoose | undefined;
+  timezone: string;
+  isLoading: boolean;
+  wasJustChosen: boolean;
+  onChooseDay(day: DayToChoose): void;
+}
+
+export interface TimeChipsProps {
+  name: string;
+  times: DayToChoose['times'];
+  chosenId: string;
+  timezone: string;
+  onChoose(id: string): void;
+}
+
+export interface DateTicketProps {
   name: string;
   day: DayToChoose;
   timezone: string;
   isChosen: boolean;
-  isGoing: boolean;
+  isLoading: boolean;
   onChoose(): void;
 }
 
-export interface LinePictureProps {
+export interface QueuePictureProps {
   seed: string;
   scene: QueueScene;
-  /** People between the buyer and the show. */
   ahead?: number;
-  /** The buyer is one of them, in pink. */
-  joined?: boolean;
-  soldOut?: boolean;
+  hasJoined?: boolean;
+  isSoldOut?: boolean;
 }
 
-export interface Place {
+export interface StrokePosition {
   x: number;
   size: number;
 }
 
-export interface MomentProps {
+export interface WaitingMoment {
   title: string;
   icon?: ReactNode;
   figure: ReactNode;
-  /** What the figure counts. */
-  under: ReactNode;
+  caption: ReactNode;
   scene: QueueScene;
   ahead?: number;
-  joined?: boolean;
-  soldOut?: boolean;
-  /** What happens next. */
-  words: string;
+  hasJoined?: boolean;
+  isSoldOut?: boolean;
+  explanation: string;
   /** For a screen reader, when it changes. Never something that ticks. */
-  news?: string;
-  /** The same, for what cannot wait. */
-  call?: string;
+  politeAnnouncement?: string;
+  urgentAnnouncement?: string;
   action?: ReactNode;
 }
 
@@ -79,18 +93,17 @@ export type OpeningProps = Pick<
   EventScreenProps,
   'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'error'
 > & {
-  soldOut: boolean;
-  /** Something is chosen, so the way to the seats is known. */
-  choosing: boolean;
-  onLook(): void;
+  isSoldOut: boolean;
+  hasChosen: boolean;
+  onShowSeats(): void;
 };
 
 export interface SeatGridProps {
   rows: SeatMapRow[];
   section: Pick<OpenSection, 'isFree' | 'isSelected'>;
-  name: string;
-  /** The buyer is at the ticket limit: only selected seats respond. */
-  full: boolean;
+  sectionName: string;
+  /** Only selected seats respond then. */
+  isAtLimit: boolean;
   onToggle(index: number): void;
 }
 
@@ -98,8 +111,7 @@ export type SelectionBarProps = Pick<
   EventScreenProps,
   'selection' | 'signedOut' | 'busy' | 'onHold' | 'room' | 'now'
 > & {
-  /** Leads to the seats. For someone who has chosen nothing yet and may be looking at another part of the page. */
-  onLook?(): void;
+  onShowSeats?(): void;
 };
 
 export type SeatSheetProps = Pick<
@@ -133,9 +145,21 @@ export type SectionListProps = Pick<
   | 'onQuantity'
 > & {
   canChoose: boolean;
-  closed: boolean;
-  /** Whether it is known which places are free. For someone in the waiting room it is not. */
-  known: boolean;
+  isClosed: boolean;
+  isAvailabilityKnown: boolean;
+};
+
+export type SectionRowProps = Pick<
+  SectionListProps,
+  'busy' | 'canChoose' | 'isClosed' | 'isAvailabilityKnown' | 'onOpenSection' | 'onQuantity'
+> & {
+  section: EventSection;
+  colour: string | undefined;
+  batchName: string | undefined;
+  left: number | null;
+  isLoading: boolean;
+  quantity: number;
+  ticketsUntilLimit: number;
 };
 
 export interface SellerProps {
@@ -143,46 +167,80 @@ export interface SellerProps {
   seller: OrganizerProfile | null;
 }
 
-export interface TellMeProps {
+export interface NotifyWhenAvailableProps {
   event: { id: string; name: string };
   storeSlug: string;
-  /** Null for whoever is signed out: pressing asks them to sign in first. */
   email: string | null;
-  /** While a crowd waits on this page. */
-  quiet: boolean;
+  isQuiet: boolean;
 }
 
-export type Target =
-  | { does: typeof MAP_PRESS.NOTHING | typeof MAP_PRESS.ZOOM_IN }
-  | { does: typeof MAP_PRESS.OPEN_SECTION; sectionId: string }
+export type MapTarget =
+  | { press: typeof MAP_PRESS.NOTHING | typeof MAP_PRESS.ZOOM_IN }
+  | { press: typeof MAP_PRESS.OPEN_SECTION; sectionId: string }
   | {
-      does: typeof MAP_PRESS.PICK | typeof MAP_PRESS.EXPLAIN;
+      press: typeof MAP_PRESS.PICK | typeof MAP_PRESS.EXPLAIN;
       index: number;
-      mine: boolean;
-      free: boolean;
+      isSelected: boolean;
+      isFree: boolean;
       label: string;
     };
+
+export interface MapNoteContent extends Point {
+  text: string;
+  pushedBy: number;
+}
+
+export interface MapControlsProps {
+  isReady: boolean;
+  isZoomed: boolean;
+  onShowWhole(): void;
+  onZoom(factor: number): void;
+}
 
 export interface VenueMapProps {
   /** Null while it loads. Its place is there from the start, so that the list below never moves. */
   map: VenueMapData | null;
-  /** Why it did not come. */
   error: string | null;
   onRetry(): unknown;
   sections: EventSection[];
-  /** Whether it is known which seats are free. While it is not, the map shows none as taken, and does not explain what that looks like. */
-  known: boolean;
-  /** Whether seats can be picked now; the map can be looked around either way. */
+  /** While it is not known which seats are free, the map shows none as taken, and does not explain what that looks like. */
+  isAvailabilityKnown: boolean;
   canChoose: boolean;
-  /** What to say when a free seat is tapped but cannot be chosen yet. */
-  whyNot: string | null;
-  /** Set when the buyer is at the ticket limit. */
-  limit: number | null;
+  cannotChooseReason: string | null;
+  reachedLimit: number | null;
   onToggleSeat(index: number): void;
   onStandingSection(id: string): void;
 }
 
 export type WaitingRoomProps = Pick<
   EventScreenProps,
-  'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'going' | 'error'
-> & { room: BuyerRoom; soldOut: boolean };
+  'event' | 'opensAt' | 'now' | 'signedOut' | 'signInHref' | 'ownedTickets' | 'error'
+> & { room: BuyerRoom; isSoldOut: boolean };
+
+export type EventPartProps = EventScreenProps & { state: EventScreenState };
+
+export interface ReportForm {
+  reason: ReportReason | null;
+  details: string;
+  email: string;
+}
+
+export interface ReportFormProps {
+  titleId: string;
+  busy: boolean;
+  error: string | null;
+  onSubmit(report: Report): void;
+  onCancel(): void;
+}
+
+export interface CounterProps {
+  storeSlug: string;
+  event: EventDetails;
+  cannotSellReason: string | null;
+  onPricesChanged(): unknown;
+}
+
+export interface CounterPlacesProps {
+  places: CounterPlaces;
+  holdButtonRef: RefObject<HTMLButtonElement | null>;
+}

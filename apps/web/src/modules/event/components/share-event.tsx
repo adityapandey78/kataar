@@ -3,37 +3,36 @@ import { useState, useSyncExternalStore } from 'react';
 import { CopyButton } from '@/common/components/copy-button';
 import { Share } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
+import { neverChanges } from '@/common/helpers/never-changes';
 import { toastFailed } from '@/common/helpers/toast';
 
-const neverChanges = () => () => undefined;
 /** A phone knows where its owner sends things. Whoever has a mouse wants the link, and pastes it where they like. */
-const hasSheet = () => 'share' in navigator && matchMedia('(pointer: coarse)').matches;
+const hasShareSheet = () => 'share' in navigator && matchMedia('(pointer: coarse)').matches;
 
-/** They looked at the sheet and closed it again. */
-const thoughtBetter = (failure: unknown) =>
+const isDismissed = (failure: unknown) =>
   failure instanceof DOMException && failure.name === 'AbortError';
 
 /** `path` is the page of the event, and for a series that of the date that is shown. */
 export const ShareEvent = ({ name, path }: { name: string; path: string }) => {
-  const sheet = useSyncExternalStore(neverChanges, hasSheet, () => false);
-  const address = () => window.location.origin + path;
-  const [sheetFailed, setSheetFailed] = useState(false);
+  const canShare = useSyncExternalStore(neverChanges, hasShareSheet, () => false);
+  const getAddress = () => window.location.origin + path;
+  const [hasFailed, setHasFailed] = useState(false);
 
-  if (!sheet || sheetFailed) {
+  if (!canShare || hasFailed) {
     return (
-      <CopyButton value={address} label={`Copy link: ${name}`}>
+      <CopyButton value={getAddress} label={`Copy link: ${name}`}>
         Copy link
       </CopyButton>
     );
   }
   const share = async () => {
     try {
-      await navigator.share({ title: name, url: address() });
+      await navigator.share({ title: name, url: getAddress() });
     } catch (failure) {
-      if (thoughtBetter(failure)) {
+      if (isDismissed(failure)) {
         return;
       }
-      setSheetFailed(true);
+      setHasFailed(true);
       toastFailed('Not shared. You can copy the link instead');
     }
   };

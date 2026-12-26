@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDetails, Json } from '@kataar/shared';
-import { eventData, eventInOneLine } from '@/modules/event/helpers/search-engines';
+import { buildStructuredData, summarizeEvent } from '@/modules/event/helpers/search-engines';
 
 const section = {
   gateId: null,
@@ -65,16 +65,15 @@ const event: Json<EventDetails> = {
   now: '2026-12-25T00:00:00.000Z',
 };
 const dataOf = (changed: Partial<Json<EventDetails>>) =>
-  JSON.parse(eventData({ ...event, ...changed }, { name: 'Rang Bhavan', slug: 'rang' })) as Record<
-    string,
-    unknown
-  >;
+  JSON.parse(
+    buildStructuredData({ ...event, ...changed }, { name: 'Rang Bhavan', slug: 'rang' }),
+  ) as Record<string, unknown>;
 
 describe('what others are told about an event', () => {
   it('is one line for a friend', () => {
-    expect(eventInOneLine(event)).toBe('Sun 10 Jan, 7:30 pm. Roof Garden, Pune. From ₹900');
+    expect(summarizeEvent(event)).toBe('Sun 10 Jan, 7:30 pm. Roof Garden, Pune. From ₹900');
     expect(
-      eventInOneLine({ ...event, status: 'closed', venue: { ...event.venue, city: null } }),
+      summarizeEvent({ ...event, status: 'closed', venue: { ...event.venue, city: null } }),
     ).toBe('Sun 10 Jan, 7:30 pm. Roof Garden');
   });
 
@@ -111,7 +110,7 @@ describe('what others are told about an event', () => {
 
   it('says that it is cancelled, still with its date', () => {
     const off = { status: 'closed' as const, cancelled: true };
-    expect(eventInOneLine({ ...event, ...off })).toBe(
+    expect(summarizeEvent({ ...event, ...off })).toBe(
       'Sun 10 Jan, 7:30 pm. Roof Garden, Pune. Cancelled',
     );
     expect(dataOf(off)).toMatchObject({
@@ -280,7 +279,7 @@ describe('what others are told about an event', () => {
       vip,
     ]);
     // Of what can be bought today
-    expect(eventInOneLine({ ...event, ...between })).toContain('From ₹5,000');
+    expect(summarizeEvent({ ...event, ...between })).toContain('From ₹5,000');
   });
 
   it('offers nothing once sales have ended', () => {
@@ -289,7 +288,7 @@ describe('what others are told about an event', () => {
 
   it('cannot be ended by what an organizer wrote', () => {
     const name = '</script><script>alert(1)</script>';
-    expect(eventData({ ...event, name }, { name: 'x', slug: 'x' })).not.toContain('<');
+    expect(buildStructuredData({ ...event, name }, { name: 'x', slug: 'x' })).not.toContain('<');
     expect(dataOf({ name })).toMatchObject({ name });
   });
 });

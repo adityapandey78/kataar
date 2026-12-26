@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import type { MyTickets } from '@/common/types/services';
 
-export interface HomePageProps {
+export interface TicketsOverviewProps {
   email: string | null;
-  mine: MyTickets;
-  offset: number;
-  reload(): Promise<unknown>;
-  /** Said above them when they could not be asked for again. */
-  outdated: ReactNode;
+  myTickets: MyTickets;
+  /** How far this device's clock is behind the server's. */
+  clockOffsetMs: number;
+  reloadError: ReactNode;
+  onReload(): Promise<unknown>;
 }

@@ -1,7 +1,6 @@
 import { TextLink } from '@/common/components/text-link';
 import type { SellerProps } from '@/modules/event/types/components';
 
-/** Whom a buyer has a contract with, and how to reach them. */
 export const Seller = ({ store, seller }: SellerProps) => (
   <section aria-label="Who sells this" className="mt-14 border-t border-line pt-5 text-mute">
     <p>

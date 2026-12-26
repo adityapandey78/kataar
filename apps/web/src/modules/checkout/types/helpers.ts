@@ -1,7 +1,11 @@
-import type { Told } from '@/common/types/components';
-import type { CheckoutScreenProps } from '@/modules/checkout/types/checkout';
+import type { NoticeContent } from '@/common/types/components';
 
-/** Why it does not go on. `signIn`: only signing in again helps. */
-export type Problem = Told & { signIn?: boolean };
+export type Problem = NoticeContent & {
+  needsSignIn?: boolean;
+};
 
-export type CheckoutState = CheckoutScreenProps['state'];
+export interface PaymentAttempt {
+  isFree: boolean;
+  /** In a window that they closed, before anybody here heard of the payment. */
+  mayHavePaidBefore: boolean;
+}

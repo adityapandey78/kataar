@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, NoAnswer } from '@/common/services/api';
+import { ApiError, NetworkError } from '@/common/services/api';
 import type { EventDetails, EventSection } from '@/common/types/event';
-import { atThisMoment, batchLists } from '@/modules/event/helpers/batches';
+import { withCurrentBatches, toBatchLists } from '@/modules/event/helpers/batches';
 import {
-  atTheDoor,
-  firstPick,
-  inTill,
+  toBoxOfficePrices,
+  createInitialSelection,
+  netTakings,
   mayBeSold,
-  soldSays,
-  takenInWords,
-  typeDigit,
+  soldMessages,
+  formatPayment,
+  appendDigit,
 } from '@/modules/event/helpers/box-office';
 import { sellAtDoor } from '@/modules/event/services/box-office-api';
-import type { Held } from '@/modules/event/types/helpers';
+import type { HeldTickets } from '@/modules/event/types/helpers';
 
 const section = (id: string, kind: EventSection['kind']) =>
   ({
@@ -24,7 +24,7 @@ const section = (id: string, kind: EventSection['kind']) =>
     currency: 'INR',
     capacity: 100,
   }) as EventSection;
-const held: Held = {
+const held: HeldTickets = {
   id: '0197-abc7f3a91c2',
   expiresAt: '2027-01-15T14:00:00.000Z',
   totalMinor: 100_000,
@@ -37,7 +37,7 @@ const held: Held = {
 
 describe('the number keys at the box office', () => {
   const type = (keys: string, most: number) =>
-    [...keys].reduce((before, key) => typeDigit(before, key, most), '');
+    [...keys].reduce((before, key) => appendDigit(before, key, most), '');
   it.each([
     ['4', 10, '4'],
     ['10', 10, '10'],
@@ -55,7 +55,7 @@ describe('the number keys at the box office', () => {
 
 describe('the price at the door', () => {
   it("is the organizer's, without the booking fee that buyers pay in the store", () => {
-    const { sections } = atTheDoor({
+    const { sections } = toBoxOfficePrices({
       sections: [
         { ...section('Floor', 'general_admission'), priceMinor: 51_770, bookingFeeMinor: 1_770 },
       ],
@@ -98,10 +98,10 @@ describe('the price at the door', () => {
       ],
     } as unknown as EventDetails;
     const atDoor = (at: number, full: string[]) => {
-      const door = atThisMoment(atTheDoor(event), at, full);
+      const door = withCurrentBatches(toBoxOfficePrices(event), at, full);
       return {
         price: door.sections[0]!.priceMinor,
-        batch: batchLists(door, at)[0]!.lines.find(({ is }) => is === 'open')?.name,
+        batch: toBatchLists(door, at)[0]!.lines.find(({ phase }) => phase === 'open')?.name,
       };
     };
 
@@ -119,36 +119,41 @@ describe('the price at the door', () => {
 describe('where a sale begins', () => {
   it('is one ticket when there is one kind of place, and none that somebody may overlook when there are more', () => {
     expect(
-      firstPick({ sections: [section('Floor', 'general_admission')], maxTicketsPerHold: 10 })
-        .quantities,
+      createInitialSelection({
+        sections: [section('Floor', 'general_admission')],
+        maxTicketsPerHold: 10,
+      }).quantities,
     ).toEqual({ Floor: 1 });
     expect(
-      firstPick({
+      createInitialSelection({
         sections: [section('Gold', 'general_admission'), section('Silver', 'general_admission')],
         maxTicketsPerHold: 10,
       }).quantities,
     ).toEqual({});
     expect(
-      firstPick({ sections: [section('Stalls', 'reserved')], maxTicketsPerHold: 10 }).seats.size,
+      createInitialSelection({ sections: [section('Stalls', 'reserved')], maxTicketsPerHold: 10 })
+        .seats.size,
     ).toBe(0);
   });
 });
 
 describe('what is said of a sale', () => {
   it('names the money and the way it was paid', () => {
-    expect(takenInWords(held, 'cash')).toBe('₹1,000, cash');
-    expect(takenInWords(held, 'upi')).toBe('₹1,000, UPI');
-    expect(takenInWords(held, 'free')).toBe('Free');
-    const { done } = soldSays(held, 'asha@example.test');
-    expect(typeof done === 'function' && done('cash')).toMatchObject({
-      words: 'Sold: 2 tickets, ₹1,000, cash',
-      spoken: expect.stringMatching(/Order 7F3A91C2\. The ticket goes to asha@example\.test\.$/),
+    expect(formatPayment(held, 'cash')).toBe('₹1,000, cash');
+    expect(formatPayment(held, 'upi')).toBe('₹1,000, UPI');
+    expect(formatPayment(held, 'free')).toBe('Free');
+    const { success } = soldMessages(held, 'asha@example.test');
+    expect(typeof success === 'function' && success('cash')).toMatchObject({
+      text: 'Sold: 2 tickets, ₹1,000, cash',
+      screenReaderText: expect.stringMatching(
+        /Order 7F3A91C2\. The ticket goes to asha@example\.test\.$/,
+      ),
     });
   });
 
   it('counts out of the till what was given back', () => {
     expect(
-      inTill({
+      netTakings({
         paidBy: 'cash',
         currency: 'INR',
         orders: 0,
@@ -161,7 +166,7 @@ describe('what is said of a sale', () => {
 });
 
 describe('a sale whose answer is lost', () => {
-  const lost = new NoAnswer(true);
+  const lost = new NetworkError(true);
   const refused = (status: number, code: string | null = null) => new ApiError(status, code, 'No.');
   afterEach(() => vi.unstubAllGlobals());
 
@@ -173,7 +178,7 @@ describe('a sale whose answer is lost', () => {
     const asked = vi.fn<typeof fetch>(() => answers.shift()!);
     vi.stubGlobal('fetch', asked);
     const sale = { paidBy: 'upi', buyerName: '', buyerEmail: null } as const;
-    await expect(sellAtDoor('h1', sale)).rejects.toBeInstanceOf(NoAnswer);
+    await expect(sellAtDoor('h1', sale)).rejects.toBeInstanceOf(NetworkError);
     await expect(sellAtDoor('h1', sale)).resolves.toBe('cash');
     // The API alone knows: nothing is looked up, and nothing is guessed from it
     expect(asked.mock.calls.map(([, init]) => init?.method)).toEqual(['POST', 'POST']);

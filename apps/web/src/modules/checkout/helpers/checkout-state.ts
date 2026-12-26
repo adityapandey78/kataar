@@ -1,38 +1,36 @@
 import { HOLD_STATUS, REFUND_REASON, VISIBLE_CHECKOUT_STATUS } from '@kataar/shared';
 import {
   CHECKOUT_STATE,
+  type CheckoutState,
   PAYMENT_WINDOW,
   type PaymentWindow,
 } from '@/modules/checkout/constants/checkout';
 import type { Checkout, Hold } from '@/modules/checkout/types/checkout';
-import type { CheckoutState } from '@/modules/checkout/types/helpers';
 
-export const checkoutState = (
+export const getCheckoutState = (
   hold: Hold,
   checkout: Checkout | null,
-  payment: PaymentWindow,
-  isEventOff: boolean,
+  paymentWindow: PaymentWindow,
+  isEventCancelled: boolean,
 ): CheckoutState => {
-  const state = stateOf(hold, checkout, payment);
+  const state = getStateOfOrder(hold, checkout, paymentWindow);
+  const endsWithEvent = state === CHECKOUT_STATE.CONFIRMED || state === CHECKOUT_STATE.READY;
   // With free tickets nothing but the event itself says that they are taken back
-  return isEventOff && (state === CHECKOUT_STATE.CONFIRMED || state === CHECKOUT_STATE.READY)
-    ? CHECKOUT_STATE.CANCELLED
-    : state;
+  return isEventCancelled && endsWithEvent ? CHECKOUT_STATE.CANCELLED : state;
 };
 
-const stateOf = (hold: Hold, checkout: Checkout | null, payment: PaymentWindow): CheckoutState => {
+const getStateOfOrder = (
+  hold: Hold,
+  checkout: Checkout | null,
+  paymentWindow: PaymentWindow,
+): CheckoutState => {
   switch (checkout?.status) {
     case VISIBLE_CHECKOUT_STATUS.COMPLETED:
       return CHECKOUT_STATE.CONFIRMED;
     case VISIBLE_CHECKOUT_STATUS.REFUNDING:
     case VISIBLE_CHECKOUT_STATUS.REFUNDED:
       // A hold that was sold stays confirmed after a refund, so it cannot tell
-      return checkout.refunds.some(
-        ({ reason }) =>
-          reason === REFUND_REASON.ORGANIZER_REQUEST || reason === REFUND_REASON.BUYER_REQUEST,
-      )
-        ? CHECKOUT_STATE.CANCELLED
-        : CHECKOUT_STATE.REFUNDING;
+      return wasRefundRequested(checkout) ? CHECKOUT_STATE.CANCELLED : CHECKOUT_STATE.REFUNDING;
     case VISIBLE_CHECKOUT_STATUS.EXPIRED:
     case VISIBLE_CHECKOUT_STATUS.OPENING:
     case VISIBLE_CHECKOUT_STATUS.AWAITING_PAYMENT:
@@ -44,17 +42,22 @@ const stateOf = (hold: Hold, checkout: Checkout | null, payment: PaymentWindow):
       if (hold.status !== HOLD_STATUS.ACTIVE) {
         return CHECKOUT_STATE.EXPIRED;
       }
-      return WITH_WINDOW[payment];
+      return STATE_BY_PAYMENT_WINDOW[paymentWindow];
   }
 };
 
-const WITH_WINDOW = {
+const wasRefundRequested = ({ refunds }: Checkout): boolean =>
+  refunds.some(
+    ({ reason }) =>
+      reason === REFUND_REASON.ORGANIZER_REQUEST || reason === REFUND_REASON.BUYER_REQUEST,
+  );
+
+const STATE_BY_PAYMENT_WINDOW = {
   [PAYMENT_WINDOW.CLOSED]: CHECKOUT_STATE.READY,
   [PAYMENT_WINDOW.OPEN]: CHECKOUT_STATE.PAYING,
   [PAYMENT_WINDOW.PAID]: CHECKOUT_STATE.CONFIRMING,
 } as const satisfies Record<PaymentWindow, CheckoutState>;
 
-/** Whether the next answer is about to matter, so that it is asked for every two seconds. */
 export const isSettling = (state: CheckoutState | null, secondsLeft: number): boolean => {
   switch (state) {
     case CHECKOUT_STATE.PAYING:
@@ -71,8 +74,8 @@ export const isSettling = (state: CheckoutState | null, secondsLeft: number): bo
   }
 };
 
-/** Whether the server can still change what the page shows. A payment made just in time may arrive after expiry. */
-export const mayStillChange = (state: CheckoutState): boolean => {
+/** A payment made just in time may arrive after expiry. */
+export const canStillChange = (state: CheckoutState): boolean => {
   switch (state) {
     case CHECKOUT_STATE.READY:
     case CHECKOUT_STATE.PAYING:
@@ -85,3 +88,11 @@ export const mayStillChange = (state: CheckoutState): boolean => {
       return false;
   }
 };
+
+export const isPayable = (state: CheckoutState): boolean =>
+  state === CHECKOUT_STATE.READY || state === CHECKOUT_STATE.PAYING;
+
+export const hasNoTickets = (state: CheckoutState): boolean =>
+  state === CHECKOUT_STATE.EXPIRED ||
+  state === CHECKOUT_STATE.REFUNDING ||
+  state === CHECKOUT_STATE.CANCELLED;

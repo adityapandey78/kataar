@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDetails, SeatMap } from '@/common/types/event';
 import {
-  carriedTo,
+  carryToOtherDate,
   EMPTY_SELECTION,
-  fewerInWords,
-  fittedTo,
-  letGoInWords,
-  limitInWords,
-  mostInWords,
+  fewerPlacesNotice,
+  limitToAvailable,
+  selectionLostNotice,
+  formatReachedLimit,
+  formatTicketLimits,
   setQuantity,
   summarize,
-  takenInWords,
-  ticketCount,
+  takenPlacesNotice,
+  countTickets,
   toggleSeat,
-  withoutTakenSeats,
+  removeTakenSeats,
 } from '@/modules/event/helpers/selection';
 
 const section = {
@@ -98,7 +98,7 @@ describe('selection', () => {
   it('adds and removes a seat', () => {
     const picked = toggleSeat(EMPTY_SELECTION, 6, 3);
     expect([...picked.seats]).toEqual([6]);
-    expect(ticketCount(toggleSeat(picked, 6, 3))).toBe(0);
+    expect(countTickets(toggleSeat(picked, 6, 3))).toBe(0);
   });
 
   it('never goes over the event limit, counting seats and standing places together', () => {
@@ -111,21 +111,21 @@ describe('selection', () => {
 
   it('drops seats someone else took', () => {
     const picked = toggleSeat(toggleSeat(EMPTY_SELECTION, 1, 3), 2, 3);
-    expect([...(withoutTakenSeats(picked, (index) => index !== 1)?.seats ?? [])]).toEqual([2]);
-    expect(withoutTakenSeats(picked, () => true)).toBeNull();
+    expect([...(removeTakenSeats(picked, (index) => index !== 1)?.seats ?? [])]).toEqual([2]);
+    expect(removeTakenSeats(picked, () => true)).toBeNull();
   });
 
   it('names the seats that somebody else took, as the buy bar does', () => {
     const picked = seats(1, 2, 6);
-    expect(takenInWords(picked, seats(1, 2), seatMap)).toMatchObject({
+    expect(takenPlacesNotice(picked, seats(1, 2), seatMap)).toMatchObject({
       title: 'Seat B2 has been taken',
       text: expect.stringMatching(/^Your other 2 places are still picked\. Choose another one\./),
     });
-    expect(takenInWords(picked, seats(2), seatMap)).toMatchObject({
+    expect(takenPlacesNotice(picked, seats(2), seatMap)).toMatchObject({
       title: 'Seats A2 and B2 are taken',
       text: expect.stringMatching(/^Your other place is still picked\. Choose others\./),
     });
-    expect(takenInWords(picked, seats(), seatMap)).toMatchObject({
+    expect(takenPlacesNotice(picked, seats(), seatMap)).toMatchObject({
       title: '3 of your seats are taken',
       text: expect.stringMatching(/^Nothing is picked now\. Choose others\./),
     });
@@ -134,13 +134,13 @@ describe('selection', () => {
   it('counts standing places that are gone as well, once somebody is back from signing in', () => {
     const before = { seats: new Set([1, 6]), quantities: { floor: 3 } };
     expect(
-      takenInWords(before, { seats: new Set([1]), quantities: { floor: 1 } }, seatMap),
+      takenPlacesNotice(before, { seats: new Set([1]), quantities: { floor: 1 } }, seatMap),
     ).toMatchObject({
       title: '3 of your 5 places are taken',
       text: expect.stringMatching(/^Your other 2 places are still picked\. Choose others\./),
     });
     expect(
-      takenInWords(
+      takenPlacesNotice(
         { seats: new Set(), quantities: { floor: 2 } },
         { seats: new Set(), quantities: { floor: 1 } },
         seatMap,
@@ -152,20 +152,22 @@ describe('selection', () => {
   });
 
   it('says that nobody keeps what was picked when it can no longer be held', () => {
-    expect(letGoInWords(1).text).toBe('The place you picked was not held, so others can take it.');
-    expect(letGoInWords(3).text).toBe(
+    expect(selectionLostNotice(1).text).toBe(
+      'The place you picked was not held, so others can take it.',
+    );
+    expect(selectionLostNotice(3).text).toBe(
       'The 3 places you picked were not held, so others can take them.',
     );
   });
 
   it('says how to change seats at the limit', () => {
-    expect(limitInWords(1, false)).toBe(
+    expect(formatReachedLimit(1, false)).toBe(
       'That is the limit of 1 ticket. Remove it to change seats.',
     );
-    expect(limitInWords(4, false)).toBe(
+    expect(formatReachedLimit(4, false)).toBe(
       'That is the limit of 4 tickets. Remove one to change seats.',
     );
-    expect(limitInWords(4, true)).toBe(
+    expect(formatReachedLimit(4, true)).toBe(
       'That is the limit of 4 tickets. Remove one to change seats. Standing places count too.',
     );
   });
@@ -179,7 +181,7 @@ describe('selection', () => {
   ])(
     'says how many of them one order and one person can have: %s and %s',
     (maxTicketsPerHold, maxTicketsPerPerson, words) => {
-      expect(mostInWords({ maxTicketsPerHold, maxTicketsPerPerson })).toBe(words);
+      expect(formatTicketLimits({ maxTicketsPerHold, maxTicketsPerPerson })).toBe(words);
     },
   );
 
@@ -203,15 +205,17 @@ describe('what was picked for one date, on another', () => {
   const picked = { seats: new Set([3, 4]), quantities: { floor: 3 } };
 
   it('stays, up to what that one has left', () => {
-    expect(fittedTo(picked, { isFree, left })).toEqual({
+    expect(limitToAvailable(picked, { isFree, left })).toEqual({
       seats: new Set([3]),
       quantities: { floor: 2 },
     });
     expect(
-      fittedTo({ seats: new Set([3]), quantities: { floor: 2 } }, { isFree, left }),
+      limitToAvailable({ seats: new Set([3]), quantities: { floor: 2 } }, { isFree, left }),
     ).toBeNull();
     // Another venue has other sections
-    expect(fittedTo({ seats: new Set(), quantities: { balcony: 1 } }, { isFree, left })).toEqual({
+    expect(
+      limitToAvailable({ seats: new Set(), quantities: { balcony: 1 } }, { isFree, left }),
+    ).toEqual({
       seats: new Set(),
       quantities: { balcony: 0 },
     });
@@ -221,20 +225,22 @@ describe('what was picked for one date, on another', () => {
     const at = (...ids: string[]) => ({
       sections: ids.map((id) => ({ id }) as EventDetails['sections'][number]),
     });
-    expect(carriedTo(picked, at('stalls', 'floor'), at('floor', 'stalls'))).toBe(picked);
-    expect(carriedTo(picked, at('stalls', 'floor'), at('stalls', 'balcony'))).toBe(EMPTY_SELECTION);
-    expect(carriedTo(picked, at('stalls'), at('stalls', 'floor'))).toBe(EMPTY_SELECTION);
+    expect(carryToOtherDate(picked, at('stalls', 'floor'), at('floor', 'stalls'))).toBe(picked);
+    expect(carryToOtherDate(picked, at('stalls', 'floor'), at('stalls', 'balcony'))).toBe(
+      EMPTY_SELECTION,
+    );
+    expect(carryToOtherDate(picked, at('stalls'), at('stalls', 'floor'))).toBe(EMPTY_SELECTION);
   });
 
   it('says how much of it is still picked', () => {
-    expect(fewerInWords(5, 3, 'Sat 9 Jan')).toMatchObject({
+    expect(fewerPlacesNotice(5, 3, 'Sat 9 Jan')).toMatchObject({
       title: 'Sat 9 Jan has fewer places left',
       text: '3 of your 5 places are still picked. Choose others, or another date.',
     });
-    expect(fewerInWords(2, 1, 'Sat 9 Jan').text).toBe(
+    expect(fewerPlacesNotice(2, 1, 'Sat 9 Jan').text).toBe(
       '1 of your 2 places is still picked. Choose others, or another date.',
     );
-    expect(fewerInWords(2, 0, 'Sat 9 Jan').text).toBe(
+    expect(fewerPlacesNotice(2, 0, 'Sat 9 Jan').text).toBe(
       'What you picked is not free on this date, so nothing is picked now. Choose others, or another date.',
     );
   });

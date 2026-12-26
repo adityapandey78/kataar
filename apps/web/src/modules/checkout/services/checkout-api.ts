@@ -22,7 +22,6 @@ export const startCheckout = (storeSlug: string, holdId: string) =>
     provider: PROVIDER,
   });
 
-/** For free tickets, which have nothing to pay. */
 export const claimHold = (storeSlug: string, holdId: string) =>
   api(HTTP_METHOD.POST, `${holdPath(storeSlug, holdId)}/claim`);
 

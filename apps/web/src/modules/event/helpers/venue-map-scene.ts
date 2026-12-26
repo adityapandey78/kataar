@@ -12,7 +12,7 @@ import { STAGE_SHAPE } from '@kataar/shared';
 import { toScreen } from '@/common/helpers/camera';
 import { SEAT_DRAWING, seatPosition } from '@/common/helpers/seat-geometry';
 import type { Stage } from '@/common/types/event';
-import type { Box, PlacedSection, View } from '@/common/types/helpers';
+import type { Box, Camera, PlacedSection, View } from '@/common/types/helpers';
 import { SEAT_STATE, type SeatState } from '@/modules/event/constants/seats';
 import type { SectionLook, VenueMapScene } from '@/modules/event/types/helpers';
 
@@ -23,12 +23,9 @@ const PLATE = 0x1c1920;
 const PLATE_EDGE = 0x3a343f;
 const CANVAS = 0x0a090b;
 
-/** Side of one picture in the sprite sheet, including the empty edge that keeps neighbours from bleeding in when small. */
 const CELL = 64;
 const EDGE = 8;
-/** How much of a seat's space its square fills. */
 const SEAT_SIZE = 0.82;
-/** From this size on, seats are clear enough to read without the section names over them. */
 const NAMES_UNTIL = 14;
 
 const PICTURES: Record<SeatState, (draw: CanvasRenderingContext2D, size: number) => void> = {
@@ -70,14 +67,14 @@ const fillRounded = (draw: CanvasRenderingContext2D, size: number, colour: strin
 };
 
 /** One picture per state on a single sheet, so a whole section is one draw. */
-const seatTextures = (): Record<SeatState, Texture> => {
+const createSeatTextures = (): Record<SeatState, Texture> => {
   const sheet = document.createElement('canvas');
   sheet.width = CELL * STATES.length;
   sheet.height = CELL;
   const draw = sheet.getContext('2d')!;
-  STATES.forEach((state, i) => {
+  STATES.forEach((state, position) => {
     draw.save();
-    draw.translate(i * CELL + EDGE, EDGE);
+    draw.translate(position * CELL + EDGE, EDGE);
     PICTURES[state](draw, CELL - EDGE * 2);
     draw.restore();
   });
@@ -108,53 +105,20 @@ export const createVenueMapScene = async (
     resolution: Math.min(window.devicePixelRatio, 2),
   });
 
-  const textures = seatTextures();
+  const textures = createSeatTextures();
   const root = new Container();
   const world = new Container();
-  const names = new Container();
-  root.addChild(world, names);
-  world.addChild(platesOf(sections, stage));
-
+  const labelLayer = new Container();
+  root.addChild(world, labelLayer);
+  world.addChild(createPlates(sections, stage));
   const blocks = sections
     .filter(({ rows }) => rows.length > 0)
-    .map((section) => {
-      const particles = seatsOf(section, textures.taken);
-      const seats = new ParticleContainer({
-        texture: textures.free,
-        particles,
-        dynamicProperties: { position: false },
-      });
-      seats.update(); // PixiJS does not upload particles given to the constructor by itself
-      world.addChild(seats);
-      return {
-        section,
-        particles,
-        seats,
-        colour: looks[section.id]?.colour ?? INK,
-        states: particles.map((): SeatState => SEAT_STATE.TAKEN),
-      };
-    });
-
-  const named = [
-    ...(stage
-      ? [
-          {
-            at: stage,
-            box: { left: 0, top: 0, right: stage.width, bottom: stage.depth },
-            always: true,
-            tag: tagWith(stage.label, fontFamily, false),
-          },
-        ]
-      : []),
-    ...sections.map((section) => ({
-      at: section.centre,
-      box: section.box,
-      always: section.rows.length === 0,
-      tag: tagWith(looks[section.id]?.text ?? '', fontFamily, true),
-    })),
-  ];
-  const tags = named.map((name) => ({ ...name, width: name.tag.width, height: name.tag.height }));
-  names.addChild(...tags.map(({ tag }) => tag));
+    .map((section) => createBlock(section, looks[section.id]?.colour ?? INK, textures));
+  if (blocks.length > 0) {
+    world.addChild(...blocks.map(({ container }) => container));
+  }
+  const labels = createLabels(sections, stage, looks, fontFamily);
+  labelLayer.addChild(...labels.map(({ tag }) => tag));
 
   let view: View = { width: 1, height: 1 };
   return {
@@ -164,25 +128,8 @@ export const createVenueMapScene = async (
       renderer.resize(next.width, next.height);
     },
     setSeats(stateOf) {
-      for (const { section, particles, seats, states, colour } of blocks) {
-        let changed = false;
-        let at = 0;
-        for (const { firstIndex, seats: count } of section.rows) {
-          for (let index = firstIndex; index < firstIndex + count; index++, at++) {
-            const state = stateOf(index);
-            if (states[at] === state) {
-              continue;
-            }
-            states[at] = state;
-            const particle = particles[at]!;
-            particle.texture = textures[state];
-            particle.tint = state === SEAT_STATE.FREE ? colour : WHITE;
-            changed = true;
-          }
-        }
-        if (changed) {
-          seats.update();
-        } // sends this section alone to the graphics card again
+      for (const block of blocks) {
+        updateBlock(block, stateOf, textures);
       }
     },
     draw(camera) {
@@ -191,39 +138,8 @@ export const createVenueMapScene = async (
         view.width / 2 - camera.x * camera.scale,
         view.height / 2 - camera.y * camera.scale,
       );
-      const halfWidth = view.width / 2 / camera.scale;
-      const halfHeight = view.height / 2 / camera.scale;
-      for (const {
-        section: { box },
-        seats,
-      } of blocks) {
-        seats.visible =
-          box.right > camera.x - halfWidth &&
-          box.left < camera.x + halfWidth &&
-          box.bottom > camera.y - halfHeight &&
-          box.top < camera.y + halfHeight;
-      }
-      const shown: Box[] = [];
-      for (const { at, box, always, width, height, tag } of tags) {
-        const { x, y } = toScreen(camera, view, at);
-        tag.position.set(Math.round(x), Math.round(y));
-        const area = {
-          left: x - width / 2,
-          right: x + width / 2,
-          top: y - height / 2,
-          bottom: y + height / 2,
-        };
-        const fits =
-          (box.right - box.left) * camera.scale > width * 0.9 &&
-          (box.bottom - box.top) * camera.scale > height * 0.7;
-        tag.visible =
-          (always || camera.scale < NAMES_UNTIL) &&
-          fits &&
-          !shown.some((other) => overlap(area, other));
-        if (tag.visible) {
-          shown.push(area);
-        }
-      }
+      showBlocksInView(blocks, camera, view);
+      placeLabels(labels, camera, view);
       renderer.render(root);
     },
     destroy() {
@@ -234,10 +150,120 @@ export const createVenueMapScene = async (
   };
 };
 
-const overlap = (a: Box, b: Box) =>
+const createBlock = (
+  section: PlacedSection,
+  colour: string,
+  textures: Record<SeatState, Texture>,
+) => {
+  const particles = createSeatParticles(section, textures.taken);
+  const container = new ParticleContainer({
+    texture: textures.free,
+    particles,
+    dynamicProperties: { position: false },
+  });
+  container.update(); // PixiJS does not upload particles given to the constructor by itself
+  return {
+    section,
+    particles,
+    container,
+    colour,
+    states: particles.map((): SeatState => SEAT_STATE.TAKEN),
+  };
+};
+
+const updateBlock = (
+  { section, particles, container, states, colour }: ReturnType<typeof createBlock>,
+  stateOf: (index: number) => SeatState,
+  textures: Record<SeatState, Texture>,
+) => {
+  let hasChanged = false;
+  let position = 0;
+  for (const { firstIndex, seats: count } of section.rows) {
+    for (let index = firstIndex; index < firstIndex + count; index++, position++) {
+      const state = stateOf(index);
+      if (states[position] === state) {
+        continue;
+      }
+      states[position] = state;
+      const particle = particles[position]!;
+      particle.texture = textures[state];
+      particle.tint = state === SEAT_STATE.FREE ? colour : WHITE;
+      hasChanged = true;
+    }
+  }
+  if (hasChanged) {
+    container.update(); // sends this section alone to the graphics card again
+  }
+};
+
+const showBlocksInView = (blocks: ReturnType<typeof createBlock>[], camera: Camera, view: View) => {
+  const halfWidth = view.width / 2 / camera.scale;
+  const halfHeight = view.height / 2 / camera.scale;
+  for (const {
+    section: { box },
+    container,
+  } of blocks) {
+    container.visible =
+      box.right > camera.x - halfWidth &&
+      box.left < camera.x + halfWidth &&
+      box.bottom > camera.y - halfHeight &&
+      box.top < camera.y + halfHeight;
+  }
+};
+
+const createLabels = (
+  sections: PlacedSection[],
+  stage: Stage | null,
+  looks: Record<string, SectionLook>,
+  fontFamily: string,
+) => {
+  const stageLabel = stage && {
+    centre: stage,
+    box: { left: 0, top: 0, right: stage.width, bottom: stage.depth },
+    showsWhenClose: true,
+    tag: createTag(stage.label, fontFamily, false),
+  };
+  const sectionLabels = sections.map((section) => ({
+    centre: section.centre,
+    box: section.box,
+    showsWhenClose: section.rows.length === 0,
+    tag: createTag(looks[section.id]?.text ?? '', fontFamily, true),
+  }));
+  return [...(stageLabel ? [stageLabel] : []), ...sectionLabels].map((label) => ({
+    ...label,
+    width: label.tag.width,
+    height: label.tag.height,
+  }));
+};
+
+const placeLabels = (labels: ReturnType<typeof createLabels>, camera: Camera, view: View) => {
+  const shownAreas: Box[] = [];
+  for (const { centre, box, showsWhenClose, width, height, tag } of labels) {
+    const { x, y } = toScreen(camera, view, centre);
+    tag.position.set(Math.round(x), Math.round(y));
+    const area = {
+      left: x - width / 2,
+      right: x + width / 2,
+      top: y - height / 2,
+      bottom: y + height / 2,
+    };
+    const hasRoom =
+      (box.right - box.left) * camera.scale > width * 0.9 &&
+      (box.bottom - box.top) * camera.scale > height * 0.7;
+    tag.visible =
+      (showsWhenClose || camera.scale < NAMES_UNTIL) &&
+      hasRoom &&
+      !shownAreas.some((other) => isOverlapping(area, other));
+    if (tag.visible) {
+      shownAreas.push(area);
+    }
+  }
+};
+
+const isOverlapping = (a: Box, b: Box) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
-const platesOf = (sections: PlacedSection[], stage: Stage | null): Graphics => {
+const createPlates = (sections: PlacedSection[], stage: Stage | null): Graphics => {
   const plates = new Graphics();
   for (const { outline } of sections) {
     plates.poly(outline).fill(PLATE).stroke({ pixelLine: true, color: PLATE_EDGE });
@@ -254,15 +280,15 @@ const platesOf = (sections: PlacedSection[], stage: Stage | null): Graphics => {
   return plates.fill(0x2b2630).stroke({ pixelLine: true, color: 0x6b6270 });
 };
 
-const seatsOf = ({ rows, placement }: PlacedSection, texture: Texture): Particle[] => {
+const createSeatParticles = ({ rows, placement }: PlacedSection, texture: Texture): Particle[] => {
   const scale = SEAT_SIZE / (CELL - EDGE * 2);
-  return rows.flatMap((row, r) =>
+  return rows.flatMap((row, rowIndex) =>
     Array.from(
       { length: row.seats },
       (_, seat) =>
         new Particle({
           texture,
-          ...seatPosition(placement, rows, r, seat),
+          ...seatPosition(placement, rows, rowIndex, seat),
           anchorX: 0.5,
           anchorY: 0.5,
           scaleX: scale,
@@ -272,10 +298,9 @@ const seatsOf = ({ rows, placement }: PlacedSection, texture: Texture): Particle
   );
 };
 
-/** A name that stays the same size on screen however far the map is zoomed. */
-const tagWith = (text: string, fontFamily: string, plate: boolean): Container => {
+const createTag = (text: string, fontFamily: string, hasPlate: boolean): Container => {
   const tag = new Container();
-  const words = new Text({
+  const label = new Text({
     text,
     resolution: Math.min(window.devicePixelRatio, 2),
     style: {
@@ -287,19 +312,19 @@ const tagWith = (text: string, fontFamily: string, plate: boolean): Container =>
       fill: INK,
     },
   });
-  words.anchor.set(0.5);
-  if (plate) {
-    const back = new Graphics().roundRect(
-      -words.width / 2 - 7,
-      -words.height / 2 - 4,
-      words.width + 14,
-      words.height + 8,
+  label.anchor.set(0.5);
+  if (hasPlate) {
+    const background = new Graphics().roundRect(
+      -label.width / 2 - 7,
+      -label.height / 2 - 4,
+      label.width + 14,
+      label.height + 8,
       6,
     );
-    back.fill(CANVAS);
-    back.alpha = 0.86;
-    tag.addChild(back);
+    background.fill(CANVAS);
+    background.alpha = 0.86;
+    tag.addChild(background);
   }
-  tag.addChild(words);
+  tag.addChild(label);
   return tag;
 };

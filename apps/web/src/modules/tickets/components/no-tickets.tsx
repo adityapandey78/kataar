@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Empty } from '@/common/components/empty';
 import { BlankSeat, BlankTicket } from '@/common/components/ticket';
 
-/** For somebody who has never bought: a ticket that is waiting for them. */
 export const NoTickets = ({
   title,
   children,

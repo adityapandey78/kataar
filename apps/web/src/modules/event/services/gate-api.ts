@@ -6,9 +6,9 @@ const roomUrl = (eventId: string) => `${document.documentElement.dataset.gateUrl
 
 export const getRoom = (eventId: string) =>
   request<Json<RoomView>>(roomUrl(eventId), { method: 'GET' });
-/** The same place again for someone who has one. */
+
 export const takePlace = (eventId: string, pass: string) =>
   request<RoomPlace>(`${roomUrl(eventId)}/places`, { method: 'POST' }, { pass });
-/** The same turn again for someone who is inside. */
+
 export const enterRoom = (eventId: string, place: string) =>
   request<Json<RoomAdmission>>(`${roomUrl(eventId)}/admissions`, { method: 'POST' }, { place });

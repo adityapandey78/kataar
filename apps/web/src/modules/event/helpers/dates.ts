@@ -1,45 +1,42 @@
 import { daysOf, EVENT_STATUS, PLACES_LEFT } from '@kataar/shared';
 import { eventDate } from '@/common/helpers/format';
-import { DAY_NOTE } from '@/modules/event/constants/dates';
+import { UNBUYABLE_DATE_NOTE } from '@/modules/event/constants/dates';
 import type { DayToChoose, SeriesDate } from '@/modules/event/types/helpers';
 
-/** So many stand there at first. More would be a calendar, and nobody looks for a date half a year ahead first. */
 const DAYS_AT_FIRST = 12;
 
 const canBuy = ({ status, left }: SeriesDate) =>
   status === EVENT_STATUS.ON_SALE && left !== PLACES_LEFT.NONE;
 
-export const daysToChoose = (dates: SeriesDate[], timeZone: string): DayToChoose[] =>
+export const groupByDay = (dates: SeriesDate[], timeZone: string): DayToChoose[] =>
   [...Map.groupBy(dates, ({ startsAt }) => daysOf({ startsAt }, timeZone).first)].map(
-    ([day, times]) => ({ day, times, says: saysOf(times, timeZone) }),
+    ([day, times]) => ({ day, times, note: noteForDay(times, timeZone) }),
   );
 
-const saysOf = (all: SeriesDate[], timeZone: string): string | null => {
-  const times = all.filter(({ cancelled }) => !cancelled);
+export const noteForDay = (allTimes: SeriesDate[], timeZone: string): string | null => {
+  const times = allTimes.filter(({ cancelled }) => !cancelled);
   if (times.length === 0) {
-    return DAY_NOTE.CANCELLED;
+    return UNBUYABLE_DATE_NOTE.CANCELLED;
   }
   const open = times.filter(canBuy);
   if (open.length === 0) {
     return times.some(({ left }) => left === PLACES_LEFT.NONE)
-      ? DAY_NOTE.SOLD_OUT
-      : DAY_NOTE.CLOSED;
+      ? UNBUYABLE_DATE_NOTE.SOLD_OUT
+      : UNBUYABLE_DATE_NOTE.CLOSED;
   }
-  const [first] = open;
   if (open.every(({ salesOpenAt }) => salesOpenAt !== null)) {
-    const { day, month } = eventDate(first!.salesOpenAt!, timeZone);
+    const { day, month } = eventDate(open[0]!.salesOpenAt!, timeZone);
     return `Opens ${day} ${month}`;
   }
   return open.every(({ left }) => left === PLACES_LEFT.FEW) ? 'Few left' : null;
 };
 
-/** Up to twelve days, or all of them for whoever has chosen one that is further on. */
-export const daysToShow = (days: DayToChoose[], chosenId: string): DayToChoose[] => {
-  const at = days.findIndex(({ times }) => times.some(({ id }) => id === chosenId));
-  return at < DAYS_AT_FIRST ? days.slice(0, DAYS_AT_FIRST) : days;
+export const selectVisibleDays = (days: DayToChoose[], chosenId: string): DayToChoose[] => {
+  const chosenIndex = days.findIndex(({ times }) => times.some(({ id }) => id === chosenId));
+  return chosenIndex < DAYS_AT_FIRST ? days.slice(0, DAYS_AT_FIRST) : days;
 };
 
-export const wordsToChoose = (days: DayToChoose[]): string => {
+export const askForDate = (days: DayToChoose[]): string => {
   const weekdays = new Set(
     days.map(({ day }) =>
       new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(new Date(day)),
@@ -50,9 +47,13 @@ export const wordsToChoose = (days: DayToChoose[]): string => {
     : 'Choose your date';
 };
 
-/** Whoever wants the evening show wants it on the other day too. */
-export const dateOn = ({ times }: DayToChoose, like: string, timeZone: string): SeriesDate => {
-  const { time } = eventDate(like, timeZone);
+/** The date of a day at the time of `preferredStart`: whoever wants the evening show wants it on the other day too. */
+export const pickDateOnDay = (
+  { times }: DayToChoose,
+  preferredStart: string,
+  timeZone: string,
+): SeriesDate => {
+  const { time } = eventDate(preferredStart, timeZone);
   const open = times.filter(canBuy);
   return (
     open.find(({ startsAt }) => eventDate(startsAt, timeZone).time === time) ??
@@ -62,6 +63,5 @@ export const dateOn = ({ times }: DayToChoose, like: string, timeZone: string): 
   );
 };
 
-/** Where the link of a series leads. Nobody is sent to a date that is gone while there is another. */
-export const nextDate = (dates: SeriesDate[]): SeriesDate | undefined =>
+export const findNextDate = (dates: SeriesDate[]): SeriesDate | undefined =>
   dates.find(canBuy) ?? dates.find(({ cancelled }) => !cancelled) ?? dates[0];

@@ -1,16 +1,19 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { RESEND_SECONDS } from '@/modules/auth/constants/sign-in';
 
-/** Seconds until another code may be asked for, and a way to start counting. `running` when one has just gone out. */
-export const useResendCountdown = (running = false): [secondsLeft: number, start: () => void] => {
-  const [left, setLeft] = useState(running ? RESEND_SECONDS : 0);
+const RESEND_SECONDS = 30;
+
+/** `isCodeSent` when one has just gone out. */
+export const useResendCountdown = (
+  isCodeSent = false,
+): [secondsLeft: number, startCountdown: () => void] => {
+  const [secondsLeft, setSecondsLeft] = useState(isCodeSent ? RESEND_SECONDS : 0);
   useEffect(() => {
-    if (left === 0) {
+    if (secondsLeft === 0) {
       return;
     }
-    const timer = setTimeout(() => setLeft(left - 1), 1_000);
+    const timer = setTimeout(() => setSecondsLeft(secondsLeft - 1), 1_000);
     return () => clearTimeout(timer);
-  }, [left]);
-  return [left, () => setLeft(RESEND_SECONDS)];
+  }, [secondsLeft]);
+  return [secondsLeft, () => setSecondsLeft(RESEND_SECONDS)];
 };

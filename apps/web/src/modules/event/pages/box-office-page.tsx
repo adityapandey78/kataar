@@ -7,21 +7,21 @@ import { LongList } from '@/common/components/long-list';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
+import { NothingYet, Panel, Row, Rows, BlankRows } from '@/common/components/panel';
 import { ActionLink, BackLink } from '@/common/components/text-button';
-import { Waiting } from '@/common/components/waiting';
+import { LoadingOrError } from '@/common/components/waiting';
 import { ROUTE } from '@/common/constants/routes';
-import { eventDays } from '@/common/helpers/event-days';
+import { eventDatesText } from '@/common/helpers/event-days';
 import { formatPrice, plural } from '@/common/helpers/format';
-import { PAID_BY_NAMES } from '@/common/helpers/order-words';
+import { PAID_BY_NAMES } from '@/common/helpers/order-text';
 import { useAccount } from '@/common/hooks/use-account';
-import { useAnswer } from '@/common/hooks/use-answer';
-import { useList } from '@/common/hooks/use-list';
-import { allShowsQuestion } from '@/common/services/sales';
-import { inTill } from '@/modules/event/helpers/box-office';
-import { tillQuestion } from '@/modules/event/services/box-office-api';
+import { useApiList } from '@/common/hooks/use-api-list';
+import { useApiQuery } from '@/common/hooks/use-api-query';
+import { allShowsQuery } from '@/common/services/sales';
+import { netTakings } from '@/modules/event/helpers/box-office';
+import { tillQuery } from '@/modules/event/services/box-office-api';
+import type { Till } from '@/modules/event/types/services';
 
-/** Which event to sell for, and what was taken today. */
 export const BoxOfficePage = () => {
   const { can } = useAccount();
   if (!can(PERMISSION.ORDER_READ)) {
@@ -34,51 +34,54 @@ export const BoxOfficePage = () => {
       </BackLink>
       <PageTitle>Box office</PageTitle>
       <div className="grid items-start gap-x-20 gap-y-14 lg:grid-cols-[minmax(0,1fr)_25rem]">
-        {can(PERMISSION.SALE_OPERATE) && <OnSale />}
+        {can(PERMISSION.SALE_OPERATE) && <EventsOnSale />}
         <TheTill />
       </div>
     </Page>
   );
 };
 
-const OnSale = () => {
-  const list = useList(allShowsQuestion(SHOW_LIST.UPCOMING));
+const EventsOnSale = () => {
+  const list = useApiList(allShowsQuery(SHOW_LIST.UPCOMING));
   const { pages, error, reload, next } = list;
-  const [first] = pages;
+  const [firstPage] = pages;
   const shows = pages
     .flatMap((page) => page.shows)
     .filter(({ status }) => status === EVENT_STATUS.ON_SALE);
   return (
     <Panel title="Sell tickets for">
-      {(error || !first) && (
-        <Waiting what="your events" error={error} onRetry={reload} lead>
-          <RowsBlank rows={3} />
-        </Waiting>
+      {(error || !firstPage) && (
+        <LoadingOrError what="your events" error={error} onRetry={reload} isMain>
+          <BlankRows rows={3} />
+        </LoadingOrError>
       )}
-      {first && shows.length === 0 && !next.exists && (
+      {firstPage && shows.length === 0 && !next.exists && (
         <NothingYet title="Nothing is on sale">
           An event that you put on sale can be sold here too, until it is over.
         </NothingYet>
       )}
-      {first && (
+      {firstPage && (
         <LongList list={list} shown={shows.length} what="events">
           <Rows>
-            {shows.map((show) => (
-              <Row
-                key={show.id}
-                title={show.name}
-                detail={`${eventDays(show, show.venue.timezone, first.now)}, ${show.venue.name}`}
-                action={
-                  <ActionLink
-                    href={`${ROUTE.EVENTS}/${show.id}/box-office`}
-                    aria-label={`Sell tickets for ${show.name}, ${eventDays(show, show.venue.timezone, first.now)}`}
-                  >
-                    <Ticket />
-                    Sell
-                  </ActionLink>
-                }
-              />
-            ))}
+            {shows.map((show) => {
+              const dates = eventDatesText(show, show.venue.timezone, firstPage.now);
+              return (
+                <Row
+                  key={show.id}
+                  title={show.name}
+                  detail={`${dates}, ${show.venue.name}`}
+                  action={
+                    <ActionLink
+                      href={`${ROUTE.EVENTS}/${show.id}/box-office`}
+                      aria-label={`Sell tickets for ${show.name}, ${dates}`}
+                    >
+                      <Ticket />
+                      Sell
+                    </ActionLink>
+                  }
+                />
+              );
+            })}
           </Rows>
         </LongList>
       )}
@@ -88,19 +91,24 @@ const OnSale = () => {
 
 const TheTill = () => {
   const [day, setDay] = useState<string | null>(null);
-  const { data: till, error, outdated, reload } = useAnswer(tillQuestion(day), { keep: true });
+  const {
+    data: till,
+    error,
+    isPreviousData,
+    reload,
+  } = useApiQuery(tillQuery(day), { keepPrevious: true });
   const [today] = useState(() => indiaDay(Date.now()));
   return (
     <Panel title="The till">
       <DatePicker label="Day" value={day ?? till?.day ?? today} max={today} onChange={setDay} />
       <div
-        aria-busy={outdated || undefined}
-        className={`mt-6 transition-opacity ${outdated ? 'opacity-40' : ''}`}
+        aria-busy={isPreviousData || undefined}
+        className={`mt-6 transition-opacity ${isPreviousData ? 'opacity-40' : ''}`}
       >
         {(error || !till) && (
-          <Waiting what="the till" error={error} onRetry={reload}>
-            <RowsBlank rows={2} />
-          </Waiting>
+          <LoadingOrError what="the till" error={error} onRetry={reload}>
+            <BlankRows rows={2} />
+          </LoadingOrError>
         )}
         {till && till.ways.length === 0 && (
           <p className="border-t border-line pt-4 text-mute">
@@ -109,27 +117,8 @@ const TheTill = () => {
         )}
         {till && till.ways.length > 0 && (
           <dl className="divide-y divide-line border-y border-line">
-            {till.ways.map((way) => (
-              <div
-                key={`${way.paidBy} ${way.currency}`}
-                className="flex items-baseline justify-between gap-6 py-3.5"
-              >
-                <dt>
-                  <span className="block text-[1.0625rem] font-bold">
-                    {way.paidBy === null ? 'Nobody said how' : PAID_BY_NAMES[way.paidBy]}
-                  </span>
-                  <span className="figures text-mute">
-                    {plural(way.tickets, 'ticket')} sold
-                    {way.returnedMinor > 0 &&
-                      `, ${formatPrice(way.returnedMinor, way.currency)} given back`}
-                  </span>
-                </dt>
-                {way.paidBy !== PAID_BY.FREE && (
-                  <dd className="display figures shrink-0 text-[1.75rem]">
-                    {formatPrice(inTill(way), way.currency)}
-                  </dd>
-                )}
-              </div>
+            {till.ways.map((takings) => (
+              <TakingsRow key={`${takings.paidBy} ${takings.currency}`} takings={takings} />
             ))}
           </dl>
         )}
@@ -138,5 +127,27 @@ const TheTill = () => {
         </p>
       </div>
     </Panel>
+  );
+};
+
+const TakingsRow = ({ takings }: { takings: Till['ways'][number] }) => {
+  const { paidBy, currency, tickets, returnedMinor } = takings;
+  return (
+    <div className="flex items-baseline justify-between gap-6 py-3.5">
+      <dt>
+        <span className="block text-[1.0625rem] font-bold">
+          {paidBy === null ? 'Nobody said how' : PAID_BY_NAMES[paidBy]}
+        </span>
+        <span className="figures text-mute">
+          {plural(tickets, 'ticket')} sold
+          {returnedMinor > 0 && `, ${formatPrice(returnedMinor, currency)} given back`}
+        </span>
+      </dt>
+      {paidBy !== PAID_BY.FREE && (
+        <dd className="display figures shrink-0 text-[1.75rem]">
+          {formatPrice(netTakings(takings), currency)}
+        </dd>
+      )}
+    </div>
   );
 };
