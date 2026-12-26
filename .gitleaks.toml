@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Keys that everybody may know: ours for laptops, which production refuses, one of a test, and the example of the Standard Webhooks specification"
+# The last one is only the beginning, because our commit hook refuses a whole one
+regexes = [
+  '''a2F0YWFyLWxvY2Fs[\w-]+''',
+  '''a-test-secret-that-is-long-enough''',
+  '''whsec_MfKQ9r8GKYqr''',
+]
