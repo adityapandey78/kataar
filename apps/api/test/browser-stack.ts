@@ -4,7 +4,6 @@ import { execFile, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { json } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
-import { DBOS } from '@dbos-inc/dbos-sdk';
 import { Pool } from 'pg';
 import { GenericContainer, Wait } from 'testcontainers';
 import { startStores } from './containers.ts';
@@ -31,7 +30,6 @@ const [stores, mailpit, fake, turnstile, storage] = await Promise.all([
   FakeTurnstile.start(),
   startStorage(),
 ]);
-await DBOS.migrate(stores.ownerDatabaseUrl, { schemaName: 'dbos', applicationRole: 'kataar_app' });
 
 // Kataar says yes to every organizer at once, or Explore would be empty. `unchecked-` is for tests about that yes
 const owner = new Pool({ connectionString: stores.ownerDatabaseUrl });
