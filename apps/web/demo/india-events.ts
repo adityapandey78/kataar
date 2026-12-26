@@ -1151,23 +1151,67 @@ export const ORGANIZERS = [
     slug: 'white-wall',
     category: 'exhibition',
   },
+  { person: 'Tanvi Kulkarni', name: 'Third Encore', slug: 'third-encore', category: 'music' },
+  { person: 'Joel Dsouza', name: 'Sur and Steel', slug: 'sur-and-steel', category: 'music' },
+  { person: 'Rhea Kapoor', name: 'Blue Hour Club', slug: 'blue-hour', category: 'nightlife' },
+  { person: 'Aman Bedi', name: 'Last Metro Home', slug: 'last-metro', category: 'nightlife' },
+  { person: 'Swati Joshi', name: 'Mic Check Mandali', slug: 'mic-check', category: 'comedy' },
+  { person: 'Deepak Nair', name: 'Half a Joke', slug: 'half-a-joke', category: 'comedy' },
+  { person: 'Irfan Baig', name: 'Green Room People', slug: 'green-room', category: 'theatre' },
+  { person: 'Lata Deshmukh', name: 'Small Stage Trust', slug: 'small-stage', category: 'theatre' },
+  { person: 'Priya Mohanty', name: 'Eight Counts', slug: 'eight-counts', category: 'dance' },
+  { person: 'Rukmini Das', name: 'Red Alta Studio', slug: 'red-alta', category: 'dance' },
+  {
+    person: 'Sunil Chauhan',
+    name: 'Sunday League Works',
+    slug: 'sunday-league',
+    category: 'sports',
+  },
+  { person: 'Megha Reddy', name: 'Extra Time Events', slug: 'extra-time', category: 'sports' },
+  { person: 'Aarav Thapa', name: 'Muddy Boots Walks', slug: 'muddy-boots', category: 'outdoors' },
+  {
+    person: 'Nandini Gowda',
+    name: 'Ridge and River',
+    slug: 'ridge-and-river',
+    category: 'outdoors',
+  },
+  {
+    person: 'Pooja Trivedi',
+    name: 'Nine Nights Company',
+    slug: 'nine-nights',
+    category: 'festival',
+  },
+  { person: 'George Kurian', name: 'Big Field Fairs', slug: 'big-field', category: 'festival' },
+  { person: 'Sana Ansari', name: 'Clay and Paper', slug: 'clay-and-paper', category: 'workshop' },
+  { person: 'Varun Bhatt', name: 'Learn by Lunch', slug: 'learn-by-lunch', category: 'workshop' },
+  { person: 'Chitra Menon', name: 'Second Helping', slug: 'second-helping', category: 'food' },
+  { person: 'Omkar Patil', name: 'Salt and Smoke', slug: 'salt-and-smoke', category: 'food' },
+  { person: 'Leena Mathew', name: 'The Listening Room', slug: 'listening-room', category: 'talk' },
+  { person: 'Kunal Sinha', name: 'Good Question', slug: 'good-question', category: 'talk' },
+  {
+    person: 'Radhika Bose',
+    name: 'Slow Light Gallery',
+    slug: 'slow-light',
+    category: 'exhibition',
+  },
+  { person: 'Yusuf Khan', name: 'Hall Number Four', slug: 'hall-four', category: 'exhibition' },
 ] as const;
 
-/** Every state, the big cities more often. Some are written the old way or are suburbs, as organizers write them. */
+/** Every state, the big cities more often, and four of them often enough for every section of Explore. Some are written the old way or are suburbs, as organizers write them. */
 export const CITIES: Record<string, number> = {
-  Mumbai: 9,
+  Mumbai: 22,
   Thane: 2,
   'Navi Mumbai': 2,
-  Delhi: 7,
+  Delhi: 18,
   'New Delhi': 2,
   Gurugram: 3,
   Noida: 2,
-  Bengaluru: 8,
+  Bengaluru: 19,
   Bangalore: 1,
   Hyderabad: 6,
   Chennai: 6,
   Kolkata: 6,
-  Pune: 6,
+  Pune: 19,
   Ahmedabad: 5,
   Jaipur: 3,
   Udaipur: 2,
@@ -1235,6 +1279,9 @@ export const CITIES: Record<string, number> = {
   Puducherry: 2,
   'Port Blair': 1,
 };
+
+/** Explore shows its sections there only with events that have a poster. */
+export const LARGE_CITIES = Object.keys(CITIES).filter((city) => CITIES[city]! > 10);
 
 const GROUNDS = [
   'Neem Court',

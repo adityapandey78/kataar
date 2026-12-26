@@ -40,6 +40,17 @@ export const rowsOf = (count: number, seats: number, grow = 0) =>
     seats: seats + i * grow,
   }));
 
+/** A place on a circle whose front is at the stage. */
+export const around = (radius: number, rotation: number) => {
+  const angle = (rotation * Math.PI) / 180;
+  return {
+    x: -Math.sin(angle) * radius,
+    y: Math.cos(angle) * radius - 28,
+    rotation,
+    curveRadius: radius,
+  };
+};
+
 const playhouse: Venue = {
   stage: { label: 'Stage', shape: 'rectangle', x: 0, y: -4, width: 26, depth: 5 },
   sections: [
@@ -58,17 +69,6 @@ const playhouse: Venue = {
       placement: around(50, rotation),
     })),
   ],
-};
-
-/** A place on a circle whose front is at the stage. */
-export const around = (radius: number, rotation: number) => {
-  const angle = (rotation * Math.PI) / 180;
-  return {
-    x: -Math.sin(angle) * radius,
-    y: Math.cos(angle) * radius - 28,
-    rotation,
-    curveRadius: radius,
-  };
 };
 
 const club: Venue = {
