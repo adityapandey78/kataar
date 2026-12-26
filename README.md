@@ -3,6 +3,9 @@
 Ticketing SaaS for high-demand on-sales. Organizers sell, buyers get a fair shot, nothing oversells, nothing crashes.
 Product and build plan: [PLAN.md](PLAN.md).
 
+New here? [The guide](docs/guide/README.md) explains the whole project in simple words: how it started, how it is built, every feature, every file.
+The same as a page: [the owner's artifact](https://claude.ai/artifact/5ujqjYNXHt9kvvS2N7CAM2) (private), or [docs/guide/index.html](docs/guide/index.html), downloaded and opened in a browser.
+
 ## Run it locally
 
 Needs Node 24 (`nvm use`), Docker, and pnpm via corepack (`corepack enable pnpm`).
