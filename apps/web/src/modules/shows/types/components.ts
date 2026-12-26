@@ -1,4 +1,4 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import type { Dispatch, ReactNode, Ref, RefObject, SetStateAction } from 'react';
 import type {
   BatchChange,
   EventCategory,
@@ -12,27 +12,31 @@ import type {
   LISTING_POINT,
   ListingPoint,
   Picture,
+  Placement,
   Preferences,
   RoomFigures,
   ShownVideo,
-  TicketBatch,
   Video,
   Visit,
 } from '@kataar/shared';
 import type { ListedEvent } from '@/common/types/event';
-import type { Camera, Point, Says } from '@/common/types/helpers';
+import type { ActionMessages, Camera, View } from '@/common/types/helpers';
 import type { FileUpload } from '@/common/types/hooks';
 import type { Sales, Show } from '@/common/types/services';
-import type { BatchMoment, MAP_GESTURE } from '@/modules/shows/constants/form';
-import type { Step } from '@/modules/shows/helpers/event-form';
+import type { FormMoment } from '@/modules/shows/constants/form';
+import type { Step } from '@/modules/shows/constants/wizard-step';
+import type { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
 import type { PictureUploads } from '@/modules/shows/hooks/use-picture-upload';
-import type { useWhichDates } from '@/modules/shows/hooks/use-which-dates';
-import type { askGreeting, changeGreeting } from '@/modules/shows/services/videos-api';
+import type { useSeriesScope } from '@/modules/shows/hooks/use-series-scope';
+import type { useShowData } from '@/modules/shows/hooks/use-show-data';
+import type { useVenueDraft } from '@/modules/shows/hooks/use-venue-draft';
+import type { useWizardForm } from '@/modules/shows/hooks/use-wizard-form';
+import type { changeGreeting, createGreetingLink } from '@/modules/shows/services/videos-api';
 import type {
+  Batch,
   BatchRow,
+  BuyerRules,
   ChangedBatch,
-  Concerned,
-  Dates,
   DatesForm,
   DateTimes,
   DrawnSection,
@@ -44,16 +48,20 @@ import type {
   MapDrawing,
   PeopleForm,
   PeopleKind,
+  PeopleToNotify,
   PersonForm,
   PlaceForm,
-  Rules,
   RulesForm,
+  SaveOutcome,
   SectionForm,
+  SeriesDates,
+  TicketRow,
   TimesForm,
   TypeForm,
   VenueForm,
   VisitForm,
 } from '@/modules/shows/types/helpers';
+import type { EventWizardProps } from '@/modules/shows/types/pages';
 import type {
   GreetingRow,
   NewDate,
@@ -65,6 +73,55 @@ import type {
 } from '@/modules/shows/types/services';
 import type { StepProps } from '@/modules/shows/types/shows';
 
+export interface OpenInlineForm {
+  formRef: RefObject<HTMLFormElement | null>;
+  closeForm(): void;
+}
+
+export interface EditablePanelProps {
+  title: string;
+  what: string;
+  mayChange: boolean;
+  openRequestCount?: number;
+  renderForm(inlineForm: OpenInlineForm): ReactNode;
+  children: ReactNode;
+}
+
+export interface ChangeButtonProps {
+  ref: Ref<HTMLButtonElement>;
+  what: string;
+  onClick(): void;
+}
+
+export interface SaveOrCancelProps {
+  busy: boolean;
+  disabled?: boolean;
+  describedBy?: string;
+  onCancel(): void;
+}
+
+export interface InlineFormProps extends SaveOrCancelProps {
+  formRef: OpenInlineForm['formRef'];
+  className?: string;
+  error?: string | null;
+  onSave(): void;
+  children: ReactNode;
+}
+
+export interface SavingFormProps<Answer> extends Omit<
+  InlineFormProps,
+  'busy' | 'error' | 'onSave' | 'onCancel'
+> {
+  messages: ActionMessages<Answer>;
+  save(): Promise<Answer>;
+  closeForm(): void;
+}
+
+export interface LeaveDialogProps {
+  guard: Pick<ReturnType<typeof useLeaveGuard>, 'isAsking' | 'leave' | 'stay'>;
+  body: string;
+}
+
 export interface AboutFieldProps {
   value: string;
   error?: string | null;
@@ -73,72 +130,76 @@ export interface AboutFieldProps {
 }
 
 export interface AboutPanelProps {
-  /** The event's name. */
   name: string;
   text: string | null;
   mayChange: boolean;
-  /** Grows when something else on the page asks for the form. */
-  asked?: number;
+  openRequestCount?: number;
   onSave(words: string): Promise<unknown>;
 }
 
 export interface BatchFieldsProps {
   label: string;
   rows: BatchRow[];
-  /** The price of the ticket, as typed, which is that of the last batch. */
   lastPrice: string;
   /** By row and field, as in "2.price". */
   errors: Record<string, string>;
   leaveField(field: string): void;
   onChange(edit: (rows: BatchRow[]) => BatchRow[]): void;
-  /** The event's own day, the last one possible. */
   latest: string | null;
   hourCycle: HourCycle;
   /** On an event that is on sale, what of each row can still change. Left out: all of all. Rows come and go only behind those that stay. */
-  changes?: BatchChange[];
+  allowedChanges?: BatchChange[];
 }
 
-export interface RowProps extends Pick<BatchFieldsProps, 'lastPrice' | 'latest' | 'hourCycle'> {
+export interface BatchRowProps extends Pick<
+  BatchFieldsProps,
+  'lastPrice' | 'latest' | 'hourCycle'
+> {
   row: BatchRow;
-  /** Undefined for the first one. */
-  before: BatchRow | undefined;
+  previousRow: BatchRow | undefined;
   isLast: boolean;
-  /** Of one that somebody has tickets of, the name and the price are read, not typed. */
-  mayChange: BatchChange;
-  /** Of all rows. */
-  errors: Record<string, string>;
+  allowedChange: BatchChange;
+  /** Of this row, by field. */
+  errors: Errors;
   onChange(part: Partial<BatchRow>): void;
   leaveField(field: string): void;
-  /** Left out for one that has to stay. */
   onRemove?(): void;
 }
 
-export interface MomentProps extends Pick<
-  RowProps,
-  'row' | 'latest' | 'hourCycle' | 'onChange' | 'leaveField'
-> {
-  day: string;
-  time: string;
-  of: BatchMoment;
-  error(field: string): string | undefined;
+export interface DayAndTimeFieldsProps {
+  /** The space around and between them. */
+  className: string;
+  dayLabel: string;
+  timeLabel: string;
+  moment: FormMoment;
+  form: { [Field in `${FormMoment}${'Date' | 'Time'}`]?: string | null };
+  errors: Errors;
+  /** The last day that can be chosen. */
+  latest: string | null;
+  hourCycle: HourCycle;
+  change(part: { [Field in `${FormMoment}${'Date' | 'Time'}`]?: string }): void;
+  leaveField(field: string): void;
+}
+
+export interface PriceFieldProps {
+  label?: string;
+  value: string;
+  error?: string;
+  onChange(price: string): void;
+  onBlur?(): void;
 }
 
 export type BatchSales = Sales['batches'][number];
-
-export type Batch = Json<TicketBatch>;
 
 export interface BatchesPanelProps {
   sales: Sales;
   mayChange: boolean;
   hourCycle: HourCycle;
-  /** `seen`: as they were when the form was opened. */
-  onSave(ticketType: string, seen: Batch[], batches: ChangedBatch[]): Promise<unknown>;
+  onSave(ticketType: string, batchesWhenOpened: Batch[], batches: ChangedBatch[]): Promise<unknown>;
 }
 
-export interface TypedBatches {
-  rows: BatchRow[];
-  lastPrice: string;
-  seen: BatchSales[];
+export interface ChangeBatchesFormProps extends BatchesPanelProps, OpenInlineForm {
+  batches: BatchSales[];
 }
 
 export interface SeriesFieldsProps {
@@ -164,27 +225,23 @@ export interface DatePanelProps {
   now: number;
   hourCycle: HourCycle;
   keepsBatches: boolean;
-  /** Whom a new date concerns, right before they are asked. */
-  onAsk(): Promise<Concerned>;
+  onAsk(): Promise<PeopleToNotify>;
   onMove(to: NewDate): Promise<unknown>;
 }
 
 export interface DatesPanelProps {
-  /** The date whose page it is. */
   show: Show;
   doorsAt: string | null;
   /** Null for an event with one date, and until they are here. */
-  dates: Dates | null;
+  dates: SeriesDates | null;
   now: string;
   mayChange: boolean;
   hourCycle: HourCycle;
   onAdd(dates: DateTimes[]): Promise<unknown>;
-  /** Puts every draft among the coming dates on sale. */
   onPublish(draftId: string): Promise<unknown>;
 }
 
 export interface ExplorePanelProps {
-  /** The event's name. */
   name: string;
   event: { type: EventType | null; category: EventCategory; suggestedType: string | null } & Pick<
     Visit,
@@ -201,38 +258,63 @@ export interface ExplorePanelProps {
   onSave(onExplore: boolean): Promise<unknown>;
 }
 
-/** Where a point is put right: on another page, or by opening its form on this one. */
-export type Way = { href: string; newTab?: boolean } | { press(): void };
+export type FixTarget = { href: string; newTab?: boolean } | { press(): void };
 
 export interface ListingCheckProps {
   listing: Listing;
-  /** As buyers will see it. */
   card: ListedEvent;
   now: string;
   hourCycle: HourCycle;
-  /** One below the heading it stands under. */
   as?: 'h2' | 'h3';
-  wayTo(point: Exclude<ListingPoint, typeof LISTING_POINT.END>): Way;
+  getFixTarget(point: Exclude<ListingPoint, typeof LISTING_POINT.END>): FixTarget;
   /** Buyers read it already, so an end is said once and then stays. */
   isFinal?: boolean;
   /** By the clock at the venue, or null when our guess is right. */
   onEnd(time: string | null): Promise<unknown>;
   onAllAges(): Promise<unknown>;
-  /** Left out where nothing is saved yet. */
-  says?: { end: Says; allAges: Says };
+  messages?: { end: ActionMessages; allAges: ActionMessages };
+}
+
+export interface MissingPointsProps extends Omit<ListingCheckProps, 'card' | 'now' | 'as'> {
+  ref: Ref<HTMLUListElement>;
+  missing: ListingPoint[];
+  onAnswered(): void;
+}
+
+export interface AllAgesButtonProps {
+  messages: ActionMessages | undefined;
+  onPress(): Promise<unknown>;
+  onAnswered(): void;
+}
+
+export interface EndTimePointProps extends Pick<
+  ListingCheckProps,
+  'listing' | 'hourCycle' | 'onEnd'
+> {
+  messages: ActionMessages | undefined;
+  isFinal: boolean;
+  onAnswered(): void;
+}
+
+export interface EndTimeFormProps extends Pick<
+  EndTimePointProps,
+  'listing' | 'hourCycle' | 'isFinal'
+> {
+  formRef: OpenInlineForm['formRef'];
+  busy: boolean;
+  onSave(time: string): void;
+  onCancel(): void;
 }
 
 export type OpeningForm = Pick<EventForm, 'opensLater' | 'opensDate' | 'opensTime' | 'waitingRoom'>;
 
 export interface OpeningFieldsProps extends Pick<StepProps, 'errors' | 'change' | 'leaveField'> {
   form: OpeningForm;
-  /** The event's own day, the last one possible. */
   latest: string | null;
   hourCycle: HourCycle;
 }
 
 export interface OpeningPanelProps {
-  /** The event's name. */
   name: string;
   opensAt: string;
   startsAt: string;
@@ -249,33 +331,28 @@ export interface OpeningPanelProps {
 
 export interface PosterFieldProps {
   label?: string;
-  /** Left out: what a poster has to be like. */
   hint?: string;
-  /** What the poster is drawn from without a picture. */
   seed: string;
-  /** Left out: nothing is printed on the drawing. */
   name?: string;
   picture: Picture | null;
   upload: FileUpload;
-  onTakeAway(): void;
+  onRemove(): void;
 }
 
 export interface PeopleFieldsProps {
   people: PeopleForm;
-  /** By the key of an entry. */
   pictures: PictureUploads;
   errors: Errors;
-  /** Takes a function, because "Undo" comes back to what was typed meanwhile. */
-  onChange(change: (now: PeopleForm) => PeopleForm): void;
+  /** From what the form is by then: Undo comes after more has been typed. */
+  onChange(change: (current: PeopleForm) => PeopleForm): void;
   leaveField?(field: string): void;
 }
 
-export interface PersonProps extends Pick<PeopleFieldsProps, 'errors' | 'leaveField'> {
+export interface PersonFieldsProps extends Pick<PeopleFieldsProps, 'errors' | 'leaveField'> {
   kind: PeopleKind;
   person: PersonForm;
-  /** The name, or a number until there is one. */
-  called: string;
-  place: number;
+  personLabel: string;
+  index: number;
   isLast: boolean;
   upload: FileUpload;
   onChange(part: Partial<PersonForm>): void;
@@ -283,25 +360,23 @@ export interface PersonProps extends Pick<PeopleFieldsProps, 'errors' | 'leaveFi
   onRemove(): void;
 }
 
-export interface Named {
+export interface NamedPerson {
   name: string;
   role: string | null;
 }
 
 export interface PeoplePanelProps {
-  /** The event's name. */
   name: string;
   event: Json<EventPeople>;
   mayChange: boolean;
-  /** `seen`: the lists as they were when somebody began to change them. The page asks again meanwhile. */
-  onSave(people: PeopleForm, seen: Json<EventPeople>): Promise<unknown>;
+  /** The page asks again meanwhile, so it also gets the lists as they were when the form was opened. */
+  onSave(people: PeopleForm, eventWhenOpened: Json<EventPeople>): Promise<unknown>;
 }
 
 export interface PosterPanelProps {
   event: { id: string; name: string; poster: Picture | null };
   mayChange: boolean;
-  /** Grows when something else on the page asks for the form. */
-  asked?: number;
+  openRequestCount?: number;
   onSave(picture: Picture | null): Promise<unknown>;
 }
 
@@ -320,19 +395,16 @@ export interface RulesFieldsProps {
 }
 
 export interface RulesPanelProps {
-  /** The event's name. */
   name: string;
-  event: Rules;
+  event: BuyerRules;
   mayChange: boolean;
-  /** Grows when something else on the page asks for the form. */
-  asked?: number;
+  openRequestCount?: number;
   onSave(rules: RulesForm): Promise<unknown>;
 }
 
 export interface SalesSwitchProps {
   show: Show;
-  /** Finds out which dates of a series it is for. */
-  change: ReturnType<typeof useWhichDates>['ask'];
+  change: ReturnType<typeof useSeriesScope>['ask'];
   onChanged(): Promise<unknown>;
 }
 
@@ -344,17 +416,14 @@ export interface TypeFieldsProps {
 }
 
 export interface TypePanelProps {
-  /** The event's name. */
   name: string;
   event: { type: EventType | null; category: EventCategory; suggestedType: string | null };
   mayChange: boolean;
-  /** Grows when something else on the page asks for the form. */
-  asked?: number;
+  openRequestCount?: number;
   onSave(kind: KindBody): Promise<unknown>;
 }
 
 export interface VisitFieldsProps {
-  /** What the event is, because each type has questions of its own. */
   event: EventKind;
   form: VisitForm;
   errors: Errors;
@@ -362,40 +431,35 @@ export interface VisitFieldsProps {
   leaveField?(field: string): void;
 }
 
-export interface OptionProps<Value extends string> {
+export interface OptionQuestionProps<Value extends string> {
   legend: string;
   hint?: ReactNode;
   options: readonly Value[];
-  /** Null: none yet. */
   value: Value | null;
-  words: Readonly<Record<Value, { name: string; means: string }>>;
+  texts: Readonly<Record<Value, { name: string; means: string }>>;
   onChange(value: Value): void;
 }
 
 export interface VisitPanelProps {
-  /** The event's name. */
   name: string;
   event: EventKind & Visit;
   mayChange: boolean;
-  /** Grows when something else on the page asks for the form. */
-  asked?: number;
+  openRequestCount?: number;
   onSave(visit: Partial<Visit>): Promise<unknown>;
 }
 
-export type Change = Parameters<typeof changeGreeting>[1];
+type GreetingChange = Parameters<typeof changeGreeting>[1];
 
 export interface GreetingsPanelProps {
   greetings: GreetingRow[];
-  /** Of the event. Only they can be asked. */
   performers: Sales['performers'];
   inSeries: boolean;
-  /** Not once the event is over. */
   mayAsk: boolean;
   /** Not once it is cancelled. Taking one away stays possible. */
   mayChange: boolean;
   preferences: Preferences;
-  onAsk(performerId: string): ReturnType<typeof askGreeting>;
-  onChange(id: string, change: Change): Promise<unknown>;
+  onAsk(performerId: string): ReturnType<typeof createGreetingLink>;
+  onChange(id: string, change: GreetingChange): Promise<unknown>;
   onRemove(id: string): Promise<unknown>;
 }
 
@@ -404,7 +468,7 @@ export interface GreetingProps extends Pick<
   'inSeries' | 'mayChange' | 'preferences'
 > {
   greeting: GreetingRow;
-  onChange(change: Change): Promise<unknown>;
+  onChange(change: GreetingChange): Promise<unknown>;
   onRemove(): Promise<unknown>;
 }
 
@@ -418,7 +482,6 @@ export interface VideoFieldProps {
 export interface VideoPanelProps {
   event: { id: string; name: string; video: Json<ShownVideo> | null };
   mayChange: boolean;
-  /** Answers for which dates it was saved. */
   onSave(change: VideoChange): Promise<WhichDates>;
   /** For this date only. */
   onPutBack(before: VideoChange): Promise<unknown>;
@@ -426,14 +489,11 @@ export interface VideoPanelProps {
 
 export interface DetailsStepProps extends StepProps {
   form: EventForm;
-  /** What the poster is drawn from without a picture. */
   seed: string;
-  upload: FileUpload;
-  film: FileUpload;
-  /** `PeopleFields` */
+  posterUpload: FileUpload;
+  videoUpload: FileUpload;
   people: ReactNode;
   hourCycle: HourCycle;
-  /** It is part of a series already. */
   inSeries: boolean;
   isPass: boolean;
 }
@@ -452,7 +512,7 @@ export interface NewVenueProps {
   onCancel: (() => void) | null;
 }
 
-export interface SectionProps {
+export interface SectionFieldsProps {
   section: SectionForm;
   number: number;
   errors: Errors;
@@ -466,17 +526,13 @@ export interface ReviewStepProps {
   isPass: boolean;
   venue: Venue;
   seed: string;
-  /** Said under the poster. */
-  note: ReactNode;
-  /** What its listing still misses. */
-  check: ReactNode;
-  onChange(step: Step): void;
+  posterNote: ReactNode;
+  listingCheck: ReactNode;
+  onStep(step: Step): void;
 }
 
 export interface TicketBatchesProps {
-  /** What buyers will call it. */
-  ticket: string;
-  /** As typed above, for the last batch. */
+  ticketName: string;
   lastPrice: string;
   /** Undefined: it sells at one price. */
   rows: BatchRow[] | undefined;
@@ -496,21 +552,43 @@ export interface TicketsStepProps extends StepProps {
   hourCycle: HourCycle;
 }
 
+export interface SectionTicketProps extends TicketsStepProps {
+  row: TicketRow;
+  hasBatches: boolean;
+  onUsePriceForAll?(): void;
+}
+
+export interface PlaceLimitProps {
+  sectionName: string;
+  maxPlaces: number;
+  /** Undefined: all places are sold. */
+  value: string | undefined;
+  error?: string;
+  onChange(places: string): void;
+  onBlur(): void;
+}
+
+export interface StepperProps {
+  label: string;
+  /** Null: no limit, and nothing to count. */
+  value: number | null;
+  min: number;
+  onChange(value: number): void;
+}
+
 export interface VenueStepProps {
-  /** Undefined while they load. */
   venues: Venue[] | undefined;
   loadError: string | null;
   onRetry(): unknown;
-  chosen: string | null;
+  chosenVenueId: string | null;
   error: string | undefined;
   onChoose(venueId: string): void;
   onAdd(): void;
-  /** The form for a new venue. While it is open it stands in place of the list. */
-  adding: ReactNode;
+  newVenueForm: ReactNode;
 }
 
-export interface Editing {
-  chosen: string | null;
+export interface MapEditing {
+  chosenPart: string;
   onChoose(part: string): void;
   onDrag(drawing: MapDrawing | null): void;
   onChange(drawing: MapDrawing, what: string): void;
@@ -519,27 +597,33 @@ export interface Editing {
 export interface MapCanvasProps {
   sections: DrawnSection[];
   drawing: MapDrawing;
-  /** Without what is being dragged, so that the map stands still under it. */
-  settled: MapDrawing;
+  settledDrawing: MapDrawing;
   /** Null: only to look at. */
-  editing: Editing | null;
+  editing: MapEditing | null;
 }
 
-export type Gesture = { from: Point; moved: boolean } & (
-  | { kind: typeof MAP_GESTURE.MOVE; part: string; offset: Point }
-  | { kind: typeof MAP_GESTURE.TURN; section: DrawnSection; middle: Point }
-  | { kind: typeof MAP_GESTURE.LOOK; camera: Camera }
-);
+export interface MapNamesProps extends Pick<MapCanvasProps, 'sections' | 'drawing'> {
+  chosenPart: string | null;
+  camera: Camera;
+  view: View;
+}
+
+export interface TurnHandleProps {
+  placement: Placement;
+  camera: Camera;
+  view: View;
+  isTurning: boolean;
+}
 
 export interface MapFieldsProps {
   sections: DrawnSection[];
   drawing: MapDrawing;
-  chosen: string;
+  chosenPart: string;
   onChoose(part: string): void;
   onChange(drawing: MapDrawing, what: string): void;
 }
 
-export interface NumberProps {
+export interface NumberFieldProps {
   label: string;
   value: number;
   min: number;
@@ -551,8 +635,7 @@ export interface NumberProps {
 
 export interface PointFieldProps {
   label: string;
-  /** Whose point it is: "Gate 4". */
-  of: string;
+  placeName: string;
   value: string;
   hint?: string;
   error?: string;
@@ -565,22 +648,72 @@ export interface PlacePanelProps {
   onSave(form: PlaceForm): Promise<unknown>;
 }
 
-export interface ChangeProps extends Omit<PlacePanelProps, 'mayChange'> {
-  ref: React.Ref<HTMLFormElement>;
-  form: PlaceForm;
-  onChange(form: PlaceForm): void;
-  onStop(): void;
-}
-
-export interface GateProps {
+export interface GateFieldsProps {
   gate: GateForm;
   number: number;
   errors: Errors;
-  /** How many kilometres from the venue, when that is too far. */
-  away: number | undefined;
+  /** From the venue. Undefined while it is not too far. */
+  kilometresAway: number | undefined;
   form: PlaceForm;
   sections: VenueWithMap['sections'];
   onChange(part: Partial<GateForm>): void;
-  onSections(gateOf: PlaceForm['gateOf']): void;
+  onSectionsChange(gateBySection: PlaceForm['gateBySection']): void;
   onRemove(): void;
+}
+
+export interface WizardStepProps
+  extends
+    Pick<EventWizardProps, 'note'>,
+    Required<Pick<EventWizardProps, 'venuesError' | 'onRetryVenues'>>,
+    Omit<StepProps, 'change'> {
+  step: Step;
+  wizard: ReturnType<typeof useWizardForm>;
+  venueDraft: ReturnType<typeof useVenueDraft>;
+  seed: string;
+  isPass: boolean;
+  inSeries: boolean;
+  posterNote: ReactNode;
+  now: number;
+  onStep(step: Step): void;
+}
+
+export type VenueChoiceProps = Pick<
+  WizardStepProps,
+  'wizard' | 'venueDraft' | 'venuesError' | 'onRetryVenues' | 'errors'
+>;
+
+export interface WizardButtonsProps {
+  step: Step;
+  isNew: boolean;
+  /** So many coming dates of its series are draftCount, this one included. */
+  draftCount: number;
+  isUploading: boolean;
+  isSaving: boolean;
+  isAskingToPublish: boolean;
+  onStep(step: Step): void;
+  onContinue(): void;
+  onSave(): void;
+  onPublish(): void;
+}
+
+export interface ShowPanelsProps {
+  sales: Sales;
+  data: ReturnType<typeof useShowData>;
+}
+
+export interface ShowDetailPanelsProps extends ShowPanelsProps {
+  openRequestCounts: Partial<Record<ListingPoint, number>>;
+}
+
+export interface ShowNoticesProps {
+  sales: Sales;
+  error: string | null;
+  onRetry(): unknown;
+  saveOutcome: SaveOutcome | null;
+}
+
+export interface DraftHeadlineProps {
+  sales: Sales;
+  draftCount: number;
+  onPublished(): Promise<void>;
 }

@@ -6,7 +6,7 @@ import { Panel } from '@/common/components/panel';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
-import { saved } from '@/modules/settings/helpers/says';
+import { saveMessages } from '@/modules/settings/helpers/settings-messages';
 import { savePreferences } from '@/modules/settings/services/settings-api';
 
 const THEME_NAMES: Record<Theme, string> = {
@@ -37,7 +37,7 @@ export const PreferencesPage = () => {
   const save = () => savePreferences({ theme, hourCycle, timezone }).then(reload);
   return (
     <Panel title="How it looks to you">
-      <SettingsForm button="Save" says={saved('your preferences')} onSave={save}>
+      <SettingsForm buttonLabel="Save" messages={saveMessages('your preferences')} onSave={save}>
         <Select
           label="Theme"
           value={theme}

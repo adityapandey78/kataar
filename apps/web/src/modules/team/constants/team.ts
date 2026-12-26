@@ -1,8 +1,7 @@
 import type { ValueOf } from '@kataar/shared';
 
-/** Why somebody's role is not what the page said. */
-export const ROLE_OVERTAKEN = {
+export const ROLE_CONFLICT = {
   GONE: 'gone',
   ELSEWHERE: 'elsewhere',
 } as const;
-export type RoleOvertaken = ValueOf<typeof ROLE_OVERTAKEN>;
+export type RoleConflict = ValueOf<typeof ROLE_CONFLICT>;

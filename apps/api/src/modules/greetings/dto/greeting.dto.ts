@@ -3,17 +3,15 @@ import { MAX_VIDEO_WORDS } from '@kataar/shared';
 import { Trim } from '@/common/validation/trim.js';
 
 export class AskGreetingDto {
-  /** The `id` of one of the event's `performers`. Whoever leaves that list takes the greeting along. */
+  /** Whoever leaves that list takes the greeting along. */
   @IsUUID('all')
   performerId!: string;
 }
 
 export class ChangeGreetingDto {
-  /** Whether buyers see it. */
   @IsBoolean()
   shown!: boolean;
 
-  /** On every date of the series. On an event with one date it changes nothing. */
   @IsBoolean()
   onAllDates!: boolean;
 

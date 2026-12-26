@@ -44,25 +44,29 @@ common/                shared by several modules
     aria/              what they are made of. The only place that may import React Aria
   constants/ helpers/ hooks/ services/ types/
 modules/<area>/        landing, explore, store, event, greeting, checkout, tickets, auth, dashboard, shows, orders, money, team, settings, docs
-  pages/               one per route: owns data, session, timers and navigation
-  components/          what it looks like; no fetching
+  pages/               one per route, and reads like a list of its parts: which data, which parts, where to go next
+  components/          what it looks like. Only a panel that stands for itself loads what nobody else on the page shows
   helpers/             plain functions
-  hooks/ services/     state shared by components; calls to the API, to Razorpay and to Cloudflare
+  hooks/               one job each, named after it: load, hold, pay, wait, count down (`use-hold-tickets`, `use-room-polling`)
+  services/            calls to the API, to Razorpay and to Cloudflare
   constants/           the fixed words and numbers of this area
   types/               its types, in one file for each folder that uses them
 ```
 
-What a page asks for in the browser goes through `useAnswer`, and a list with a cursor through `useList` and `LongList`. Both take a **question**: its key and its request, side by side in a `services` file
+What a page asks for in the browser goes through `useApiQuery`, and a list with a cursor through `useApiList` and `LongList`. Both take a **question**: its key and its request, side by side in a `services` file
 (`common/services` when two modules ask it). So two pages that ask the same share one answer, and nobody writes a key twice. Inside the dashboard the hooks put the person and the organization in front of
 every key; what belongs to a buyer begins with `{ person: email }`; what everybody may read begins with a word. TanStack Query keeps the answers in the memory of the tab and nowhere else, and only
-`use-answer.ts`, `use-list.ts` and `memory.tsx` may import it (`.oxlintrc.json`). The rules behind it are in `docs/decisions/phase-5.5.md`, D7.
+`use-api-query.ts`, `use-api-list.ts` and `query-provider.tsx` may import it (`.oxlintrc.json`). The rules behind it are in `docs/decisions/phase-5.5.md`, D7.
+
+A `services` file calls the API with `api.get`, `api.post`, `api.put`, `api.patch` and `api.delete` from `common/services/api.ts`, which is axios with our rules in one place. A call gives the answer itself, or
+throws an `ApiError` (the API said no, with its `code`) or a `NetworkError` (no answer came). Every failure is written to the console once, by `logFailure` (`docs/decisions/phase-5.5.md`, D28).
 
 A change goes through `useAction`, which afterwards forgets every remembered answer that belongs to somebody and is not on screen; "Undo" in a toast does the same. What is on screen is asked for again with
-`reload`. An answer that is copied into a form is asked for with `fresh`, so it never comes out of memory. When the API answers that somebody is signed out or may not see something, `memory.tsx` forgets
+`reload`. An answer that is copied into a form is asked for with `skipCache`, so it never comes out of memory. When the API answers that somebody is signed out or may not see something, `query-provider.tsx` forgets
 everything of theirs and the page asks again who they are. The live seats, the waiting room and the checkout's own questions about a payment keep their own connections.
 
-What the site says after an operation is a function in the module's `helpers/says.ts`, given to `useAction` or `ConfirmButton`. A page never makes a toast's
-words itself. `common/helpers/operation.ts` decides between done, refused and "we could not tell". An action that leads to another page goes there in `leave`, so that its button
+What the site says after an operation is a function in the module's `helpers/<module>-messages.ts`, given to `useAction` or `ConfirmButton`. A page never makes a toast's
+words itself. `common/helpers/announce-result.ts` decides between done, refused and "we could not tell". An action that leads to another page goes there in `navigate`, so that its button
 stays busy until that page is there.
 
 Stories for Storybook (`*.stories.tsx`) stand beside the component they show. What shows several parts of the site at once, and code that

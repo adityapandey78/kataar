@@ -1,9 +1,8 @@
 import { JSON_TYPE } from '@/modules/docs/constants/openapi';
 import type { ApiDocument, Schema } from '@/modules/docs/types/docs';
-import type { Call, FieldLine } from '@/modules/docs/types/helpers';
+import type { ApiCall, FieldInfo } from '@/modules/docs/types/helpers';
 
-/** The calls under what they are about, in the order the API lists them. */
-export const groupCalls = ({ paths }: ApiDocument): [string, Call[]][] => {
+export const groupCalls = ({ paths }: ApiDocument): [string, ApiCall[]][] => {
   const calls = Object.entries(paths).flatMap(([path, methods]) =>
     Object.entries(methods).map(([method, operation]) => ({
       ...operation,
@@ -14,37 +13,37 @@ export const groupCalls = ({ paths }: ApiDocument): [string, Call[]][] => {
   return [...Map.groupBy(calls, ({ operationId }) => operationId.split('.')[0]!)];
 };
 
-/** For the address of a call on the page. */
-export const anchorOf = (operationId: string): string => operationId.replace('.', '-');
+export const getCallAnchor = (operationId: string): string => operationId.replace('.', '-');
 
-export const schemaIn = (content: Record<string, { schema: Schema }> | undefined): Schema | null =>
-  Object.values(content ?? {})[0]?.schema ?? null;
+export const getFirstSchema = (
+  content: Record<string, { schema: Schema }> | undefined,
+): Schema | null => Object.values(content ?? {})[0]?.schema ?? null;
 
-/** The fields of an object, also of one behind a name, a list or "or null". */
-export const fieldLines = (schema: Schema, named: Record<string, Schema>): FieldLine[] => {
-  const { properties = {}, required = [] } = objectIn(schema, named);
+export const listFields = (schema: Schema, schemas: Record<string, Schema>): FieldInfo[] => {
+  const { properties = {}, required = [] } = findObject(schema, schemas);
   return Object.entries(properties).map(([name, field]) => ({
     name,
-    type: typeInWords(field, named),
+    type: describeType(field, schemas),
     required: required.includes(name),
     ...(field.description && { description: field.description }),
-    inside: fieldLines(field, named),
+    nestedFields: listFields(field, schemas),
   }));
 };
 
-const objectIn = (schema: Schema, named: Record<string, Schema>): Schema => {
-  const whole = resolve(schema, named);
-  if (whole.items) {
-    return objectIn(whole.items, named);
+const findObject = (schema: Schema, schemas: Record<string, Schema>): Schema => {
+  const target = followRef(schema, schemas);
+  if (target.items) {
+    return findObject(target.items, schemas);
   }
-  const [only, ...others] = whole.anyOf?.filter(({ type }) => type !== JSON_TYPE.NULL) ?? [];
-  return only && others.length === 0 ? objectIn(only, named) : whole;
+  const [onlyChoice, ...otherChoices] =
+    target.anyOf?.filter(({ type }) => type !== JSON_TYPE.NULL) ?? [];
+  return onlyChoice && otherChoices.length === 0 ? findObject(onlyChoice, schemas) : target;
 };
 
-const resolve = (schema: Schema, named: Record<string, Schema>): Schema =>
-  schema.$ref ? (named[schema.$ref.split('/').at(-1)!] ?? {}) : schema;
+const followRef = (schema: Schema, schemas: Record<string, Schema>): Schema =>
+  schema.$ref ? (schemas[schema.$ref.split('/').at(-1)!] ?? {}) : schema;
 
-export const typeInWords = (schema: Schema, named: Record<string, Schema>): string => {
+export const describeType = (schema: Schema, schemas: Record<string, Schema>): string => {
   const {
     type,
     format,
@@ -55,22 +54,22 @@ export const typeInWords = (schema: Schema, named: Record<string, Schema>): stri
     maximum,
     maxLength,
     maxItems,
-  } = resolve(schema, named);
+  } = followRef(schema, schemas);
   if (values) {
     return values.join(' | ');
   }
   if (anyOf) {
-    return anyOf.map((one) => typeInWords(one, named)).join(' or ');
+    return anyOf.map((choice) => describeType(choice, schemas)).join(' or ');
   }
   switch (type) {
     case JSON_TYPE.STRING:
-      return STRINGS[format ?? ''] ?? (maxLength ? `text, up to ${maxLength}` : 'text');
+      return STRING_FORMATS[format ?? ''] ?? (maxLength ? `text, up to ${maxLength}` : 'text');
     case JSON_TYPE.INTEGER:
-      return `whole number${rangeOf(minimum, maximum)}`;
+      return `whole number${describeRange(minimum, maximum)}`;
     case JSON_TYPE.NUMBER:
-      return `number${rangeOf(minimum, maximum)}`;
+      return `number${describeRange(minimum, maximum)}`;
     case JSON_TYPE.ARRAY:
-      return `list of ${items ? typeInWords(items, named) : 'anything'}${maxItems ? `, up to ${maxItems}` : ''}`;
+      return `list of ${items ? describeType(items, schemas) : 'anything'}${maxItems ? `, up to ${maxItems}` : ''}`;
     case JSON_TYPE.BOOLEAN:
       return 'true | false';
     case undefined:
@@ -80,14 +79,14 @@ export const typeInWords = (schema: Schema, named: Record<string, Schema>): stri
   }
 };
 
-const rangeOf = (minimum: number | undefined, maximum: number | undefined): string => {
+const describeRange = (minimum: number | undefined, maximum: number | undefined): string => {
   if (minimum === undefined) {
     return '';
   }
   return maximum === undefined ? `, ${minimum} or more` : `, ${minimum} to ${maximum}`;
 };
 
-const STRINGS: Partial<Record<string, string>> = {
+const STRING_FORMATS: Partial<Record<string, string>> = {
   uuid: 'id',
   'date-time': 'time, ISO 8601',
   date: 'date, YYYY-MM-DD',

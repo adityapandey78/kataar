@@ -1,6 +1,5 @@
 import { type ValueOf, valuesOf } from '@kataar/shared';
 
-/** Who stands beside an event on its page. */
 export const PERSON_KIND = {
   PERFORMER: 'performer',
   SPONSOR: 'sponsor',

@@ -1,4 +1,3 @@
-/** Stripe's own words, as its documents give them. */
 export const STRIPE_EVENT = {
   PAYMENT_SUCCEEDED: 'payment_intent.succeeded',
   PAYMENT_FAILED: 'payment_intent.payment_failed',
@@ -13,5 +12,4 @@ export const STRIPE_REFUND_STATUS = {
   CANCELED: 'canceled',
 } as const;
 
-/** The parts of the `Stripe-Signature` header. */
 export const STRIPE_SIGNATURE_PART = { TIME: 't', SIGNATURE: 'v1' } as const;

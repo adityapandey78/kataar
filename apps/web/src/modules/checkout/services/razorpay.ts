@@ -1,8 +1,6 @@
 import { loadScript } from '@/common/helpers/load-script';
-import {
-  PAYMENT_WINDOW_RESULT,
-  type PaymentWindowResult,
-} from '@/modules/checkout/constants/checkout';
+import { logFailure } from '@/common/helpers/log-failure';
+import { NetworkError } from '@/common/services/api';
 import type { RazorpayOptions } from '@/modules/checkout/types/services';
 
 /** Only `pnpm demo` sets the variable, to open its own test window instead. */
@@ -16,8 +14,8 @@ declare global {
 }
 
 /**
- * Opens Razorpay's payment window. Resolves `paid` when Razorpay says so, `closed`, or `unopened` when there was no window to pay in.
- * None is proof: the tickets come from Razorpay's signed webhook to the API, which the checkout page waits for.
+ * True when Razorpay says that it was paid, false when they closed the window, and an error when it did not open. None is proof: the tickets
+ * come from Razorpay's signed webhook to the API, which the checkout page waits for.
  */
 export const payWithRazorpay = async (payment: {
   keyId: string;
@@ -25,7 +23,7 @@ export const payWithRazorpay = async (payment: {
   storeName: string;
   description: string;
   email: string;
-}): Promise<PaymentWindowResult> => {
+}): Promise<boolean> => {
   try {
     if (!window.Razorpay) {
       await loadScript(SCRIPT_URL);
@@ -37,12 +35,13 @@ export const payWithRazorpay = async (payment: {
         name: payment.storeName,
         description: payment.description,
         prefill: { email: payment.email },
-        handler: () => resolve(PAYMENT_WINDOW_RESULT.PAID),
-        modal: { ondismiss: () => resolve(PAYMENT_WINDOW_RESULT.CLOSED) },
+        handler: () => resolve(true),
+        modal: { ondismiss: () => resolve(false) },
       }).open();
     });
-  } catch {
+  } catch (failure) {
+    logFailure(failure);
     // A blocked or broken script, most likely. Kataar itself has answered, so it is not to blame
-    return PAYMENT_WINDOW_RESULT.UNOPENED;
+    throw new NetworkError(true);
   }
 };

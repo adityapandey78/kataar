@@ -1,6 +1,5 @@
 import type { ValueOf } from '@kataar/shared';
 
-/** Who is calling the API. */
 export const PRINCIPAL_KIND = {
   USER: 'user',
   API_KEY: 'api_key',

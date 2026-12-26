@@ -15,7 +15,6 @@ const HEALTH_PATHS = ['/healthz', '/readyz'];
 const PAYMENT_PATHS = PAYMENT_PROVIDER_NAMES.map((name) => `/v1/webhooks/${name}`);
 const UNLIMITED_PATHS = new Set([...HEALTH_PATHS, ...PAYMENT_PATHS]);
 
-/** Headers for a JSON API: nothing may embed, sniff or frame its responses. */
 export const securityHeaders = (nodeEnv: Env['NODE_ENV']): Record<string, string> => {
   const headers: Record<string, string> = {
     'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
@@ -30,7 +29,6 @@ export const securityHeaders = (nodeEnv: Env['NODE_ENV']): Record<string, string
   return headers;
 };
 
-/** Security headers on every response, and a per-client-address request limit backed by Valkey. */
 export const registerHttpProtections = (
   fastify: FastifyInstance,
   env: Env,

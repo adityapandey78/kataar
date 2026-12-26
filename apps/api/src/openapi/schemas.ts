@@ -220,8 +220,6 @@ const show = object<{ id: string; name: string; startsAt: Date; timezone: string
   timezone,
 });
 
-// Requests
-
 export const eventsQuery = {
   dto: ShowsQueryDto,
   schema: object<ShowsQueryDto>({
@@ -744,8 +742,6 @@ export const newCheckout = {
   dto: StartCheckoutDto,
   schema: object<StartCheckoutDto>({ provider }),
 };
-
-// Answers
 
 const picture = name(
   'Picture',
@@ -1515,7 +1511,6 @@ export const webhookMessage = name(
   }),
 );
 
-/** What every refusal looks like. */
 export const problem = name(
   'Problem',
   object<{

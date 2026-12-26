@@ -10,7 +10,6 @@ export const queueMail = async (tx: Tx, now: Date, ...mails: NewMail[]): Promise
   await tx.insert(mailQueue).values(mails.map((mail) => ({ ...mail, dueAt: now })));
 };
 
-/** One mail for everybody who has such tickets, and whom we can write to. */
 export const queueMailToHolders = async (
   tx: Tx,
   now: Date,

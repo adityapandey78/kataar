@@ -24,7 +24,6 @@ export const payoutAccounts = pgTable(
   'payout_accounts',
   {
     orgId: tenantOrgId('restrict').primaryKey(),
-    // Razorpay's ids for the linked account and its bank settings.
     providerAccountId: text('provider_account_id').notNull(),
     providerProductId: text('provider_product_id').notNull(),
     status: payoutAccountStatus('status').notNull(),
@@ -36,7 +35,7 @@ export const payoutAccounts = pgTable(
   (table) => [tenantIsolation(table.orgId)],
 );
 
-/** One transfer to an organizer, covering every event that was due. One that failed stays, and a new one follows. */
+/** One that failed stays, and a new one follows. */
 export const payouts = pgTable(
   'payouts',
   {
@@ -65,7 +64,6 @@ export const payouts = pgTable(
   ],
 );
 
-/** What each event added to a payout, or took from it. */
 export const payoutLines = pgTable(
   'payout_lines',
   {

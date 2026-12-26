@@ -1,17 +1,14 @@
 import { ADMISSION_MS, DAY_MS, MINUTE_MS } from '@kataar/shared';
 import type { Watch } from '@/worker/types/domain.js';
 
-// When places of a sold out event count as back, and how many people hear of them.
-
 /** A hold runs out and somebody else takes it, all day long. Only what nobody wanted for this long is worth a mail. */
-const REST_MS = 30 * 1000;
+const STAYS_FREE_MS = 30 * 1000;
 /** With a waiting room they go to whoever is next in the queue, who has a whole turn to choose. */
-const REST_BEHIND_A_QUEUE_MS = ADMISSION_MS + 2 * MINUTE_MS;
+const STAYS_FREE_BEHIND_A_QUEUE_MS = ADMISSION_MS + 2 * MINUTE_MS;
 /** Whoever was told has this long before the next ones hear of the same place. */
 export const HEAD_START_MS = 10 * MINUTE_MS;
-/** About one event. */
 export const ONCE_IN_MS = DAY_MS;
-/** In one transaction. The rest follow with the next look. */
+/** The rest follow with the next look. */
 const MOST_AT_ONCE = 500;
 const LOOK_AGAIN_MS = 10 * 1000;
 
@@ -20,12 +17,14 @@ export const keepWatch = (before: Watch | null, free: number, now: Date): Watch 
   if (free <= 0) {
     return null;
   }
-  return before ? { ...before, least: Math.min(before.least, free) } : { since: now, least: free };
+  return before
+    ? { ...before, fewestFree: Math.min(before.fewestFree, free) }
+    : { since: now, fewestFree: free };
 };
 
 export const restedPlaces = (watch: Watch | null, now: Date, hasQueue: boolean): number => {
-  const rest = hasQueue ? REST_BEHIND_A_QUEUE_MS : REST_MS;
-  return watch && now.getTime() - watch.since.getTime() >= rest ? watch.least : 0;
+  const rest = hasQueue ? STAYS_FREE_BEHIND_A_QUEUE_MS : STAYS_FREE_MS;
+  return watch && now.getTime() - watch.since.getTime() >= rest ? watch.fewestFree : 0;
 };
 
 /** One person for each place, so that nobody is called to a crowd in front of one seat. `toldJustNow` still have their head start. */

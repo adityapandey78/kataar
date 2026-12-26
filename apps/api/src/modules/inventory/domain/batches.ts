@@ -44,10 +44,7 @@ export const assertBatchOpenToBuyers = (
   );
 };
 
-/**
- * The batch that a type sells from at best, by what one look at the batches says, and those before it. Nothing is locked for it, and it never costs more than what is
- * taken in the end. `isLastTry`: tickets in holds that ran out were taken back already, as far as that worked.
- */
+/** Nothing is locked for it, and it never costs more than what is taken in the end. `isLastTry`: tickets in holds that ran out were taken back already, as far as that worked. */
 export const findBestBatch = (
   batches: Batch[],
   { now, isLastTry }: { now: Date; isLastTry: boolean },
@@ -84,7 +81,7 @@ export const assertPriceSeen = (
 export const hasEnded = (batch: BatchTimes, now: Date) =>
   isBatchOver({ ...batch, soldOut: false }, now);
 
-/** What of each batch of a ticket type can still change (`BATCH_CHANGE`). `batches` are in the order they sell. */
+/** `batches` are in the order they sell. */
 export const findChangeableParts = (
   batches: readonly SoldBatch[],
   salesOpenAt: Date | null,
@@ -122,7 +119,6 @@ const hasBeenOnSale = (
   return isBatchOpen(batch, now) && areEarlierOver;
 };
 
-/** Refuses a change of what buyers already know about a batch. `requested` is what is to stand in its place, if anything is. */
 export const assertKeepsWhatBuyersKnow = (
   saved: ChangeableBatch,
   requested: TicketBatch | undefined,
@@ -173,10 +169,7 @@ export const assertKeepsWhatBuyersKnow = (
   }
 };
 
-/**
- * What of each batch is new and has to be looked at. An end that was fine when it was typed may be after the end of sales by now, and
- * nobody is asked for another one unless they change it. `assertKeepsWhatBuyersKnow` comes before.
- */
+/** An end that was fine when it was typed may be after the end of sales by now, and nobody is asked for another one unless they change it. `assertKeepsWhatBuyersKnow` comes before. */
 export const changesToCheck = (
   savedBatches: ChangeableBatch[],
   requestedBatches: TicketBatch[],
@@ -189,7 +182,7 @@ export const changesToCheck = (
     return isSameEnd ? BATCH_CHANGE.NOTHING : mayChange;
   });
 
-/** How many tickets of a type buyers can have at this moment: of the open batch, and of those that follow it without a wait. No limit for a type without batches. */
+/** Of the open batch, and of those that follow it without a wait. No limit for a type without batches. */
 export const countOpenTickets = (
   batches: Batch[],
   countFreeIn: (batch: Batch) => number,

@@ -4,33 +4,25 @@ import type { SoundPart } from '@/common/types/sound';
 export const SOUND_PART = { TONE: 'tone', NOISE: 'noise' } as const;
 
 export const SOUND = {
-  /** A raised button goes down. */
   PRESS: 'press',
-  /** A seat is chosen. */
   SEAT: 'seat',
-  /** And given back. */
   DROP: 'drop',
-  /** No further. */
   LIMIT: 'limit',
-  /** The seats are held. */
   HOLD: 'hold',
   /** The ticket slides out in the three pulls of `.print` in globals.css, and is torn off by hand. */
   PRINT: 'print',
-  /** An event goes on sale. */
   STAMP: 'stamp',
   /** It is your turn: the one sound somebody waits for, so it is twice as loud as the rest. */
   BELL: 'bell',
 } as const;
 export type Sound = ValueOf<typeof SOUND>;
 
-/** A key of a good keyboard in a quiet room: it goes down, and comes back up. */
 const key = (pitch: number, loud: number, at = 0): SoundPart[] => [
   [SOUND_PART.TONE, at, 36, 420 * pitch, 300 * pitch, 0.6 * loud, 2],
   [SOUND_PART.NOISE, at, 11, 1100 * pitch, 800 * pitch, 0.4 * loud, 1.5],
   [SOUND_PART.NOISE, at + 52, 8, 1500 * pitch, 1300 * pitch, 0.12 * loud, 1.5],
 ];
 
-/** Ticket card slides out of its slot. */
 const slide = (at: number, lasts: number): SoundPart => [
   SOUND_PART.NOISE,
   at,
@@ -41,7 +33,7 @@ const slide = (at: number, lasts: number): SoundPart => [
   lasts / 3,
 ];
 
-/** Two hands tear the card slowly. One fibre after another gives way, never evenly, or it is a zip and not paper. Then the ticket comes free. */
+/** One fibre after another gives way, never evenly, or it is a zip and not paper. */
 const tear = (at: number): SoundPart[] => [
   ...Array.from({ length: 24 }, (_, fibre): SoundPart => [
     SOUND_PART.NOISE,
@@ -55,7 +47,7 @@ const tear = (at: number): SoundPart[] => [
   [SOUND_PART.NOISE, at + 365, 95, 900, 500, 0.5, 14],
 ];
 
-/** What Kataar sounds like: soft keys and ticket paper. Every sound answers a press, is short, and says nothing that cannot also be seen. */
+/** Every sound answers a press, is short, and says nothing that cannot also be seen. */
 export const SOUNDS: Readonly<Record<Sound, SoundPart[]>> = {
   [SOUND.PRESS]: key(1, 0.25),
   [SOUND.SEAT]: key(1.25, 0.4),
@@ -67,7 +59,6 @@ export const SOUNDS: Readonly<Record<Sound, SoundPart[]>> = {
   [SOUND.BELL]: [...key(1, 0.8), ...key(1.25, 0.8, 170), ...key(1.5, 0.8, 340)],
 };
 
-/** Felt and not heard, on phones that can. */
 export const BUZZES: Readonly<Partial<Record<Sound, number[]>>> = {
   [SOUND.SEAT]: [10],
   [SOUND.LIMIT]: [20, 40, 20],

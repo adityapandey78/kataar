@@ -51,10 +51,7 @@ import type { OwedEvent, PayoutOrder } from '@/modules/payouts/types/services.js
 
 const LISTED_PAYOUTS = 50;
 
-/**
- * Pays organizers their share of every event that ended two days ago. Once a day each organization's payout is written
- * down with its ledger entry, and a durable workflow of its own hands it to Razorpay exactly once.
- */
+/** Once a day each organization's payout is written down with its ledger entry, and a durable workflow of its own hands it to Razorpay exactly once. */
 @Injectable()
 export class PayoutsService {
   private readonly logger = new Logger(PayoutsService.name);
@@ -86,7 +83,7 @@ export class PayoutsService {
     });
   }
 
-  /** For tests: runs the day's payouts now and waits until each is written down and on its way. */
+  /** For tests. */
   async runNow(): Promise<void> {
     const handle = await DBOS.startWorkflow(this.dailyWorkflow)(this.clock.now(), null);
     await handle.getResult();
@@ -122,7 +119,7 @@ export class PayoutsService {
     }
   }
 
-  /** Returns every payout of the organization still to be handed over. One organization's trouble must not stop the others. */
+  /** One organization's trouble must not stop the others. */
   private async preparePayouts(orgId: string): Promise<string[]> {
     await this.logFailure(`follow up on the payouts of ${orgId}`, () => this.followUp(orgId));
     await this.logFailure(`check the payout account of ${orgId}`, () =>

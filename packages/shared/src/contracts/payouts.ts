@@ -1,6 +1,5 @@
 import type { PayoutAccountStatus, PayoutStatus } from '../constants/payouts.ts';
 
-/** Where an organizer is paid. The full account number and PAN are with the payment provider only. */
 export interface PayoutAccount {
   status: PayoutAccountStatus;
   holderName: string;

@@ -1,4 +1,6 @@
-import { HTTP_METHOD, type HttpMethod } from '@kataar/shared';
+import axios, { type AxiosError, type AxiosRequestConfig, type CreateAxiosDefaults } from 'axios';
+import { HTTP_METHOD, IDEMPOTENCY_ERROR } from '@kataar/shared';
+import { logFailure } from '@/common/helpers/log-failure';
 
 /** Works in the browser and while rendering on the server; layout.tsx hands the server's value to the browser. */
 export const apiUrl =
@@ -6,92 +8,121 @@ export const apiUrl =
     ? process.env.API_URL
     : document.documentElement.dataset.apiUrl) ?? 'http://localhost:4100';
 
-/** An error the API answered with. `code` is stable; `message` is written for people. */
+/** `code` is stable; `message` is written for people. `request` is for the console, and never says what was sent: that may be a password. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string | null,
     message: string,
     readonly details: Record<string, unknown> = {},
+    readonly request = '',
   ) {
     super(message);
     this.name = 'ApiError';
   }
 }
 
-/** Nobody answered. After a change that is not a no: it may have happened. */
-export class NoAnswer extends Error {
-  constructor(changing: boolean) {
+/** After a change that is not a no: it may have happened. */
+export class NetworkError extends Error {
+  constructor(
+    changing: boolean,
+    readonly request = '',
+  ) {
     super(
       changing
         ? 'No answer came, so we cannot tell whether this was saved. Check your connection, then look again before you repeat it.'
         : UNREACHABLE,
     );
-    this.name = 'NoAnswer';
+    this.name = 'NetworkError';
   }
 }
 
-/** Neither a yes nor a no. The auth client says 0, or nothing, when it reached nobody. */
-export const isUnanswered = (failure: unknown): boolean =>
+/** Null when no answer came. */
+export const codeOf = (failure: unknown) => (failure instanceof ApiError ? failure.code : null);
+export const statusOf = (failure: unknown) => (failure instanceof ApiError ? failure.status : null);
+
+/** The auth client says 0, or nothing, when it reached nobody. */
+export const isOutcomeUnknown = (failure: unknown): boolean =>
   !(failure instanceof ApiError) ||
   failure.status === 0 ||
+  failure.code === IDEMPOTENCY_ERROR.IN_PROGRESS ||
   (failure.status >= 500 && !failure.code);
 
-/** The API said no, and will say so again. An outage, or too many requests, is worth another try. */
+/** An outage, or too many requests, is worth another try. */
 export const isRefusal = (failure: unknown): failure is ApiError =>
   failure instanceof ApiError && failure.status < 500 && failure.status !== 429;
 
-/** Long enough for a bad connection. After that it is better to say so than to go on loading. */
-const GIVE_UP_MS = 20_000;
+/** Long enough for a bad connection. */
+export const GIVE_UP_MS = 20_000;
 
-/** A question that hangs is given up, so that a page can offer to ask again. A change is not: nobody would know whether it happened. */
-export const fetchInTime = (
-  url: string | URL | Request,
-  init: RequestInit = {},
-): Promise<Response> => {
-  if (init.method !== HTTP_METHOD.GET) {
-    return fetch(url, init);
+/** Null for an answer that is empty or cannot be read. A file is left as it is. */
+const readJson = (answer: unknown): unknown => {
+  if (typeof answer !== 'string') {
+    return answer;
   }
-  const late = AbortSignal.timeout(GIVE_UP_MS);
-  return fetch(url, { ...init, signal: init.signal ? AbortSignal.any([init.signal, late]) : late });
+  try {
+    return JSON.parse(answer);
+  } catch {
+    return null;
+  }
 };
 
-/** Calls the API as whoever is signed in. */
-export const api = <T>(
-  method: HttpMethod,
-  path: string,
-  body?: object,
-  headers: Record<string, string> = {},
-): Promise<T> => request<T>(apiUrl + path, { method, credentials: 'include', headers }, body);
+/** Throws what our own code understands, and puts it into the console. */
+const throwFailure = async ({ config, response, message }: AxiosError): Promise<never> => {
+  const method = (config?.method ?? 'get').toUpperCase();
+  const isQuestion = method === HTTP_METHOD.GET;
+  // What somebody searched for stands behind the question mark
+  const request = `${method} ${config?.url?.split('?')[0]}`;
+  if (!response) {
+    const failure = new NetworkError(!isQuestion, `${request}: ${message}`);
+    logFailure(failure);
+    throw failure;
+  }
+  const { status, data } = response;
+  // Whoever asks for a file gets the refusal as a file too
+  const answer = data instanceof Blob ? readJson(await data.text()) : data;
+  const failure = toApiError(status, answer, !isQuestion, request);
+  // That nobody is signed in, or that nothing is there, is an answer to a question
+  if (!isQuestion || !(status === 401 || status === 404)) {
+    logFailure(failure);
+  }
+  throw failure;
+};
 
-/** Calls one of our services. They all answer errors in the same shape. */
-export const request = async <T>(
-  url: string,
-  init: Omit<RequestInit, 'body'>,
-  body?: object,
-): Promise<T> => {
-  const changing = init.method !== HTTP_METHOD.GET;
-  const response = await fetchInTime(url, {
-    ...init,
-    ...(body && {
-      headers: { ...init.headers, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    }),
-  }).catch(() => {
-    throw new NoAnswer(changing);
+/** A call gives the answer itself, or throws an `ApiError` or a `NetworkError`. */
+export const createClient = (defaults: CreateAxiosDefaults = {}) => {
+  const client = axios.create({
+    ...defaults,
+    // The same in the browser and on the server, and the only one that can send something to its end after the page is left
+    adapter: 'fetch',
+    // axios would say its own name, and Safari and Firefox would first ask the API whether they may
+    headers: { 'User-Agent': false },
+    transformResponse: readJson,
   });
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  const answer: unknown = await response.json().catch(() => null);
-  if (response.ok) {
-    return answer as T;
-  }
-  throw refusal(response.status, answer, changing);
+  client.interceptors.response.use(undefined, throwFailure);
+  return {
+    get: async <T>(path: string, config?: AxiosRequestConfig): Promise<T> =>
+      (await client.get<T>(path, { timeout: GIVE_UP_MS, ...config })).data,
+    // A change has no time limit: nobody would know whether it happened. And without a body axios would call it a form
+    post: async <T>(path: string, body: object = {}, config?: AxiosRequestConfig): Promise<T> =>
+      (await client.post<T>(path, body, config)).data,
+    put: async <T>(path: string, body: object = {}, config?: AxiosRequestConfig): Promise<T> =>
+      (await client.put<T>(path, body, config)).data,
+    patch: async <T>(path: string, body: object = {}, config?: AxiosRequestConfig): Promise<T> =>
+      (await client.patch<T>(path, body, config)).data,
+    delete: async <T>(path: string, config?: AxiosRequestConfig): Promise<T> =>
+      (await client.delete<T>(path, config)).data,
+  };
 };
 
-/** `answer` is what came with it, which may be nothing at all. */
-export const refusal = (status: number, answer: unknown, changing: boolean): ApiError => {
+export const api = createClient({ baseURL: apiUrl, withCredentials: true });
+
+const toApiError = (
+  status: number,
+  answer: unknown,
+  changing: boolean,
+  request: string,
+): ApiError => {
   const {
     code = null,
     message,
@@ -104,13 +135,14 @@ export const refusal = (status: number, answer: unknown, changing: boolean): Api
   return new ApiError(
     status,
     code,
-    inWords(status, code, [message ?? []].flat().join('. '), changing),
+    errorMessageFor(status, code, [message ?? []].flat().join('. '), changing),
     details,
+    request,
   );
 };
 
-/** An error without a code of ours was not foreseen, and the server's own words for it say nothing to a person. */
-export const inWords = (
+/** Without a code of ours the server's own words say nothing to a person. */
+export const errorMessageFor = (
   status: number,
   code: string | null,
   message = '',
@@ -129,24 +161,25 @@ export const inWords = (
   );
 };
 
-/** Null when there is no such thing here. 400 is a malformed id in the address bar. */
-export const orNull = async <T>(answer: Promise<T>): Promise<T | null> => {
+/** 400 is a malformed id in the address bar. */
+export const isNotFound = (error: unknown): boolean =>
+  statusOf(error) === 404 || statusOf(error) === 400;
+
+export const nullIfNotFound = async <T>(answer: Promise<T>): Promise<T | null> => {
   try {
     return await answer;
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
+    if (isNotFound(error)) {
       return null;
     }
     throw error;
   }
 };
 
-/** Changes something through the API's sign-in, account and team routes. */
-export const authPost = (path: string, body: object = {}) =>
-  api(HTTP_METHOD.POST, `/v1/auth${path}`, body);
+export const authPost = (path: string, body: object = {}) => api.post(`/v1/auth${path}`, body);
 
 export const UNREACHABLE = 'We could not reach Kataar. Check your connection and try again.';
 
-/** What to tell the person. A failed fetch has only a technical message, so it is replaced. */
+/** A failed fetch has only a technical message, so it is replaced. */
 export const messageOf = (error: unknown) =>
-  error instanceof ApiError || error instanceof NoAnswer ? error.message : UNREACHABLE;
+  error instanceof ApiError || error instanceof NetworkError ? error.message : UNREACHABLE;

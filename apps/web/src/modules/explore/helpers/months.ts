@@ -1,91 +1,97 @@
 import { daysOf } from '@kataar/shared';
-import { addDays, addMonths, dayParts, daysIn, weekday } from '@/common/helpers/calendar';
+import { addDays, addMonths, dayParts, countDays, weekday } from '@/common/helpers/calendar';
 import { FAR_DAYS } from '@/common/helpers/event-days';
 import { plural } from '@/common/helpers/format';
 import type { DayRange, Option } from '@/common/types/helpers';
-import { STRIP_DAY } from '@/modules/explore/constants/page';
+import { STRIP_DAY, type StripDay } from '@/modules/explore/constants/page';
+import { SATURDAY } from '@/modules/explore/constants/weekdays';
 import { ANY } from '@/modules/explore/helpers/choices';
 import type { Counts, Filters } from '@/modules/explore/types/explore';
-import type { DayGroup, FoundEvent, MonthGroup, Strip } from '@/modules/explore/types/helpers';
+import type { DayGroup, FoundEvent, MonthGroup, StripMonth } from '@/modules/explore/types/helpers';
 
 // A month is 'YYYY-MM'. People plan festivals by it, and travel for them.
 
-const monthOfDay = (day: string) => day.slice(0, 7);
-export const wholeMonth = (month: string): DayRange => ({
+/** ponytail: a fair that runs for half a year would fill the page with strokes. Its dates stand on the card as well. */
+const MAX_STRIPS = 3;
+
+const toMonth = (day: string) => day.slice(0, 7);
+
+export const getMonthRange = (month: string): DayRange => ({
   from: `${month}-01`,
   to: addMonths(`${month}-31`, 0),
 });
 
-/** The month that was asked for. Null for any other days. */
-export const monthOf = (when: Filters['when']): string | null => {
+export const findWholeMonth = (when: Filters['when']): string | null => {
   if (when === null || typeof when === 'string') {
     return null;
   }
-  const month = monthOfDay(when.from);
-  const { from, to } = wholeMonth(month);
+  const month = toMonth(when.from);
+  const { from, to } = getMonthRange(month);
   return when.from === from && when.to === to ? month : null;
 };
 
 /** "January", or "December 2027" when the next December is another one. */
-export const monthInWords = (month: string, today: string): string => {
+export const formatMonth = (month: string, today: string): string => {
   const { month: name, year } = dayParts(`${month}-01`);
-  return `${month}-01` > addDays(today, FAR_DAYS - 31) ? `${name} ${year}` : name;
+  const isFarAway = `${month}-01` > addDays(today, FAR_DAYS - 31);
+  return isFarAway ? `${name} ${year}` : name;
 };
 
-/** Those with festivals, and the chosen one. */
 export const monthChoices = (
   months: Counts['months'],
-  chosen: string | null,
+  chosenMonth: string | null,
   today: string,
 ): Option[] => {
-  const isMissing = chosen !== null && months.every(({ month }) => month !== chosen);
-  const all = isMissing
-    ? [...months, { month: chosen, events: 0 }].toSorted((a, b) => (a.month < b.month ? -1 : 1))
+  const isChosenMissing =
+    chosenMonth !== null && months.every(({ month }) => month !== chosenMonth);
+  const offeredMonths = isChosenMissing
+    ? [...months, { month: chosenMonth, events: 0 }].toSorted((a, b) =>
+        a.month < b.month ? -1 : 1,
+      )
     : months;
   return [
     { value: ANY, label: 'Any month' },
-    ...all.map(({ month, events }) => ({
+    ...offeredMonths.map(({ month, events }) => ({
       value: month,
-      label: monthInWords(month, today),
+      label: formatMonth(month, today),
       note: events > 0 ? plural(events, 'festival') : 'Nothing yet',
     })),
   ];
 };
 
-/** `firstDay`: where the list begins, and what runs already stands. */
-export const monthGroups = (groups: DayGroup[], firstDay: string): MonthGroup[] => {
-  const months = Map.groupBy(groups, ({ day }) => monthOfDay(day ?? firstDay));
-  return [...months].map(([month, theirs]) => ({
+/** What runs already has no day, and stands in the month of `firstDay`, where the list begins. */
+export const groupByMonth = (dayGroups: DayGroup[], firstDay: string): MonthGroup[] => {
+  const months = Map.groupBy(dayGroups, ({ day }) => toMonth(day ?? firstDay));
+  return [...months].map(([month, groups]) => ({
     month,
-    events: theirs.flatMap(({ events }) => events),
+    events: groups.flatMap(({ events }) => events),
   }));
 };
 
-/** ponytail: a fair that runs for half a year would fill the page with strokes. Its dates stand on the card as well. */
-const MOST_STRIPS = 3;
-const SATURDAY = 5;
-
-/** The month a festival stands under as so many days, and every month it goes on in. In another part of the world that can be the month before: the list follows the days of India. */
-export const stripsOf = (
+/**
+ * The days of the month a festival stands under, and of every month it goes on in. In another part of the world that can be the month
+ * before: the list follows the days of India.
+ */
+export const buildMonthStrips = (
   event: Pick<FoundEvent, 'startsAt' | 'endsAt' | 'venue' | 'dates'>,
-  month: string,
-): Strip[] => {
+  listMonth: string,
+): StripMonth[] => {
   const { first, last } = daysOf(event, event.venue.timezone);
-  const on = new Set(
-    event.dates ??
-      Array.from({ length: daysIn({ from: first, to: last }) }, (_, day) => addDays(first, day)),
-  );
-  const months = [...new Set([...on].map(monthOfDay))];
-  const ahead = months.filter((one) => one >= month);
-  return (ahead.length > 0 ? ahead : months).slice(0, MOST_STRIPS).map((one) => {
-    const { from, to } = wholeMonth(one);
-    const days = Array.from({ length: daysIn({ from, to }) }, (_, place) => addDays(from, place));
-    return { month: one, days: days.map((day) => dayKind(day, on)) };
-  });
+  const eventDays = new Set(event.dates ?? listDays({ from: first, to: last }));
+  const eventMonths = [...new Set([...eventDays].map(toMonth))];
+  const monthsAhead = eventMonths.filter((month) => month >= listMonth);
+  const shownMonths = monthsAhead.length > 0 ? monthsAhead : eventMonths;
+  return shownMonths.slice(0, MAX_STRIPS).map((month) => ({
+    month,
+    days: listDays(getMonthRange(month)).map((day) => toStripDay(day, eventDays)),
+  }));
 };
 
-const dayKind = (day: string, on: ReadonlySet<string>): Strip['days'][number] => {
-  if (on.has(day)) {
+const listDays = (range: DayRange): string[] =>
+  Array.from({ length: countDays(range) }, (_, index) => addDays(range.from, index));
+
+const toStripDay = (day: string, eventDays: ReadonlySet<string>): StripDay => {
+  if (eventDays.has(day)) {
     return STRIP_DAY.ON;
   }
   return weekday(day) >= SATURDAY ? STRIP_DAY.WEEKEND : STRIP_DAY.ORDINARY;

@@ -5,7 +5,7 @@ import type { QueueState } from '../types/gate.ts';
 const queue: QueueState = {
   waiting: 10_000,
   inside: 0,
-  expected: 0,
+  calledNotYetHere: 0,
   placesLeft: 50_000,
   rate: 40,
   slowestHoldMs: 5,
@@ -27,8 +27,8 @@ describe('how many are called next', () => {
 
   it.each([
     ['who is inside', { inside: 19_995 }],
-    ['who was called and is on the way', { expected: 19_995 }],
-    ['both', { inside: 10_000, expected: 9_995 }],
+    ['who was called and is on the way', { calledNotYetHere: 19_995 }],
+    ['both', { inside: 10_000, calledNotYetHere: 9_995 }],
     ['how many places are left', { placesLeft: 5 }],
   ])('leaves room for %s', (_, change) => {
     expect(planNextCall({ ...queue, ...change }).call).toBe(5);

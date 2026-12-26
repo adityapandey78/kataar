@@ -4,7 +4,6 @@ import type { FieldsOf, Optional, Schema } from '@/openapi/types/openapi.js';
 export const text: Schema<string> = { json: { type: 'string' } };
 export const id: Schema<string> = { json: { type: 'string', format: 'uuid' } };
 export const time: Schema<Date> = { json: { type: 'string', format: 'date-time' } };
-/** The same in a request, where it is still a string. */
 export const moment: Schema<string> = { json: { type: 'string', format: 'date-time' } };
 export const day: Schema<string> = { json: { type: 'string', format: 'date' } };
 export const whole: Schema<number> = { json: { type: 'integer' } };
@@ -65,7 +64,7 @@ export const object = <T>(fields: FieldsOf<T>): Schema<T> => {
 
 const named = new Map<string, Record<string, unknown>>();
 
-/** Gives a schema a name, which is also the name of its type in the SDK. */
+/** The name is also that of its type in the SDK. */
 export const name = <T>(title: string, schema: Schema<T>): Schema<T> => {
   if (named.has(title)) {
     throw new Error(`Two schemas are called ${title}`);

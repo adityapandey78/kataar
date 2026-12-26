@@ -39,7 +39,7 @@ export const assertBuyerMayHold = (
   if (boughtInTurn) {
     throw new ConflictError(
       HOLD_ERROR.ADMISSION_USED,
-      'You have already bought tickets in this turn. To buy more, join the line again.',
+      'You have already bought tickets in this turn. To buy more, join the queue again.',
     );
   }
   if (unpaid >= MAX_UNPAID) {

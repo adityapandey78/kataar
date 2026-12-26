@@ -1,6 +1,5 @@
 import type { ValueOf } from '@kataar/shared';
 
-/** What somebody at Kataar can type after `pnpm operator`. */
 export const OPERATOR_COMMAND = {
   LIST: 'list',
   NUMBERS: 'numbers',

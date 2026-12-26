@@ -6,29 +6,28 @@ import { TextButton } from '@/common/components/text-button';
 import { VideoPlayer } from '@/common/components/video-player';
 import { UPLOAD_STEP } from '@/common/constants/progress';
 import { VIDEO_LIMITS } from '@/common/helpers/video-file';
-import { videoLeftOut } from '@/modules/shows/helpers/video-says';
+import { videoRemovedFromForm } from '@/modules/shows/helpers/video-messages';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
 import type { VideoFieldProps } from '@/modules/shows/types/components';
 
-/** The one video of an event, and what is said in it. */
 export const VideoField = ({ video, words, upload, onChange }: VideoFieldProps) => {
   const offerUndo = useUndoOffer();
   return (
     <div className="grid min-w-0 gap-4">
       <FileField
         label="Video, optional"
-        choose={video ? 'Choose another video' : 'Choose a video'}
+        chooseLabel={video ? 'Choose another video' : 'Choose a video'}
         types={VIDEO_TYPES}
         hint={`${VIDEO_LIMITS}. Last year's evening, or a trailer. It never plays by itself.`}
         upload={upload}
-        doing={{
+        progressText={{
           [UPLOAD_STEP.SENDING]: 'Sending your video',
           [UPLOAD_STEP.CHECKING]: 'Being prepared. This takes a minute or two',
         }}
       />
       {video && (
         <>
-          <VideoPlayer key={video.id} video={video} words={null} name="your video" />
+          <VideoPlayer key={video.id} video={video} transcript={null} name="your video" />
           <TextArea
             label="What is said in it, optional"
             rows={3}
@@ -42,7 +41,7 @@ export const VideoField = ({ video, words, upload, onChange }: VideoFieldProps) 
               onClick={() => {
                 upload.stop();
                 onChange({ video: null, videoWords: '' });
-                offerUndo(videoLeftOut(() => onChange({ video, videoWords: words })));
+                offerUndo(videoRemovedFromForm(() => onChange({ video, videoWords: words })));
               }}
             >
               <Trash />

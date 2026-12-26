@@ -25,7 +25,6 @@ const isPaidOutHere = and(
   eq(journalEntries.currency, PAYOUT_CURRENCY),
 )!;
 
-/** The event that ends first at the top. */
 export const loadOwedByEvent = async (tx: Tx): Promise<OwedEvent[]> => {
   const shares = await selectShares(tx).where(isPaidOutHere);
   if (shares.length === 0) {
@@ -40,7 +39,6 @@ export const loadOwedByEvent = async (tx: Tx): Promise<OwedEvent[]> => {
   });
 };
 
-/** The organizer's share of sales that payouts do not cover, per currency. */
 export const loadOwedElsewhere = async (tx: Tx) => {
   const shares = await selectShares(tx).where(not(isPaidOutHere));
   return [...Map.groupBy(shares, ({ currency }) => currency)]
@@ -51,7 +49,6 @@ export const loadOwedElsewhere = async (tx: Tx) => {
     .filter(({ amountMinor }) => amountMinor !== 0);
 };
 
-/** The organizer's share of every sale and refund, from the ledger. */
 // ponytail: reads every ledger line of the organization, once a day and when the page opens. Keep running balances per
 // event when an organizer grows past the point where that is quick (see loadReceiptsByShow).
 const selectShares = (tx: Tx) =>

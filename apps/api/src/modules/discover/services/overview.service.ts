@@ -20,7 +20,7 @@ const MAX_EVENTS = 45_000;
 /** More than all cities and kinds that have something on at once. Only organizers who make up places could reach it. */
 const MAX_GROUPS = 5_000;
 
-/** All that is on sale, whoever asks. The same for everybody, so it is counted once in a while however many people are typing. */
+/** The same for everybody, so it is counted once in a while however many people are typing. */
 @Injectable()
 export class OverviewService {
   constructor(
@@ -59,7 +59,6 @@ export class OverviewService {
     return { groups, events: eventAddresses };
   }
 
-  /** Of a series only its first date. */
   private loadEventAddresses(): Promise<OnSaleOverview['events']> {
     return this.responseCache.getOrLoad({ all: 'events' }, () =>
       this.tenantDb.asPublic((tx) => {

@@ -53,7 +53,7 @@ const returnInstructions = (
   return `Give ${what} back in My tickets by ${formatDateTime(returnBy, context.event!.timezone)}, and ${back}.${others > 0 ? ` You paid ${context.store.name} for ${plural(others, 'ticket')} more. ${contactOrganizerLine(context)}` : ''}`;
 };
 
-/** For those with a pass. Whoever had a ticket for this date reads it beside the money that they get back. */
+/** Whoever had a ticket for this date reads it beside the money that they get back. */
 export const passLosesOneDate = (context: MailContext): Letter | null => {
   const { web, store, event, hasAccount, hasPass, holder } = context;
   if (!event?.cancelled || !hasPass || holder) {

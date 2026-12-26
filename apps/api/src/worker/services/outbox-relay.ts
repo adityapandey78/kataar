@@ -13,10 +13,7 @@ const IDLE_MS = 250;
 /** Any fixed number: names the lock that keeps one relay publishing at a time. */
 const RELAY_LOCK = 7_203_001;
 
-/**
- * Moves events from the outbox to Kafka. Rows are deleted only after every in-sync broker has the messages, so a
- * crash in between publishes them again (consumers skip repeats) and never loses one.
- */
+/** Rows are deleted only after every in-sync broker has the messages, so a crash in between publishes them again (consumers skip repeats) and never loses one. */
 @Injectable()
 export class OutboxRelay {
   private readonly logger = new Logger('OutboxRelay');

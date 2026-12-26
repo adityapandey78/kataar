@@ -1,6 +1,6 @@
 import { OUTING_LEVELS, type OutingLevel } from '@kataar/shared';
 
-/** One to four bars. Its word always stands beside it, so whoever hears the page misses nothing. */
+/** Its word always stands beside it, so whoever hears the page misses nothing. */
 export const LevelBars = ({
   level,
   className = '',

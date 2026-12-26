@@ -12,24 +12,24 @@ export const EmptyPlaces: StoryObj = {
       <Empty
         title="No tickets yet"
         size="part"
-        line="none"
+        reason="none"
         action={<Button>Explore events</Button>}
       >
         Nothing in your pocket so far. When you buy a ticket, it lands here with its entry code.
       </Empty>
       <Empty
         title="Nothing matches that"
-        line="gap"
+        reason="gap"
         action={<ActionLink href="/explore">Clear the filters</ActionLink>}
       >
         No event fits all of your filters. Take one away, or clear them all.
       </Empty>
-      <Empty title="No drafts" line="full">
+      <Empty title="No drafts" reason="full">
         An event you save without putting it on sale waits here.
       </Empty>
       <Empty
         title="Your role cannot see payouts"
-        line="rope"
+        reason="rope"
         action={<ActionLink href="/dashboard">Back to today</ActionLink>}
       >
         An owner or admin can change that.

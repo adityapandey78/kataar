@@ -41,7 +41,7 @@ export class WorkflowRuntime implements OnApplicationBootstrap, OnApplicationShu
     await DBOS.applySchedules(this.schedules);
   }
 
-  /** Runs a registered workflow on a cron schedule once the engine starts. Call it from a constructor. */
+  /** Call it from a constructor. */
   schedule(schedule: WorkflowSchedule): void {
     this.schedules.push(schedule);
   }

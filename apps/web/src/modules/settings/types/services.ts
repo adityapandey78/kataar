@@ -7,12 +7,13 @@ import type {
   WebhookEvent,
   WebhookView,
 } from '@kataar/shared';
+import type { passkeysQuery } from '@/common/services/passkeys';
 
 export type ApiKey = Json<ApiKeyList>['data'][number];
 
 export type Activity = Json<AuditLog>;
 
-export type Entry = Activity['data'][number];
+export type ActivityEntry = Activity['data'][number];
 
 export type Webhook = Json<WebhookView>;
 
@@ -30,3 +31,9 @@ export interface Session {
   userAgent: string | null;
   updatedAt: string;
 }
+
+export interface Device extends Session {
+  isCurrent: boolean;
+}
+
+export type Passkey = Awaited<ReturnType<ReturnType<typeof passkeysQuery>['fetch']>>[number];

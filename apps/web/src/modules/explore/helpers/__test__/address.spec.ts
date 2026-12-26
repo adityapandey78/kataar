@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CITIES, EVENT_CATEGORIES, EVENT_TYPES } from '@kataar/shared';
 import { NAMED_DAYS } from '@/modules/explore/constants/filters';
-import { exploreHref, readAddress, WORDS } from '@/modules/explore/helpers/address';
+import { exploreHref, readAddress, ADDRESS_WORDS } from '@/modules/explore/helpers/address';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import { type Filters } from '@/modules/explore/types/explore';
 
@@ -90,7 +90,7 @@ describe('the address of a list', () => {
   });
 
   it('has no word that means two things, or that a page of its own will need', () => {
-    const words = WORDS.map(([word]) => word);
+    const words = ADDRESS_WORDS.map(([word]) => word);
     expect(words.filter((word, at) => words.indexOf(word) !== at)).toEqual([]);
     expect(words.filter((word) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(word))).toEqual([]);
     expect(

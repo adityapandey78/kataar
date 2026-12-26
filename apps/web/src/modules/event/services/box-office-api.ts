@@ -1,29 +1,33 @@
-import { EVENT_STATUS, HTTP_METHOD, type PaidBy } from '@kataar/shared';
-import { api, orNull } from '@/common/services/api';
-import { query, salesQuestion } from '@/common/services/sales';
-import { atTheDoor } from '@/modules/event/helpers/box-office';
+import { EVENT_STATUS, type PaidBy } from '@kataar/shared';
+import { toQueryString } from '@/common/helpers/query-string';
+import { api, nullIfNotFound } from '@/common/services/api';
+import { salesQuery } from '@/common/services/sales';
+import { toBoxOfficePrices } from '@/modules/event/helpers/box-office';
 import { getEvent } from '@/modules/event/services/event-api';
 import type { DoorHold, DoorRequest, Sale, Till } from '@/modules/event/types/services';
 
 /** For buyers an event reads as closed once it has started. At the door it sells on, so whether it is on sale is the organizer's answer. */
-export const doorQuestion = (storeSlug: string, eventId: string) => ({
+export const doorSaleQuery = (storeSlug: string, eventId: string) => ({
   key: ['door', storeSlug, eventId],
-  ask: async () => {
+  fetch: async () => {
     const [event, sales] = await Promise.all([
-      orNull(getEvent(storeSlug, eventId)),
-      salesQuestion(eventId).ask(),
+      nullIfNotFound(getEvent(storeSlug, eventId)),
+      salesQuery(eventId).fetch(),
     ]);
     return (
       event &&
-      sales && { event: atTheDoor(event), onSale: sales.show.status === EVENT_STATUS.ON_SALE }
+      sales && {
+        event: toBoxOfficePrices(event),
+        onSale: sales.show.status === EVENT_STATUS.ON_SALE,
+      }
     );
   },
 });
 
 /** `key` names this one try, so that pressing again after an answer got lost gives the same places and not more of them. */
 export const holdAtDoor = (eventId: string, places: DoorRequest, key: string) =>
-  api<DoorHold>(HTTP_METHOD.POST, `/v1/events/${eventId}/holds`, places, {
-    'idempotency-key': key,
+  api.post<DoorHold>(`/v1/events/${eventId}/holds`, places, {
+    headers: { 'idempotency-key': key },
   });
 
 /**
@@ -31,18 +35,14 @@ export const holdAtDoor = (eventId: string, places: DoorRequest, key: string) =>
  * order as it was made the first time.
  */
 export const sellAtDoor = async (holdId: string, sale: Sale): Promise<PaidBy> => {
-  const { paidBy } = await api<{ paidBy: PaidBy | null }>(
-    HTTP_METHOD.POST,
-    `/v1/holds/${holdId}/confirm`,
-    sale,
-  );
+  const { paidBy } = await api.post<{ paidBy: PaidBy | null }>(`/v1/holds/${holdId}/confirm`, sale);
   return paidBy ?? sale.paidBy;
 };
 
-export const letGoAtDoor = (holdId: string) => api(HTTP_METHOD.DELETE, `/v1/holds/${holdId}`);
+export const releaseDoorHold = (holdId: string) => api.delete(`/v1/holds/${holdId}`);
 
 /** Null: today. */
-export const tillQuestion = (day: string | null) => ({
+export const tillQuery = (day: string | null) => ({
   key: ['till', day],
-  ask: () => api<Till>(HTTP_METHOD.GET, `/v1/reports/till?${query({ day })}`),
+  fetch: () => api.get<Till>(`/v1/reports/till?${toQueryString({ day })}`),
 });

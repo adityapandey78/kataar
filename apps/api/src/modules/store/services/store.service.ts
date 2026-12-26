@@ -37,7 +37,6 @@ import type { ComingEvent, Store } from '@/modules/store/types/services.js';
 
 const MAX_CARDS = 100;
 
-/** What an organizer's store shows anyone: published events only, never drafts. */
 @Injectable()
 export class StoreService {
   constructor(
@@ -57,7 +56,7 @@ export class StoreService {
     return firstOrNotFound(found, 'Store');
   }
 
-  /** The organization behind a published event of this store. Drafts and other stores' events are not found. */
+  /** Drafts and other stores' events are not found. */
   async findOrgOfEvent(slug: string, eventId: string): Promise<string> {
     const { orgId } = await this.find(slug);
     firstOrNotFound(
@@ -81,7 +80,7 @@ export class StoreService {
     return { events: cards.map((date) => toStoreCard(date, dates)), now };
   }
 
-  /** What is still to come of a series. Those that are sold out or cancelled are there too, or somebody would look for them. Everybody who opens one of its dates asks this, so it is kept for a moment. */
+  /** Sold out or cancelled dates are there too, or somebody would look for them. Everybody who opens one of its dates asks this, so it is kept for a moment. */
   async loadSeries(orgId: string, seriesId: string): Promise<SeriesDates> {
     const dates = await this.responseCache.getOrLoad({ orgId, seriesId }, () =>
       this.loadSeriesDates(orgId, seriesId),
@@ -116,7 +115,6 @@ export class StoreService {
     };
   }
 
-  /** By when they start, each with whether there are places. */
   private async loadComingEvents(
     orgId: string,
     where: SQL | undefined,
@@ -221,7 +219,6 @@ const toSeriesDate = ({
   left,
 });
 
-/** Each section with what its tickets cost right now. */
 const withBuyerPrices = (
   sections: Awaited<ReturnType<typeof findSections>>,
   batches: EventDetails['batches'],

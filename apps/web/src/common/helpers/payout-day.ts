@@ -1,12 +1,11 @@
-import { endOf, PAYOUT_DELAY_DAYS } from '@kataar/shared';
+import { DAY_MS, endOf, PAYOUT_DELAY_DAYS } from '@kataar/shared';
+import { INDIA_TIME_ZONE } from '@/common/constants/time';
 import { formatDay } from '@/common/helpers/format';
+import type { EventPeriod } from '@/common/types/helpers';
 
 /** Payouts are made by the clock in India. */
-export const PAYOUT_ZONE = 'Asia/Kolkata';
-const DAY_MS = 86_400_000;
+export const formatPayoutDay = (iso: string) => formatDay(iso, INDIA_TIME_ZONE);
 
-export const payoutDay = (iso: string) => formatDay(iso, PAYOUT_ZONE);
-
-/** From when the money for an event may leave. The API holds to the same rule. */
-export const leavesFrom = (event: { startsAt: string; endsAt: string | null }) =>
+/** The API holds to the same rule. */
+export const payoutAvailableFrom = (event: EventPeriod) =>
   new Date(Date.parse(endOf(event)) + PAYOUT_DELAY_DAYS * DAY_MS).toISOString();

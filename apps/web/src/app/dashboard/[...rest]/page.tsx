@@ -7,14 +7,14 @@ import { ROUTE } from '@/common/constants/routes';
 
 export const metadata: Metadata = { title: 'Not found' };
 
-/** Here, and not in the site's own page for this, so that the bar stays. */
-const NowherePage = () => {
+/** For addresses that no page has. The site's own page for this would take the dashboard's bar away. */
+const NotFoundPage = () => {
   return (
     <Page>
       <Empty
         as="h1"
         size={EMPTY_SIZE.PART}
-        line={EMPTY_REASON.NO_MATCH}
+        reason={EMPTY_REASON.NO_MATCH}
         title="We could not find this page"
         action={<ActionLink href={ROUTE.DASHBOARD}>Back to today</ActionLink>}
       >
@@ -24,4 +24,4 @@ const NowherePage = () => {
   );
 };
 
-export default NowherePage;
+export default NotFoundPage;

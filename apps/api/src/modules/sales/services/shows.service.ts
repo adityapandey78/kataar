@@ -60,7 +60,6 @@ const MOST_NAMES = 500;
 
 const NO_PLACES: Places = { capacity: 0, sold: 0, held: 0, available: 0 };
 
-/** How an organizer's shows are selling. */
 @Injectable()
 export class ShowsService {
   constructor(
@@ -142,7 +141,6 @@ export class ShowsService {
     return { ...sales, waiting: await this.countWaiting(orgId, eventId) };
   }
 
-  /** Where people find it at this moment. */
   async findOnExplore(principal: Principal, eventId: string): Promise<ExplorePlace | null> {
     await this.tenantDb.withTenant(principal.orgId, (tx) => assertEventExists(tx, eventId));
     return this.explorePlace.explainPlace(eventId);
@@ -248,7 +246,6 @@ const countTickets = async (tx: Tx, eventIds: string[], now: Date) => {
   return new Map(counts.map((count) => [count.eventId, count]));
 };
 
-/** What the organizer has said about the event. */
 const loadSetup = async (tx: Tx, eventId: string) => {
   const [setup] = await tx
     .select({

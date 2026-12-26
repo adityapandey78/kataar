@@ -1,28 +1,19 @@
 import { ShowCard } from '@/common/components/show-card';
 import { CARD_SHAPE } from '@/common/constants/looks';
+import { INDIA_TIME_ZONE } from '@/common/constants/time';
 import { dayParts, todayIn } from '@/common/helpers/calendar';
-import { STRIP_DAY } from '@/modules/explore/constants/page';
-import { firstDay } from '@/modules/explore/helpers/filters';
-import { monthGroups, monthInWords, stripsOf } from '@/modules/explore/helpers/months';
-import type { Filters } from '@/modules/explore/types/explore';
-import type { DayGroup, Strip } from '@/modules/explore/types/helpers';
+import { STRIP_DAY, type StripDay } from '@/modules/explore/constants/page';
+import { findFirstDay } from '@/modules/explore/helpers/day-range';
+import { buildMonthStrips, formatMonth, groupByMonth } from '@/modules/explore/helpers/months';
+import type { MonthListProps } from '@/modules/explore/types/components';
 
-/** Of all India as a rule, because people travel for these. Beside each stands its month, so ten nights and one look different before anybody has read a word. */
-export const MonthList = ({
-  filters,
-  groups,
-  now,
-}: {
-  filters: Filters;
-  groups: DayGroup[];
-  now: string;
-}) => {
-  const moment = Date.parse(now);
-  return monthGroups(groups, firstDay(filters, moment)).map(({ month, events }) => (
+export const MonthList = ({ filters, groups, now }: MonthListProps) => {
+  const nowMs = Date.parse(now);
+  const today = todayIn(INDIA_TIME_ZONE, nowMs);
+  const months = groupByMonth(groups, findFirstDay(filters, nowMs));
+  return months.map(({ month, events }) => (
     <section key={month} className="explore-month">
-      <h3 className="display explore-month-name">
-        {monthInWords(month, todayIn('Asia/Kolkata', moment))}
-      </h3>
+      <h3 className="display explore-month-name">{formatMonth(month, today)}</h3>
       <ul className="grid min-w-0 gap-9 lg:gap-11">
         {events.map((event) => (
           <li key={event.id} className="explore-festival">
@@ -35,8 +26,8 @@ export const MonthList = ({
               storeName={event.store.name}
             />
             <div aria-hidden className="grid gap-3">
-              {stripsOf(event, month).map((strip) => (
-                <MonthStrip key={strip.month} {...strip} />
+              {buildMonthStrips(event, month).map((strip) => (
+                <MonthStrip key={strip.month} month={strip.month} days={strip.days} />
               ))}
             </div>
           </li>
@@ -46,46 +37,41 @@ export const MonthList = ({
   ));
 };
 
-const FIELD = 24;
-const APART = 8;
-const WIDE = 4;
-const HEIGHTS: Readonly<Record<Strip['days'][number], number>> = {
-  [STRIP_DAY.ON]: FIELD,
+const STRIP_HEIGHT = 24;
+const STROKE_WIDTH = 4;
+const STROKE_SPACING = 8;
+const STROKE_HEIGHTS: Readonly<Record<StripDay, number>> = {
+  [STRIP_DAY.ON]: STRIP_HEIGHT,
   [STRIP_DAY.WEEKEND]: 9,
   [STRIP_DAY.ORDINARY]: 5,
 };
 
-/** A month as its days: those of the festival stand tall, and weekends half high. */
-export const MonthStrip = ({
-  month,
-  days,
-}: {
-  /** Null: not known yet. */ month: string | null;
-  days: Strip['days'];
-}) => {
-  const name = month ? ` ${dayParts(`${month}-01`).month.slice(0, 3)}` : '';
+/** A month as its days: those of the festival stand tall, and weekends half high. `month` is null while nobody knows it. */
+export const MonthStrip = ({ month, days }: { month: string | null; days: StripDay[] }) => {
+  const monthName = month ? ` ${dayParts(`${month}-01`).month.slice(0, 3)}` : '';
+  const width = days.length * STROKE_SPACING - (STROKE_SPACING - STROKE_WIDTH);
   return (
     <div className="figures text-sm text-faint">
       <svg
-        viewBox={`0 0 ${days.length * APART - WIDE} ${FIELD}`}
+        viewBox={`0 0 ${width} ${STRIP_HEIGHT}`}
         preserveAspectRatio="none"
         className="h-7 w-full fill-ink"
       >
-        {days.map((day, place) => (
+        {days.map((day, index) => (
           <rect
-            key={place}
-            x={place * APART}
-            y={FIELD - HEIGHTS[day]}
-            width={WIDE}
-            height={HEIGHTS[day]}
+            key={index}
+            x={index * STROKE_SPACING}
+            y={STRIP_HEIGHT - STROKE_HEIGHTS[day]}
+            width={STROKE_WIDTH}
+            height={STROKE_HEIGHTS[day]}
           />
         ))}
       </svg>
       <p className="mt-1 flex justify-between">
-        <span>1{name}</span>
+        <span>1{monthName}</span>
         <span>
           {days.length}
-          {name}
+          {monthName}
         </span>
       </p>
     </div>

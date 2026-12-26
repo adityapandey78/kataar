@@ -1,18 +1,20 @@
-/**
- * The wait that is on the screen: since the press on a link, or since the page's loader came up. Whatever has to wait next goes on from
- * there, so that two waits in a row are one, and nobody who has waited already looks at an empty page for a moment more.
- */
-let wait: { began: number; withLoader: boolean } | null = null;
+/** Whatever has to wait next goes on from there, so that two waits in a row are one. */
+let currentWait: { startedAt: number; withLoader: boolean } | null = null;
 
-export const beginWait = (waited = 0, withLoader = false) => {
-  wait = { began: performance.now() - waited, withLoader };
+export const startWait = (waitedMs = 0, withLoader = false) => {
+  currentWait = { startedAt: performance.now() - waitedMs, withLoader };
 };
 
 export const endWait = () => {
-  wait = null;
+  currentWait = null;
 };
 
 export const waitSoFar = () =>
-  wait ? { waited: performance.now() - wait.began, withLoader: wait.withLoader } : NONE;
+  currentWait
+    ? {
+        waitedMs: performance.now() - currentWait.startedAt,
+        withLoader: currentWait.withLoader,
+      }
+    : NO_WAIT;
 
-export const NONE = { waited: 0, withLoader: false };
+export const NO_WAIT = { waitedMs: 0, withLoader: false };

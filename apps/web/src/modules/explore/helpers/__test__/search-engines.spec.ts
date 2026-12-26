@@ -3,7 +3,7 @@ import { NO_FILTERS } from '@/modules/explore/helpers/filters';
 import {
   isForSearchEngines,
   listsForSearchEngines,
-  searchText,
+  searchDescription,
   searchTitle,
 } from '@/modules/explore/helpers/search-engines';
 import type { Filters } from '@/modules/explore/types/explore';
@@ -84,10 +84,10 @@ describe('what search engines are shown', () => {
       months: [],
       prices: null,
     };
-    expect(searchText(filters({ city: 'Pune' }), 'Pune', counts)).toBe(
+    expect(searchDescription(filters({ city: 'Pune' }), 'Pune', counts)).toBe(
       'Comedy, music, food and more in Pune. See dates, prices and what is left, and book on Kataar.',
     );
-    expect(searchText(filters({ category: 'comedy' }), null, counts)).toBe(
+    expect(searchDescription(filters({ category: 'comedy' }), null, counts)).toBe(
       'Comedy across India, soonest first. See dates, prices and what is left, and book on Kataar.',
     );
   });

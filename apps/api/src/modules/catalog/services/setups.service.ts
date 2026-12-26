@@ -31,7 +31,6 @@ import type { EventTimes } from '@/modules/catalog/types/domain.js';
 import type { EventAction, WhichDates } from '@/modules/catalog/types/services.js';
 import { loadUnopenedBatches } from '@/modules/inventory/services/set-batches.js';
 
-/** Events as their organizers set them up: read, locked and changed, one or all dates of a series together. */
 @Injectable()
 export class SetupsService {
   constructor(
@@ -177,7 +176,6 @@ export class SetupsService {
     return firstOrNotFound(await this.findAll(tx, [eventId]), 'Event');
   }
 
-  /** The soonest first. */
   private async findAll(tx: Tx, eventIds: string[]): Promise<EventSetup[]> {
     const rows = await findEventRows(tx, eventIds);
     const pricesOf = await findPrices(tx, eventIds);

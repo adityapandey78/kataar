@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_VIDEO_BYTES, VIDEO_PROBLEMS } from '@kataar/shared';
-import { clockOf, refusedVideo, videoProblem } from '@/common/helpers/video-file';
+import { refusedVideo, videoProblem } from '@/common/helpers/video-file';
 
 const file = (type: string, size: number) => ({ type, size }) as File;
 const lasts = (seconds: number | null) => () => Promise.resolve(seconds);
@@ -43,16 +43,5 @@ describe('refusedVideo', () => {
 
   it.each([...VIDEO_PROBLEMS, null])('says what to do next: %s', (problem) => {
     expect(refusedVideo(problem)).toMatch(/Send an MP4|choose it again|Choose it again/);
-  });
-});
-
-describe('clockOf', () => {
-  it.each([
-    [0, '0:00'],
-    [7.9, '0:07'],
-    [42, '0:42'],
-    [60, '1:00'],
-  ])('writes %s seconds as %s', (seconds, words) => {
-    expect(clockOf(seconds)).toBe(words);
   });
 });

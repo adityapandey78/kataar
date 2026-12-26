@@ -1,43 +1,62 @@
 import { KEYBOARD_KEY } from '@/common/constants/keyboard';
 import type { SeatMapRow } from '@/common/types/event';
+import type { OpenSection } from '@/modules/event/types/event';
 
-const PAGE = 10;
+const ROWS_PER_PAGE = 10;
 
 /** The seat a key press leads to, or null when the key is not ours. Rows are centred, so up and down keep the column seen on screen. */
-export const move = (rows: SeatMapRow[], active: number, key: string): number | null => {
-  const at = rows.findIndex(
-    (row) => active >= row.firstIndex && active < row.firstIndex + row.seats,
+export const findNextSeat = (
+  rows: SeatMapRow[],
+  activeSeat: number,
+  key: string,
+): number | null => {
+  const rowIndex = rows.findIndex(
+    (row) => activeSeat >= row.firstIndex && activeSeat < row.firstIndex + row.seats,
   );
-  const row = rows[at];
+  const row = rows[rowIndex];
   if (!row) {
     return null;
   }
-  const last = row.firstIndex + row.seats - 1;
+  const lastSeat = row.firstIndex + row.seats - 1;
 
-  const toRow = (step: number) => {
-    const target = rows[Math.min(rows.length - 1, Math.max(0, at + step))]!;
-    const column = active - row.firstIndex + Math.floor((target.seats - row.seats) / 2);
+  const moveRows = (step: number) => {
+    const target = rows[Math.min(rows.length - 1, Math.max(0, rowIndex + step))]!;
+    const column = activeSeat - row.firstIndex + Math.floor((target.seats - row.seats) / 2);
     return target.firstIndex + Math.min(target.seats - 1, Math.max(0, column));
   };
 
   switch (key) {
     case KEYBOARD_KEY.ARROW_LEFT:
-      return Math.max(row.firstIndex, active - 1);
+      return Math.max(row.firstIndex, activeSeat - 1);
     case KEYBOARD_KEY.ARROW_RIGHT:
-      return Math.min(last, active + 1);
+      return Math.min(lastSeat, activeSeat + 1);
     case KEYBOARD_KEY.ARROW_UP:
-      return toRow(-1);
+      return moveRows(-1);
     case KEYBOARD_KEY.ARROW_DOWN:
-      return toRow(1);
+      return moveRows(1);
     case KEYBOARD_KEY.PAGE_UP:
-      return toRow(-PAGE);
+      return moveRows(-ROWS_PER_PAGE);
     case KEYBOARD_KEY.PAGE_DOWN:
-      return toRow(PAGE);
+      return moveRows(ROWS_PER_PAGE);
     case KEYBOARD_KEY.HOME:
       return row.firstIndex;
     case KEYBOARD_KEY.END:
-      return last;
+      return lastSeat;
     default:
       return null;
   }
+};
+
+/** The next seat after `from` that can be had, from the first one again after the last. Undefined when there is none. */
+export const findFreeSeat = (
+  rows: SeatMapRow[],
+  from: number,
+  { isFree, isSelected }: Pick<OpenSection, 'isFree' | 'isSelected'>,
+): number | undefined => {
+  const freeSeats = rows
+    .flatMap(({ firstIndex, seats }) =>
+      Array.from({ length: seats }, (_, offset) => firstIndex + offset),
+    )
+    .filter((index) => isFree(index) && !isSelected(index));
+  return freeSeats.find((index) => index > from) ?? freeSeats[0];
 };

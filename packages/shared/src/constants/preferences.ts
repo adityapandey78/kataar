@@ -10,7 +10,6 @@ export const HOUR_CYCLE = { TWELVE_HOURS: 'h12', TWENTY_FOUR_HOURS: 'h23' } as c
 export type HourCycle = ValueOf<typeof HOUR_CYCLE>;
 export const HOUR_CYCLES = valuesOf(HOUR_CYCLE);
 
-/** How one person wants the organizer app, in every organization they belong to. */
 export interface Preferences {
   theme: Theme;
   hourCycle: HourCycle;

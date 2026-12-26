@@ -3,21 +3,18 @@ import { expect, type Page, type Request, test } from '@playwright/test';
 import type { EventSetup, Json } from '@kataar/shared';
 import { API_URL } from '@e2e/addresses';
 import {
-  holdBack,
+  holdBackRequests,
   holdSeat,
-  lookAway,
+  setTabHidden,
   openDashboard,
   openEventSignedIn,
   openSeats,
   type Show,
-  showOnSale,
+  createShowOnSale,
   signInWithCode,
   takeSeats,
 } from '@e2e/support';
 
-// How often the pages ask, and what they say when they show what they remember
-
-/** The questions to the API from here on. */
 const questions = (page: Page): string[] => {
   const asked: string[] = [];
   page.on(
@@ -31,7 +28,6 @@ const questions = (page: Page): string[] => {
 };
 
 const bar = (page: Page) => page.getByRole('navigation', { name: 'Dashboard' });
-/** The row of an event that leads to its page. */
 const row = (page: Page, name: string) =>
   page.getByRole('main').getByRole('link', { name: new RegExp(`^${name}`) });
 
@@ -43,7 +39,7 @@ const getFreeTicket = async (page: Page, show: Show): Promise<void> => {
 };
 
 test('Today asks at most ten times a minute', async ({ page }) => {
-  await openDashboard(page, await showOnSale(), '/orders');
+  await openDashboard(page, await createShowOnSale(), '/orders');
   await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible();
   await page.clock.install();
   const asked = questions(page);
@@ -57,7 +53,6 @@ test('Today asks at most ten times a minute', async ({ page }) => {
     await page.clock.runFor(1_000);
   }
   expect(asked.length).toBeLessThanOrEqual(10);
-  // And yet what is being sold is looked at again
   expect(asked.filter((path) => path === '/v1/orders').length).toBeGreaterThan(2);
 });
 
@@ -65,7 +60,7 @@ test('who somebody is, is asked once from Explore to an event, back, and to thei
   page,
 }) => {
   const name = `Walk ${randomUUID().slice(0, 8)}`;
-  await openEventSignedIn(page, await showOnSale({ name }));
+  await openEventSignedIn(page, await createShowOnSale({ name }));
   const asked = questions(page);
   await page.goto(`/explore?${new URLSearchParams({ q: name })}`);
   const event = page
@@ -87,7 +82,7 @@ test('who somebody is, is asked once from Explore to an event, back, and to thei
 test('without a connection a page shows what it remembers and says so, and asks again', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, '/shows');
   const event = row(page, show.name);
   await expect(event).toBeVisible();
@@ -112,7 +107,7 @@ test('without a connection a buyer still sees the tickets they looked at before,
   page.on('request', (request) => request.url() === TICKETS && onTheWay.add(request));
   page.on('requestfinished', (request) => onTheWay.delete(request));
   page.on('requestfailed', (request) => onTheWay.delete(request));
-  const show = await showOnSale({ free: true });
+  const show = await createShowOnSale({ free: true });
   await getFreeTicket(page, show);
   const places = page.getByRole('navigation', { name: 'Main' });
   await places.getByRole('link', { name: /tickets/i }).click();
@@ -133,7 +128,7 @@ test('without a connection a buyer still sees the tickets they looked at before,
 });
 
 test('after a change no page opens with what was true before it', async ({ page }) => {
-  const { organizer, email, eventId } = await showOnSale();
+  const { organizer, email, eventId } = await createShowOnSale();
   const first = (await (await organizer.get(`/v1/events/${eventId}`)).json()) as Json<EventSetup>;
   const draft = {
     venueId: first.venueId,
@@ -152,7 +147,7 @@ test('after a change no page opens with what was true before it', async ({ page 
   }
 
   // Kept back, so that whatever is seen first would be from memory
-  const goOn = await holdBack(page, '**/v1/events?*');
+  const goOn = await holdBackRequests(page, '**/v1/events?*');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Second Try' })).toBeVisible();
   await bar(page).getByRole('link', { name: 'Events' }).click();
@@ -167,7 +162,7 @@ test('after a change no page opens with what was true before it', async ({ page 
 test('the counter of the box office never opens with a sale that a colleague has closed', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, `/shows/${show.eventId}/box-office`);
   const counter = page.getByRole('heading', { name: 'Who is next?' });
   await expect(counter).toBeVisible();
@@ -176,7 +171,7 @@ test('the counter of the box office never opens with a sale that a colleague has
   await expect(sell).toBeVisible();
   expect((await show.organizer.post(`/v1/events/${show.eventId}/close`)).ok()).toBe(true);
 
-  const goOn = await holdBack(page, `**/v1/events/${show.eventId}/sales`);
+  const goOn = await holdBackRequests(page, `**/v1/events/${show.eventId}/sales`);
   await sell.click();
   await page.waitForURL(`**/shows/${show.eventId}/box-office`);
   await expect(page.getByRole('main').locator('[aria-busy]').first()).toBeAttached();
@@ -187,7 +182,7 @@ test('the counter of the box office never opens with a sale that a colleague has
 });
 
 const EARLY = { name: 'Early bird', priceMinor: 150_000, quantity: 3 };
-/** The organizer makes the next batch dearer, which no page that stands open hears of. Then the early ones go, so that it is the one that sells. */
+/** No page that stands open hears of the organizer's change. */
 const nextBatchCosts = async (show: Show, priceMinor: number): Promise<void> => {
   const changed = await show.organizer.put(`/v1/events/${show.eventId}/batches`, {
     data: { ticketType: 'Stalls', batches: [EARLY, { name: 'Regular', priceMinor }] },
@@ -195,7 +190,6 @@ const nextBatchCosts = async (show: Show, priceMinor: number): Promise<void> => 
   expect(changed.ok(), await changed.text()).toBe(true);
   await takeSeats(show, 0, 3);
 };
-/** What the page says to the API that the tickets cost, when Hold is pressed. */
 const sentWith = async (page: Page, button: string): Promise<number> => {
   const [hold] = await Promise.all([
     page.waitForRequest(
@@ -211,7 +205,9 @@ const seatInRowB = (page: Page, number: number) =>
 test('a buyer who was told of a new price reads and sends it for every other choice too', async ({
   page,
 }) => {
-  const show = await showOnSale({ batches: [EARLY, { name: 'Regular', priceMinor: 250_000 }] });
+  const show = await createShowOnSale({
+    batches: [EARLY, { name: 'Regular', priceMinor: 250_000 }],
+  });
   await openEventSignedIn(page, show);
   await openSeats(page);
   await nextBatchCosts(show, 300_000);
@@ -232,7 +228,9 @@ test('a buyer who was told of a new price reads and sends it for every other cho
 test('a seller who was told of a new price reads and sends it for every other choice too', async ({
   page,
 }) => {
-  const show = await showOnSale({ batches: [EARLY, { name: 'Regular', priceMinor: 250_000 }] });
+  const show = await createShowOnSale({
+    batches: [EARLY, { name: 'Regular', priceMinor: 250_000 }],
+  });
   await openDashboard(page, show, `/shows/${show.eventId}/box-office`);
   await openSeats(page);
   await nextBatchCosts(show, 300_000);
@@ -257,7 +255,7 @@ test('going back to an event shows what its tickets cost by now, and not when it
 }) => {
   await page.clock.install();
   const inAnHour = new Date(Date.now() + 60 * 60_000).toISOString();
-  const show = await showOnSale({
+  const show = await createShowOnSale({
     batches: [
       { ...EARLY, quantity: undefined, endsAt: inAnHour },
       { name: 'Regular', priceMinor: 250_000 },
@@ -280,7 +278,9 @@ test('going back to an event shows what its tickets cost by now, and not when it
 test('the batches of an event are changed from what they are now, and never over what a colleague has changed', async ({
   page,
 }) => {
-  const show = await showOnSale({ batches: [EARLY, { name: 'Regular', priceMinor: 250_000 }] });
+  const show = await createShowOnSale({
+    batches: [EARLY, { name: 'Regular', priceMinor: 250_000 }],
+  });
   const regularCosts = async (priceMinor: number) =>
     expect(
       (
@@ -299,7 +299,7 @@ test('the batches of an event are changed from what they are now, and never over
   // Opened again, the page waits for the answer, and does not begin with the price from before
   await bar(page).getByRole('link', { name: 'Events' }).click();
   await regularCosts(300_000);
-  const goOn = await holdBack(page, `**/v1/events/${show.eventId}/sales`);
+  const goOn = await holdBackRequests(page, `**/v1/events/${show.eventId}/sales`);
   const asked = page.waitForRequest(`**/v1/events/${show.eventId}/sales`);
   await row(page, show.name).click();
   await asked;
@@ -332,7 +332,7 @@ test('tickets go with their owner who signs out in another tab, and the next per
   page,
   context,
 }) => {
-  const show = await showOnSale({ free: true });
+  const show = await createShowOnSale({ free: true });
   await getFreeTicket(page, show);
   await page.goto('/tickets');
   const theirs = page.getByRole('region', { name: 'Next up' });
@@ -347,7 +347,7 @@ test('tickets go with their owner who signs out in another tab, and the next per
   await expect(theirs).toHaveCount(0);
 
   // Kept back, so that whatever is seen first would be from memory
-  const goOn = await holdBack(page, '**/v1/account/tickets');
+  const goOn = await holdBackRequests(page, '**/v1/account/tickets');
   await signInWithCode(page);
   await page.waitForURL('/tickets');
   await expect(page.getByRole('heading', { level: 1, name: 'My tickets' })).toBeAttached();
@@ -361,8 +361,8 @@ test('when somebody else signs in in another tab, the dashboard shows nothing of
   context,
 }) => {
   const [first, second] = [
-    await showOnSale({ name: 'First Night' }),
-    await showOnSale({ name: 'Other Night' }),
+    await createShowOnSale({ name: 'First Night' }),
+    await createShowOnSale({ name: 'Other Night' }),
   ];
   await openDashboard(page, first, '/shows');
   await expect(row(page, first.name)).toBeVisible();
@@ -370,9 +370,9 @@ test('when somebody else signs in in another tab, the dashboard shows nothing of
   await openDashboard(await context.newPage(), second);
 
   // Kept back, so that the rows of the one before would stay until then
-  const goOn = await holdBack(page, '**/v1/events?*');
-  await lookAway(page, true);
-  await lookAway(page, false);
+  const goOn = await holdBackRequests(page, '**/v1/events?*');
+  await setTabHidden(page, true);
+  await setTabHidden(page, false);
   await expect(row(page, first.name)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Events' })).toBeVisible();
   goOn();
@@ -384,7 +384,7 @@ test('once the session is over, the dashboard leads to signing in instead of to 
   page,
   context,
 }) => {
-  await openDashboard(page, await showOnSale(), '/orders');
+  await openDashboard(page, await createShowOnSale(), '/orders');
   await expect(page.getByRole('heading', { name: 'No orders yet' })).toBeVisible();
   await bar(page).getByRole('link', { name: 'Team' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
@@ -396,7 +396,7 @@ test('once the session is over, the dashboard leads to signing in instead of to 
 test('a form never starts with what is remembered, or saving it would undo what a colleague changed', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, '/settings/organization');
   const seller = page.getByRole('textbox', { name: 'Legal name' });
   await expect(seller).toHaveValue('');
@@ -411,7 +411,7 @@ test('a form never starts with what is remembered, or saving it would undo what 
   };
   expect((await show.organizer.put('/v1/organizer-profile', { data: profile })).ok()).toBe(true);
 
-  const goOn = await holdBack(page, '**/v1/organizer-profile');
+  const goOn = await holdBackRequests(page, '**/v1/organizer-profile');
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Who sells' })).toBeVisible();
   await expect(seller).toHaveCount(0);

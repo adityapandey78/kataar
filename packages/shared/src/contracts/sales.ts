@@ -11,7 +11,7 @@ import type { EventPeople } from './people.ts';
 import type { SaleBatch } from './store.ts';
 import type { Visit } from './visit.ts';
 
-// What the organizer app shows about shows, orders and money. Amounts are in the currency's smallest unit.
+// Amounts are in the currency's smallest unit.
 
 /** Places in tickets. `held` counts only holds that can still be paid for, so the three always add up to `capacity`. */
 export interface Places {
@@ -27,11 +27,8 @@ export interface ShowRow extends Places {
   /** Null: we draw one. */
   poster: Picture | null;
   startsAt: Date;
-  /** Null: it does not say. */
   endsAt: Date | null;
-  /** Null: it has only one date. */
   seriesId: string | null;
-  /** One ticket for all dates of the series. */
   isPass: boolean;
   /** So many dates this row stands for: the numbers are of all of them, and the rest is of this one. */
   dates: number;
@@ -59,12 +56,10 @@ export interface ShowList {
   nextCursor: string | null;
 }
 
-/** Every event that was published: what is coming first, soonest first, then what is over, latest first. */
 export interface ShowNames {
   shows: { id: string; name: string; startsAt: Date; timezone: string }[];
 }
 
-/** All dates of an event, and its passes, by when they start. */
 export type ShowDates = Pick<ShowList, 'now' | 'shows'>;
 
 export interface SectionSales extends Places {
@@ -82,7 +77,6 @@ export interface BatchSales extends Omit<SaleBatch, 'bookingFeeMinor'> {
   currency: string;
   sold: number;
   held: number;
-  /** On an event that is on sale. */
   mayChange: BatchChange;
 }
 
@@ -100,14 +94,12 @@ export interface ShowSales extends EventPeople, Visit {
   now: Date;
   show: ShowRow;
   doorsAt: Date | null;
-  /** A form filled the end in, and nobody has said yet that it is right. */
   endIsGuess: boolean;
   description: string | null;
   category: EventCategory;
   type: EventType | null;
   suggestedType: string | null;
   minAge: number | null;
-  /** Somebody has said that everybody may come. */
   allAges: boolean;
   languages: Language[];
   terms: string | null;
@@ -127,7 +119,7 @@ export interface ShowSales extends EventPeople, Visit {
   money: Receipt | null;
 }
 
-/** Before an event is cancelled: whom it concerns. After: how far their refunds are. */
+/** Before it is cancelled: whom it concerns. After: how far their refunds are. */
 export interface EventCancellation {
   /** Null: it is not cancelled. */
   cancelledAt: Date | null;
@@ -154,7 +146,6 @@ export interface EventCancellation {
   };
 }
 
-/** How many refused refunds of an event are tried again. */
 export interface RetriedRefunds {
   refunds: number;
 }
@@ -162,7 +153,6 @@ export interface RetriedRefunds {
 export interface OrderRow {
   /** The hold's id: a hold has at most one booking and one payment that counts. */
   id: string;
-  /** What people read out to each other. */
   reference: string;
   status: OrderStatus;
   /** The provider would not send the money back, so it is still owed. */
@@ -234,10 +224,8 @@ export interface MoneyView {
   shows: (Receipt & { event: { id: string; name: string; startsAt: Date; timezone: string } })[];
 }
 
-/** What was sold at the box office on a day in India, for whoever counts the till. */
 export interface TillView {
   day: string;
-  /** One for each way to pay and currency. */
   ways: {
     paidBy: PaidBy | null;
     currency: string;

@@ -3,11 +3,11 @@ import type { ValueOf } from '../types/helpers.ts';
 import { EVENT_TYPE, type EventType } from './event-types.ts';
 import { EVENT_CATEGORY, type EventCategory } from './event.ts';
 
-/** What a visitor does at an event. It decides what the organizer is asked, and in which words buyers read it. */
+/** Decides what the organizer is asked, and in which words buyers read it. */
 export const VISIT_KIND = { WATCH: 'watch', TAKE_PART: 'take_part', DROP_IN: 'drop_in' } as const;
 export type VisitKind = ValueOf<typeof VISIT_KIND>;
 
-/** How hard an outing is, the easiest first. What each asks of somebody stands on the page, in a sentence. */
+/** The easiest first. What each asks of somebody stands on the page, in a sentence. */
 export const OUTING_LEVEL = {
   EVERYONE: 'everyone',
   EASY: 'easy',
@@ -27,7 +27,6 @@ export const LEVEL = { ...OUTING_LEVEL, ...CLASS_LEVEL } as const;
 export type Level = ValueOf<typeof LEVEL>;
 export const LEVELS = valuesOf(LEVEL);
 
-/** What happens in bad weather. */
 export const WEATHER_PLAN = {
   GOES_AHEAD: 'goes_ahead',
   MAY_MOVE: 'may_move',

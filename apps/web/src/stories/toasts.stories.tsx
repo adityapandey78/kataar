@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { TextButton } from '@/common/components/text-button';
 import { Toasts } from '@/common/components/toasts';
-import { toast, toastFailed, undo } from '@/common/helpers/toast';
+import { toast, toastFailed, undoAction } from '@/common/helpers/toast';
 import type { Mark } from '@/common/types/components';
 import '@/stories/stories.css';
 
@@ -10,13 +10,13 @@ export default { title: 'Toasts' } satisfies Meta;
 const ANSWER_MS = 1_200;
 const answer = () => new Promise<void>((done) => setTimeout(done, ANSWER_MS));
 
-type Message = [where: string, words: string, show?: Mark | (() => void)];
+type Message = [where: string, text: string, show?: Mark | (() => void)];
 
 const DONE: Message[] = [
   ['Buyer, tickets held', '2 tickets held for you until 7:42 pm', 'safe'],
   ['Buyer, paid', '2 tickets are yours: Midnight Qawwali', 'joy'],
   ['Buyer, paying', 'You let 2 tickets go. They are back on sale.', 'farewell'],
-  ['Buyer, waiting room', 'You are in line', 'patience'],
+  ['Buyer, waiting room', 'You are in the queue', 'patience'],
   ['After an invitation', 'You joined Rang Bhavan', 'welcome'],
   ['Settings, security', 'Passkey added. Next time, sign in without a code.', 'safe'],
   ['Settings', 'Preferences saved', 'nod'],
@@ -29,17 +29,17 @@ const DONE: Message[] = [
     () => changeRole(() => Promise.resolve()),
   ],
 ];
-const OPEN = { way: { words: 'Open it', go: '/dashboard' } };
+const OPEN = { action: { label: 'Open it', target: '/dashboard' } };
 const FAILED: Message[] = [
   [
     'Buyer, a seat was taken',
     'Nothing is held yet',
-    () => toastFailed('Nothing is held yet', { mark: 'pity' }),
+    () => toastFailed('Nothing is held yet', { icon: 'pity' }),
   ],
   [
     'Buyer, paying',
     'The payment did not open. Nothing was charged.',
-    () => toastFailed('The payment did not open. Nothing was charged.', { mark: 'alert' }),
+    () => toastFailed('The payment did not open. Nothing was charged.', { icon: 'alert' }),
   ],
   [
     'An event, when they had left the page already',
@@ -60,16 +60,16 @@ const FAILED: Message[] = [
 
 const changeRole = (putBack: () => Promise<void>, role = 'Finance') => {
   toast(`Role changed to ${role}: Farah Khan`, {
-    way: undo({
-      meanwhile: 'Changing it back',
-      run: async () => {
+    action: undoAction({
+      progressText: 'Changing it back',
+      undo: async () => {
         await answer();
         await putBack();
-        return { words: 'Role changed back to Support: Farah Khan' };
+        return { text: 'Role changed back to Support: Farah Khan' };
       },
-      refused: () => ({
-        words: 'Not undone. The role is now Finance: Farah Khan',
-        way: { words: 'Open Team', go: '/dashboard' },
+      failure: () => ({
+        text: 'Not undone. The role is now Finance: Farah Khan',
+        action: { label: 'Open Team', target: '/dashboard' },
       }),
     }),
   });
@@ -92,7 +92,7 @@ const List = ({
         <li key={words}>
           <TextButton
             className="text-left"
-            onClick={typeof show === 'function' ? show : () => toast(words, { mark: show })}
+            onClick={typeof show === 'function' ? show : () => toast(words, { icon: show })}
           >
             {words}
           </TextButton>

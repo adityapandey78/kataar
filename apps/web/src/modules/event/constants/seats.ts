@@ -7,7 +7,6 @@ export const SEAT_STATE = {
 } as const;
 export type SeatState = ValueOf<typeof SEAT_STATE>;
 
-/** What a press on the map does there. */
 export const MAP_PRESS = {
   NOTHING: 'nothing',
   ZOOM_IN: 'closer',
@@ -24,7 +23,6 @@ export const MAP_STATUS = {
 } as const;
 export type MapStatus = ValueOf<typeof MAP_STATUS>;
 
-/** Where tickets were picked before this page. */
 export const PICKED_BEFORE = {
   ON_OTHER_DATE: 'date',
   BEFORE_SIGN_IN: 'sign-in',

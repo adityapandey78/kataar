@@ -1,35 +1,34 @@
-import { type Step, STEP, STEPS } from '@/modules/shows/helpers/event-form';
+import { STEP, type Step, STEPS } from '@/modules/shows/constants/wizard-step';
 
-const NAMES: Readonly<Record<Step, string>> = {
+const STEP_NAMES: Readonly<Record<Step, string>> = {
   [STEP.DETAILS]: 'Details',
   [STEP.VENUE]: 'Venue',
   [STEP.TICKETS]: 'Tickets',
   [STEP.REVIEW]: 'Review',
 };
 
-/** How far along it is. Whatever is finished can be pressed. */
 export const StepsBar = ({
   step,
-  last,
+  lastStep,
   onStep,
 }: {
   step: Step;
-  last: Step;
+  lastStep: Step;
   onStep(step: Step): void;
 }) => {
-  const at = STEPS.indexOf(step);
+  const stepIndex = STEPS.indexOf(step);
   return (
     <nav aria-label="Steps">
       <ol className="steps">
         {STEPS.map((name, index) => (
-          <li key={name} data-done={index <= at || undefined}>
+          <li key={name} data-done={index <= stepIndex || undefined}>
             <button
               type="button"
               aria-current={name === step ? 'step' : undefined}
-              disabled={index > STEPS.indexOf(last)}
+              disabled={index > STEPS.indexOf(lastStep)}
               onClick={() => name !== step && onStep(name)}
             >
-              <span className="figures">{index + 1}</span> {NAMES[name]}
+              <span className="figures">{index + 1}</span> {STEP_NAMES[name]}
             </button>
           </li>
         ))}

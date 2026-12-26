@@ -108,7 +108,7 @@ export class SectionLimitDto {
   places!: number;
 }
 
-/** One more date of the same event. When its sales open is said once for all dates. */
+/** When its sales open is said once for all dates. */
 export class EventDateDto {
   @IsMoment()
   startsAt!: string;
@@ -127,7 +127,6 @@ export class EventDateDto {
   salesEndAt?: string | null;
 }
 
-/** What an organizer says about an event, new or changed. */
 export class EventDto extends VisitDto {
   @IsUUID('all')
   venueId!: string;
@@ -148,7 +147,6 @@ export class EventDto extends VisitDto {
   @IsUUID('all')
   posterId?: string | null;
 
-  /** The same for a video, and what is said in it. */
   @IsOptional()
   @IsUUID('all')
   videoId?: string | null;
@@ -164,7 +162,6 @@ export class EventDto extends VisitDto {
   @IsIn(EVENT_TYPES)
   type?: EventType;
 
-  /** When no type fits. */
   @IsOptional()
   @Trim()
   @IsString()
@@ -176,7 +173,6 @@ export class EventDto extends VisitDto {
   @IsIn(EVENT_CATEGORIES)
   category?: EventCategory;
 
-  /** Left out: all ages. */
   @IsOptional()
   @IsInt()
   @Min(MIN_AGE)
@@ -195,7 +191,6 @@ export class EventDto extends VisitDto {
   @IsIn(LANGUAGES, { each: true })
   languages?: Language[];
 
-  /** House rules in the organizer's own words. */
   @IsOptional()
   @Trim()
   @IsString()
@@ -210,7 +205,7 @@ export class EventDto extends VisitDto {
   @Type(() => PerformerDto)
   performers?: PerformerDto[];
 
-  /** Who pays for it besides its visitors. The same. */
+  /** Left out of a change: as it is. */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_SPONSORS)
@@ -221,12 +216,10 @@ export class EventDto extends VisitDto {
   @IsMoment()
   startsAt!: string;
 
-  /** On another day for several days on one ticket. Left out: it does not say. */
   @IsOptional()
   @IsMoment()
   endsAt?: string;
 
-  /** The end was filled in by the software, and nobody has looked at it yet. */
   @IsOptional()
   @IsBoolean()
   endIsGuess?: boolean;
@@ -258,7 +251,6 @@ export class EventDto extends VisitDto {
   @IsMoment()
   salesEndAt?: string;
 
-  /** Buyers queue for their turn instead of all choosing seats at once. */
   @IsOptional()
   @IsBoolean()
   waitingRoom?: boolean;
@@ -274,7 +266,6 @@ export class EventDto extends VisitDto {
   @Type(() => TicketTypeDto)
   ticketTypes!: TicketTypeDto[];
 
-  /** Standing sections that sell fewer places than they have. */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_SECTIONS)
@@ -282,7 +273,6 @@ export class EventDto extends VisitDto {
   @Type(() => SectionLimitDto)
   sectionLimits?: SectionLimitDto[];
 
-  /** The same event on more dates: each sells its own places, and lists show one card for all of them. */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_SERIES_DATES - 1)

@@ -10,7 +10,6 @@ import { TenantDb } from '@/common/db/tenant-db.service.js';
 import type { Principal } from '@/common/types/principal.js';
 import { BotCheck } from '@/modules/shield/services/bot-check.js';
 
-/** Who got tickets, who was stopped at the check, and how long the others waited. */
 @Injectable()
 export class FairnessService {
   constructor(
@@ -50,7 +49,7 @@ export class FairnessService {
     });
   }
 
-  /** How many people waited how many minutes, counted by the gate. */
+  /** Counted by the gate. */
   private async loadWaits(eventId: string): Promise<FairnessReport['waits']> {
     const peopleByMinutes = await this.valkey.hgetall(roomKeys(eventId).waits);
     const waits = Object.entries(peopleByMinutes).map(([minutes, people]) => ({

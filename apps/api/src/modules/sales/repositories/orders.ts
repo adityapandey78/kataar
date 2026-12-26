@@ -19,10 +19,8 @@ import type { FoundOrder, OrderSearch } from '@/modules/sales/types/repositories
 
 export const orderStatus = sql<OrderStatus>`case when ${checkouts.status} = 'refunding' then 'refunding' when ${checkouts.status} = 'refunded' then 'refunded' when ${bookings.cancelledAt} is not null then 'cancelled' else 'sold' end`;
 
-/** When it was sold, or when money was first asked for. */
 const placedAt = sql<Date>`coalesce(${bookings.createdAt}, ${checkouts.createdAt}, ${holds.createdAt})`;
 
-/** The newest first. */
 export const loadOrders = async (tx: Tx, search: OrderSearch): Promise<FoundOrder[]> => {
   const orders = selectOrderIds(tx, search);
   const rows = await tx
@@ -82,7 +80,7 @@ export const selectRefusedRefund = (tx: Tx) =>
     .from(refunds)
     .where(and(eq(refunds.checkoutId, checkouts.id), eq(refunds.status, REFUND_STATUS.FAILED)));
 
-/** The holds that are orders. Each list knows its own moment (`placedAt`), so a period is cut out before anything is joined to it. */
+/** Each list knows its own moment (`placedAt`), so a period is cut out before anything is joined to it. */
 const selectOrderIds = (tx: Tx, search: OrderSearch) => {
   const sold = selectSold(tx, search);
   const paidForNothing = selectPaidForNothing(tx, search);

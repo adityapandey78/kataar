@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { HomePage } from '@/modules/tickets/pages/home-page';
+import { MyTicketsPage } from '@/modules/tickets/pages/my-tickets-page';
 
 export const metadata: Metadata = { title: 'My tickets' };
 
 const Page = () => {
-  return <HomePage />;
+  return <MyTicketsPage />;
 };
 
 export default Page;

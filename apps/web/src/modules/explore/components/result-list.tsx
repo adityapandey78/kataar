@@ -2,104 +2,107 @@
 import { LongList } from '@/common/components/long-list';
 import { ShowCard } from '@/common/components/show-card';
 import { CARD_SHAPE } from '@/common/constants/looks';
-import { useList } from '@/common/hooks/use-list';
+import { useApiList } from '@/common/hooks/use-api-list';
 import { DayList } from '@/modules/explore/components/day-list';
 import { MonthList } from '@/modules/explore/components/month-list';
-import { LIST_LAYOUT } from '@/modules/explore/constants/page';
-import { dayGroups } from '@/modules/explore/helpers/days';
-import { byWeekend } from '@/modules/explore/helpers/weekends';
-import { resultsQuestion } from '@/modules/explore/services/explore-api';
-import type { ResultListProps } from '@/modules/explore/types/components';
+import { LIST_LAYOUT, POSTER_GRID_CLASS, ROW_GRID_CLASS } from '@/modules/explore/constants/page';
+import { groupByDay } from '@/modules/explore/helpers/days';
+import { mergeWeekends } from '@/modules/explore/helpers/weekends';
+import { resultsQuery } from '@/modules/explore/services/explore-api';
+import type {
+  EventGridProps,
+  LoadedPagesProps,
+  ResultListProps,
+} from '@/modules/explore/types/components';
 import type { Results } from '@/modules/explore/types/explore';
 
-export const RESULT_GRID =
-  'grid grid-cols-2 gap-x-4 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-12';
-
-export const ROWS = 'grid gap-x-7 gap-y-8 lg:grid-cols-2';
-
-/** One question's answer, by its days or in another order. Back from an event finds the pages that were opened. */
-export const ResultList = ({ view, filters, query, first, without }: ResultListProps) => {
-  const list = useList(resultsQuestion(query, first.now), { first });
+export const ResultList = ({
+  layout,
+  filters,
+  query,
+  firstPage,
+  hiddenEventId,
+}: ResultListProps) => {
+  const list = useApiList(resultsQuery(query, firstPage.now), { firstPage });
   const { pages } = list;
   return (
-    <LongList list={list} shown={onceEach(pages).length} what="events">
-      <Laid
-        view={view}
+    <LongList list={list} shown={listUniqueEvents(pages).length} what="events">
+      <LoadedPages
+        layout={layout}
         filters={filters}
         pages={pages}
-        isCut={new URLSearchParams(query).has('perDay')}
-        now={first.now}
-        without={without}
+        hasDayLimit={new URLSearchParams(query).has('perDay')}
+        now={firstPage.now}
+        hiddenEventId={hiddenEventId}
       />
     </LongList>
   );
 };
 
 /** Something may have gone on sale between two pages and pushed an event onto both. */
-const onceEach = (pages: Results[]) => [
-  ...new Map(pages.flatMap((page) => page.events).map((event) => [event.id, event])).values(),
-];
+const listUniqueEvents = (pages: Results[]) => {
+  const events = pages.flatMap((page) => page.events);
+  return [...new Map(events.map((event) => [event.id, event])).values()];
+};
 
-const Laid = ({
-  view,
+const LoadedPages = ({
+  layout,
   filters,
   pages,
-  isCut,
+  hasDayLimit,
   now,
-  without,
-}: Pick<ResultListProps, 'view' | 'filters' | 'without'> & {
-  pages: Results[];
-  isCut: boolean;
-  now: string;
-}) => {
-  switch (view) {
+  hiddenEventId,
+}: LoadedPagesProps) => {
+  switch (layout) {
     case LIST_LAYOUT.DAYS:
       return (
-        <DayList filters={filters} groups={dayGroups(pages, isCut)} now={now} without={without} />
+        <DayList
+          filters={filters}
+          groups={groupByDay(pages, hasDayLimit)}
+          now={now}
+          hiddenEventId={hiddenEventId}
+        />
       );
     case LIST_LAYOUT.WEEKENDS:
       return (
         <DayList
           filters={filters}
-          groups={byWeekend(dayGroups(pages, isCut))}
+          groups={mergeWeekends(groupByDay(pages, hasDayLimit))}
           now={now}
-          without={without}
+          hiddenEventId={hiddenEventId}
         />
       );
     case LIST_LAYOUT.MONTHS:
-      return <MonthList filters={filters} groups={dayGroups(pages, isCut)} now={now} />;
+      return <MonthList filters={filters} groups={groupByDay(pages, hasDayLimit)} now={now} />;
     case LIST_LAYOUT.POSTERS:
-      return <Grid pages={pages} now={now} className={RESULT_GRID} shape={CARD_SHAPE.STANDING} />;
+      return (
+        <EventGrid
+          pages={pages}
+          now={now}
+          className={POSTER_GRID_CLASS}
+          shape={CARD_SHAPE.STANDING}
+        />
+      );
     case LIST_LAYOUT.ROWS:
-      return <Grid pages={pages} now={now} className={ROWS} shape={CARD_SHAPE.LYING} />;
+      return (
+        <EventGrid pages={pages} now={now} className={ROW_GRID_CLASS} shape={CARD_SHAPE.LYING} />
+      );
   }
 };
 
-const Grid = ({
-  pages,
-  now,
-  className,
-  shape,
-}: {
-  pages: Results[];
-  now: string;
-  className: string;
-  shape: typeof CARD_SHAPE.STANDING | typeof CARD_SHAPE.LYING;
-}) => {
-  return (
-    <ul className={className}>
-      {onceEach(pages).map((event) => (
-        <li key={event.id} className="min-w-0">
-          <ShowCard
-            canSave
-            shape={shape}
-            slug={event.store.slug}
-            event={event}
-            now={now}
-            storeName={event.store.name}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-};
+const EventGrid = ({ pages, now, className, shape }: EventGridProps) => (
+  <ul className={className}>
+    {listUniqueEvents(pages).map((event) => (
+      <li key={event.id} className="min-w-0">
+        <ShowCard
+          canSave
+          shape={shape}
+          slug={event.store.slug}
+          event={event}
+          now={now}
+          storeName={event.store.name}
+        />
+      </li>
+    ))}
+  </ul>
+);

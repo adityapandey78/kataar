@@ -25,7 +25,7 @@ import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 
 const END_OF_TIME = new Date(8.64e15);
 
-/** The batches of an event that is on sale. Those of a draft are changed with the draft. */
+/** Only for an event that is on sale. The batches of a draft are changed with the draft. */
 @Injectable()
 export class BatchesService {
   constructor(

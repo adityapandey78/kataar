@@ -3,7 +3,7 @@ import { summarizeOtherDates } from '@/modules/discover/domain/series.js';
 import type { ComingDate } from '@/modules/discover/types/domain.js';
 import type { CardAvailability } from '@/modules/discover/types/helpers.js';
 
-/** What the card of each event says about its places and the other dates of its series. `dates`: all coming ones of these series. */
+/** `dates`: all coming ones of these series. */
 export const describeAvailability = (
   shown: { id: string; seriesId: string | null }[],
   dates: Omit<ComingDate, 'hasPlaces'>[],

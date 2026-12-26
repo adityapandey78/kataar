@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sellingNow, showState, stateLabel } from '@/common/helpers/show-state';
+import { findShowsOnSale, showState, stateLabel } from '@/common/helpers/show-state';
 
 const now = '2027-01-10T12:00:00.000Z';
 const show = {
@@ -71,6 +71,6 @@ describe('show state', () => {
       },
       { ...show, id: 'over', startsAt: '2027-01-01T00:00:00.000Z', soldLastHour: 9 },
     ];
-    expect(sellingNow(shows, now).map(({ id }) => id)).toEqual(['busy', 'paying']);
+    expect(findShowsOnSale(shows, now).map(({ id }) => id)).toEqual(['busy', 'paying']);
   });
 });

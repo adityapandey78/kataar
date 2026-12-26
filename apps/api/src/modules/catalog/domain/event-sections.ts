@@ -3,7 +3,6 @@ import { EVENT_ERROR, SECTION_KIND, type SectionKind } from '@kataar/shared';
 import { DomainError } from '@/common/errors/domain-error.js';
 import type { SectionLimit, TicketTypeSpec } from '@/modules/catalog/types/domain.js';
 
-/** Every section of the venue must be sold under exactly one ticket type, and all prices share one currency. */
 export const validateTicketTypes = (
   venueSectionIds: string[],
   ticketTypes: TicketTypeSpec[],

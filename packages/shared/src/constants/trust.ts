@@ -12,7 +12,6 @@ export const EXPLORE_STATE = {
 export type ExploreState = ValueOf<typeof EXPLORE_STATE>;
 export const EXPLORE_STATES = valuesOf(EXPLORE_STATE);
 
-/** What somebody can say is wrong with an event, in the order they are asked. */
 export const REPORT_REASON = {
   NOT_REAL: 'not_real',
   WRONG_DETAILS: 'wrong_details',

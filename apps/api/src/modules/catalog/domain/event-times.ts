@@ -6,7 +6,6 @@ import type { EventEnd, EventTimes } from '@/modules/catalog/types/domain.js';
 /** No evening is guessed to be longer. */
 const LONGEST_GUESS_HOURS = 6;
 
-/** All that the times of a draft have to fulfil. */
 export const assertDraftTimesFit = (times: EventTimes, endIsGuess: boolean, now: Date): void => {
   assertStillToCome(times, now);
   assertTimesFit(times);
@@ -78,7 +77,6 @@ export const assertGuessIsShort = ({
   }
 };
 
-/** What is put on sale has not started, and somebody can still buy it. */
 export const assertStillToCome = (
   event: Pick<EventTimes, 'startsAt' | 'salesEndAt'>,
   now: Date,

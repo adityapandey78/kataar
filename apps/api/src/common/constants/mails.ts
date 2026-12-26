@@ -1,6 +1,5 @@
 import type { ValueOf } from '@kataar/shared';
 
-/** Mails that the worker writes and sends (`common/mail/queue-mail.ts`). */
 export const MAIL_KIND = {
   KATAAR_STORE_WAITING: 'kataar.store_waiting',
   KATAAR_STORE_CHANGED: 'kataar.store_changed',
@@ -22,7 +21,6 @@ export const MAIL_KIND = {
 } as const;
 export type MailKind = ValueOf<typeof MAIL_KIND>;
 
-/** By whom they go to. */
 export const MAIL_KINDS = {
   /** `SUPPORT_EMAIL`. */
   kataar: [MAIL_KIND.KATAAR_STORE_WAITING, MAIL_KIND.KATAAR_STORE_CHANGED, MAIL_KIND.KATAAR_REPORT],
@@ -36,18 +34,15 @@ export const MAIL_KINDS = {
     MAIL_KIND.EVENT_OPEN_AGAIN,
     MAIL_KIND.EVENT_MOVED,
   ],
-  /** One mail for each person. */
   holder: [
     MAIL_KIND.HOLDER_STOPPED,
     MAIL_KIND.HOLDER_GOES_AHEAD,
     MAIL_KIND.HOLDER_MOVED,
     MAIL_KIND.HOLDER_DATE_CANCELLED,
   ],
-  /** One mail for each person who wants to hear that places are back. */
   waiter: [MAIL_KIND.WAITER_PLACES_BACK],
   reporter: [MAIL_KIND.REPORT_ANSWERED],
 } as const;
 export type OwnersMailKind = (typeof MAIL_KINDS)['owners'][number];
 export type HolderMailKind = (typeof MAIL_KINDS)['holder'][number];
-/** About one person and one event. */
 export type PersonMailKind = (typeof MAIL_KINDS)['holder' | 'waiter'][number];

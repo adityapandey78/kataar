@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { nextDate } from '@/modules/event/helpers/dates';
+import { findNextDate } from '@/modules/event/helpers/dates';
 import { fetchSeries } from '@/modules/event/services/fetch-event';
 
 interface Props {
@@ -10,7 +10,7 @@ interface Props {
 const Page = async ({ params }: Props) => {
   const { store, seriesId } = await params;
   const { dates } = await fetchSeries(store, seriesId);
-  const next = nextDate(dates);
+  const next = findNextDate(dates);
   redirect(next ? `/${store}/events/${next.id}` : `/${store}`);
 };
 

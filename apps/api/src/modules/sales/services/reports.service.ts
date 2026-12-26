@@ -32,7 +32,6 @@ const NOTHING: SalesFigures = {
   yoursMinor: 0,
 };
 
-/** How sales went in a period. */
 @Injectable()
 export class ReportsService {
   constructor(private readonly tenantDb: TenantDb) {}
@@ -106,7 +105,6 @@ const loadTotalsByShow = async (tx: Tx, sales: DailySales[]): Promise<SalesRepor
 const hasSalesOrRefunds = ({ tickets, salesMinor, refundedMinor }: SalesFigures): boolean =>
   tickets > 0 || salesMinor > 0 || refundedMinor > 0;
 
-/** One for all that share a key, with their sums. What else it says is the first one's. */
 const mergeBy = (sales: DailySales[], key: (day: DailySales) => string): DailySales[] =>
   [...Map.groupBy(sales, key).values()].map((group) => ({
     ...group[0]!,

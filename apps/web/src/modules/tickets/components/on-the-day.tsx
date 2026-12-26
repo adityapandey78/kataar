@@ -1,36 +1,40 @@
 import { VISIT_KIND, visitKindOf } from '@kataar/shared';
-import { goodUntil, outingTimes } from '@/common/helpers/visit-words';
+import { outingTimes, validUntilText } from '@/common/helpers/visit-text';
+import type { VisitFact } from '@/common/types/helpers';
 import type { Ticket } from '@/modules/tickets/types/tickets';
 
-/** What somebody who takes part or drops in looks up on the day. Nothing for a concert, whose ticket says all of it. */
+/** Nothing for a concert, whose ticket says all of it. */
 export const OnTheDay = ({ event }: Pick<Ticket, 'event'>) => {
-  const kind = visitKindOf(event);
-  const until = goodUntil(event, event.timezone);
-  const facts = [
-    ...outingTimes(event, event.timezone),
-    ...(kind === VISIT_KIND.TAKE_PART && event.bring.length > 0
-      ? [{ term: 'Bring', words: event.bring.join(', ') }]
-      : []),
-    ...(kind === VISIT_KIND.DROP_IN && event.openingHours
-      ? [{ term: 'Open', words: event.openingHours }]
-      : []),
-  ];
-  if (facts.length === 0 && !until) {
+  const facts = [...outingTimes(event, event.timezone), ...listFactsOfKind(event)];
+  const validUntil = validUntilText(event, event.timezone);
+  if (facts.length === 0 && !validUntil) {
     return null;
   }
   return (
     <div className="mt-7 max-w-md border-t border-line pt-4">
-      {until && (
-        <p className="mb-3 text-lg font-bold">Good for one visit, any day until {until}.</p>
+      {validUntil && (
+        <p className="mb-3 text-lg font-bold">Good for one visit, any day until {validUntil}.</p>
       )}
       <dl className="grid gap-3">
-        {facts.map(({ term, words }) => (
+        {facts.map(({ term, text }) => (
           <div key={term}>
             <dt className="text-mute">{term}</dt>
-            <dd className="text-lg leading-snug font-semibold break-words">{words}</dd>
+            <dd className="text-lg leading-snug font-semibold break-words">{text}</dd>
           </div>
         ))}
       </dl>
     </div>
   );
+};
+
+const listFactsOfKind = (event: Ticket['event']): VisitFact[] => {
+  const { bring, openingHours } = event;
+  switch (visitKindOf(event)) {
+    case VISIT_KIND.TAKE_PART:
+      return bring.length > 0 ? [{ term: 'Bring', text: bring.join(', ') }] : [];
+    case VISIT_KIND.DROP_IN:
+      return openingHours ? [{ term: 'Open', text: openingHours }] : [];
+    case VISIT_KIND.WATCH:
+      return [];
+  }
 };

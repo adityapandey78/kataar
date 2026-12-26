@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cardWords, dayTitle } from '@/modules/explore/helpers/days';
-import { byWeekend } from '@/modules/explore/helpers/weekends';
+import { buildCardDateTexts, buildDayTitle } from '@/modules/explore/helpers/days';
+import { mergeWeekends } from '@/modules/explore/helpers/weekends';
 import type { DayGroup } from '@/modules/explore/types/helpers';
 
 /** Thursday morning in India. */
@@ -16,7 +16,7 @@ const event = (id: string, startsAt = '2027-01-02T00:30:00.000Z', dates = 0) =>
 const group = (day: string | null, ...ids: string[]): DayGroup => ({
   day,
   events: ids.map((id) => event(id)),
-  all: null,
+  totalCount: null,
 });
 const seen = (groups: DayGroup[]) =>
   groups.map(({ day, isWeekend, events }) => [
@@ -34,7 +34,7 @@ describe('outings by weekend', () => {
       group('2026-12-30', 'd'),
       group('2027-01-03', 'e'),
     ];
-    expect(seen(byWeekend(groups))).toEqual([
+    expect(seen(mergeWeekends(groups))).toEqual([
       [null, false, 'r'],
       ['2026-12-26', true, 'abc'],
       ['2026-12-30', false, 'd'],
@@ -43,25 +43,29 @@ describe('outings by weekend', () => {
   });
 
   it.each([
-    [NOW, '2026-12-26', { number: '26', name: 'This weekend', more: 'Sat 26 and Sun 27 Dec' }],
+    [NOW, '2026-12-26', { number: '26', name: 'This weekend', detail: 'Sat 26 and Sun 27 Dec' }],
     // On Sunday the weekend is still this one
     [
       '2026-12-27T04:00:00.000Z',
       '2026-12-26',
-      { number: '26', name: 'This weekend', more: 'Sat 26 and Sun 27 Dec' },
+      { number: '26', name: 'This weekend', detail: 'Sat 26 and Sun 27 Dec' },
     ],
-    [NOW, '2027-01-02', { number: '2', name: 'Next weekend', more: 'Sat 2 and Sun 3 Jan' }],
-    [NOW, '2027-01-30', { number: '30', name: 'Weekend', more: 'Sat 30 and Sun 31 Jan' }],
-    [NOW, '2027-07-31', { number: '31', name: 'Weekend', more: 'Sat 31 Jul and Sun 1 Aug' }],
-    [NOW, '2027-12-25', { number: '25', name: 'Weekend', more: 'Sat 25 and Sun 26 Dec 2027' }],
+    [NOW, '2027-01-02', { number: '2', name: 'Next weekend', detail: 'Sat 2 and Sun 3 Jan' }],
+    [NOW, '2027-01-30', { number: '30', name: 'Weekend', detail: 'Sat 30 and Sun 31 Jan' }],
+    [NOW, '2027-07-31', { number: '31', name: 'Weekend', detail: 'Sat 31 Jul and Sun 1 Aug' }],
+    [NOW, '2027-12-25', { number: '25', name: 'Weekend', detail: 'Sat 25 and Sun 26 Dec 2027' }],
   ])('are called by what people say: %s, %s', (now, day, title) => {
-    expect(dayTitle({ day, isWeekend: true, events: [], all: null }, now)).toEqual(title);
+    expect(buildDayTitle({ day, isWeekend: true, events: [], totalCount: null }, now)).toEqual(
+      title,
+    );
   });
 
   it('say on the card which of the two days, and the time where they meet', () => {
     expect(
-      cardWords(event('a', undefined, 10), { day: '2027-01-02', isWeekend: true }, NOW),
-    ).toEqual({ when: 'Sat 2 Jan and 10 more dates', time: '6:00 am' });
-    expect(cardWords(event('a'), { day: '2027-01-02' }, NOW)).toEqual({ when: '6:00 am' });
+      buildCardDateTexts(event('a', undefined, 10), { day: '2027-01-02', isWeekend: true }, NOW),
+    ).toEqual({ dateText: 'Sat 2 Jan and 10 more dates', timeText: '6:00 am' });
+    expect(buildCardDateTexts(event('a'), { day: '2027-01-02' }, NOW)).toEqual({
+      dateText: '6:00 am',
+    });
   });
 });

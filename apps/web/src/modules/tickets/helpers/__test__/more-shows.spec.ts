@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ListedEvent } from '@/common/types/event';
-import { moreShows } from '@/modules/tickets/helpers/more-shows';
+import { pickMoreShows } from '@/modules/tickets/helpers/more-shows';
 
 const show = (id: string, more: Partial<ListedEvent> = {}) =>
   ({ id, status: 'on_sale', left: 'many', ...more }) as ListedEvent;
@@ -14,12 +14,12 @@ describe('more from a store', () => {
       show('a'),
       show('b', { left: 'few' }),
     ];
-    expect(moreShows(shows, new Set(['mine'])).map(({ id }) => id)).toEqual(['a', 'b']);
+    expect(pickMoreShows(shows, new Set(['mine'])).map(({ id }) => id)).toEqual(['a', 'b']);
   });
 
   it('stops at four', () => {
     expect(
-      moreShows(
+      pickMoreShows(
         ['a', 'b', 'c', 'd', 'e'].map((id) => show(id)),
         new Set(),
       ),

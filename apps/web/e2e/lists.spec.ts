@@ -1,17 +1,15 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
-  canAnswer,
-  holdBack,
-  holdBackCode,
-  listNamed,
+  waitUntilInteractive,
+  holdBackRequests,
+  holdBackScripts,
+  findSelect,
   openDashboard,
-  popupOpened,
-  showOnSale,
+  waitForPopup,
+  createShowOnSale,
   signInWithCode,
-  titleWord,
+  findTitleWord,
 } from '@e2e/support';
-
-// Where lists and menus open: under their control, and on a phone as a sheet from below
 
 const edges = async (thing: Locator) => {
   const { x, y, width, height } = (await thing.boundingBox())!;
@@ -29,12 +27,12 @@ test('a list opens under its control, also when there is too little room for it'
   isMobile,
 }) => {
   test.skip(isMobile, 'a sheet there');
-  await showOnSale();
+  await createShowOnSale();
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto('/explore', { waitUntil: 'networkidle' });
-  const control = titleWord(page, 'any day');
+  const control = findTitleWord(page, 'any day');
   await control.click();
-  await popupOpened(page);
+  await waitForPopup(page);
   await expect.poll(async () => (await edges(panel(page))).bottom).toBeLessThanOrEqual(420);
   const list = await edges(panel(page));
   expect(list.top).toBeGreaterThanOrEqual((await edges(control)).bottom);
@@ -47,10 +45,9 @@ test('the page moves up for a calendar that does not fit under its control', asy
 }) => {
   test.skip(isMobile, 'a sheet there');
   await page.setViewportSize({ width: 1280, height: 800 });
-  await openDashboard(page, await showOnSale(), '/shows/new');
+  await openDashboard(page, await createShowOnSale(), '/shows/new');
   await page.getByRole('button', { name: /^Date/ }).click();
-  await popupOpened(page);
-  // Whole, and not made shorter with a scrollbar
+  await waitForPopup(page);
   await expect(page.getByRole('grid')).toBeInViewport({ ratio: 1 });
   expect(
     await panel(page).evaluate((calendar) => calendar.scrollHeight - calendar.clientHeight),
@@ -71,11 +68,11 @@ for (const [name, size] of [
     await signInWithCode(page);
     await page.waitForURL('/explore');
     for (const control of [
-      titleWord(page, 'any day'),
+      findTitleWord(page, 'any day'),
       page.getByRole('button', { name: 'Account' }),
     ]) {
       await control.click();
-      await popupOpened(page);
+      await waitForPopup(page);
       await expect
         .poll(async () => edges(panel(page)))
         .toMatchObject({ left: 0, right: size.width, bottom: size.height });
@@ -91,17 +88,16 @@ test('while a list is open, nothing behind it can be reached, and the keyboard g
 }) => {
   await page.goto('/explore');
   await expect(page.getByText('Loading events')).toHaveCount(0);
-  const control = titleWord(page, 'any day');
+  const control = findTitleWord(page, 'any day');
   // Pressed before its code is there it opens too, but as if by a click: the arrows work, and no option has the keyboard yet
-  await canAnswer(control);
+  await waitUntilInteractive(control);
   await control.focus();
   await page.keyboard.press('Enter');
-  await popupOpened(page);
+  await waitForPopup(page);
   await expect(page.getByRole('option', { name: 'Any day' })).toBeFocused();
   // `inert`: neither a finger, nor the keyboard, nor a screen reader gets to the page
   await expect(page.locator('[inert] h1')).toBeVisible();
   await expect(page.getByRole('listbox', { name: 'When?' })).toBeVisible();
-  // Letters lead to what begins with them, without a box to type in
   await page.keyboard.type('next w');
   await expect(page.getByRole('option', { name: 'Next weekend' })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -112,10 +108,10 @@ test('while a list is open, nothing behind it can be reached, and the keyboard g
 });
 
 test('the list of times starts in the evening, or at the time that is chosen', async ({ page }) => {
-  await openDashboard(page, await showOnSale(), '/shows/new');
-  const control = listNamed(page, 'Start time');
+  await openDashboard(page, await createShowOnSale(), '/shows/new');
+  const control = findSelect(page, 'Start time');
   await control.click();
-  await popupOpened(page);
+  await waitForPopup(page);
   // Its edge may fall between two pixels
   await expect(page.getByRole('option', { name: '7:00 pm' })).toBeInViewport({ ratio: 0.9 });
   await page.getByRole('searchbox', { name: 'Type a time' }).fill('9.40a');
@@ -126,12 +122,12 @@ test('the list of times starts in the evening, or at the time that is chosen', a
   // The list has no 9:40. On a phone it needs a moment to leave.
   await expect(panel(page)).toHaveCount(0);
   await control.click();
-  await popupOpened(page);
+  await waitForPopup(page);
   await expect(page.getByRole('option', { name: '7:00 pm' })).toBeInViewport({ ratio: 0.9 });
   await page.getByRole('option', { name: '9:15 am' }).click();
   await expect(panel(page)).toHaveCount(0);
   await control.click();
-  await popupOpened(page);
+  await waitForPopup(page);
   await expect(page.getByRole('option', { name: '9:15 am' })).toBeInViewport({ ratio: 0.9 });
 });
 
@@ -144,14 +140,13 @@ const openExplore = async (page: Page) => {
 
 test.describe('on a slow phone, before the code of a list is there', () => {
   test('a press is remembered, and opens the list once it is', async ({ page }) => {
-    const release = await holdBackCode(page);
+    const release = await holdBackScripts(page);
     await openExplore(page);
-    const control = titleWord(page, 'any day');
+    const control = findTitleWord(page, 'any day');
     await control.focus();
     await page.keyboard.press('Enter');
     release();
-    await popupOpened(page);
-    // The keyboard is in it
+    await waitForPopup(page);
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('option', { name: 'Today' })).toBeFocused();
     await page.keyboard.press('Escape');
@@ -160,53 +155,53 @@ test.describe('on a slow phone, before the code of a list is there', () => {
   });
 
   test('only the last press counts', async ({ page }) => {
-    const release = await holdBackCode(page);
+    const release = await holdBackScripts(page);
     await openExplore(page);
-    await titleWord(page, "What's on").click();
-    await titleWord(page, 'any day').click();
+    await findTitleWord(page, "What's on").click();
+    await findTitleWord(page, 'any day').click();
     release();
-    await popupOpened(page);
+    await waitForPopup(page);
     await expect(page.getByRole('listbox', { name: 'When?' })).toBeVisible();
     await expect(panel(page)).toHaveCount(1);
   });
 
   test('a press during which it arrives counts too', async ({ page }) => {
-    const release = await holdBackCode(page, 'drop-list');
+    const release = await holdBackScripts(page, 'drop-list');
     await openExplore(page);
-    const control = titleWord(page, 'any day');
+    const control = findTitleWord(page, 'any day');
     await control.hover();
     await page.mouse.down();
     release();
-    await canAnswer(control);
+    await waitUntilInteractive(control);
     await page.mouse.up();
-    await popupOpened(page);
+    await waitForPopup(page);
     await expect(page.getByRole('listbox', { name: 'When?' })).toBeVisible();
   });
 
   test('the answer to who is signed in does not take the control away', async ({ page }) => {
-    const release = await holdBackCode(page, 'drop-list');
-    const answer = await holdBack(page, '**/v1/auth/get-session');
+    const release = await holdBackScripts(page, 'drop-list');
+    const answer = await holdBackRequests(page, '**/v1/auth/get-session');
     await openExplore(page);
-    const control = titleWord(page, 'any day');
+    const control = findTitleWord(page, 'any day');
     await control.focus();
     answer();
     await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible();
     await expect(control).toBeFocused();
     release();
     await page.keyboard.press('Enter');
-    await popupOpened(page);
+    await waitForPopup(page);
   });
 
   test('a form does not move when it arrives', async ({ page }) => {
-    const release = await holdBackCode(page, 'drop-list');
-    await openDashboard(page, await showOnSale(), '/team');
+    const release = await holdBackScripts(page, 'drop-list');
+    await openDashboard(page, await createShowOnSale(), '/team');
     const button = page.getByRole('button', { name: 'Send invitation' });
     const place = () => button.evaluate((element) => element.getBoundingClientRect().top + scrollY);
     await expect(button).toBeVisible();
-    await expect(listNamed(page, 'Role')).toHaveCount(0);
+    await expect(findSelect(page, 'Role')).toHaveCount(0);
     const before = await place();
     release();
-    await expect(listNamed(page, 'Role')).toBeVisible();
+    await expect(findSelect(page, 'Role')).toBeVisible();
     expect(await place()).toBeCloseTo(before, 0);
   });
 });

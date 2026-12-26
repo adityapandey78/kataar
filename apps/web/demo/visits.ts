@@ -10,7 +10,6 @@ import {
 import type { openLocalDatabase } from '../../api/test/fakes/local-database.ts';
 
 const OF_WALKS: OutingLevel[] = ['everyone'];
-/** How hard these can be. An event takes the one its place in the list gives it. */
 const LEVELS: Partial<Record<EventType, OutingLevel[]>> = {
   treks: ['easy', 'fitness', 'fitness', 'experience'],
   camping: ['everyone', 'easy'],
@@ -26,7 +25,6 @@ const HOURS = [
   'Tuesday to Sunday, 10 am to 8 pm. Last entry at 7 pm.',
   'Every day 10 am to 9 pm.',
 ];
-/** One in so many says nothing, and the listing check asks for it. */
 const SILENT = 6;
 
 interface Told {
@@ -53,7 +51,7 @@ const visitOf = ({ type }: Told, nth: number): Partial<Visit> => {
   };
 };
 
-/** What visitors of the demo's outings and exhibitions have to know. For whatever does not have it yet, so that older databases get it as well. */
+/** For whatever does not have it yet, so that older databases get it as well. */
 export const tellVisitors = async (
   db: ReturnType<typeof openLocalDatabase>,
   slugs: string[],

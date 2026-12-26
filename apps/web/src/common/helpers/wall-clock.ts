@@ -2,7 +2,6 @@ import type { Preferences } from '@kataar/shared';
 import { addDays } from '@/common/helpers/calendar';
 import type { DayRange } from '@/common/types/helpers';
 
-/** What a clock on the wall there shows at a moment. */
 export const wallClock = (
   moment: string | number,
   timeZone: string,
@@ -21,7 +20,6 @@ export const wallClock = (
   return { date, time };
 };
 
-/** The moment a clock on the wall there shows this date and time. */
 export const momentAt = (date: string, time: string, timeZone: string): number => {
   const wanted = Date.parse(`${date}T${time}:00Z`);
   const offsetAt = (moment: number) => {
@@ -33,12 +31,11 @@ export const momentAt = (date: string, time: string, timeZone: string): number =
   return wanted - offsetAt(near);
 };
 
-/** Where this person's clocks are. */
 export const zoneOf = ({ timezone }: Preferences): string =>
   timezone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-/** Whole days there, as the API asks for a period: from this moment until just before that one. */
-export const momentsOf = ({ from, to }: DayRange, timeZone: string) => ({
+/** From this moment until just before that one, as the API asks for a period. */
+export const dayRangeToIsoPeriod = ({ from, to }: DayRange, timeZone: string) => ({
   from: new Date(momentAt(from, '00:00', timeZone)).toISOString(),
   to: new Date(momentAt(addDays(to, 1), '00:00', timeZone)).toISOString(),
 });

@@ -12,7 +12,6 @@ import { SearchTally } from '@/modules/discover/services/search-tally.js';
 import { ShelvesService } from '@/modules/discover/services/shelves.service.js';
 import { SuggestionsService } from '@/modules/discover/services/suggestions.service.js';
 
-/** What is on sale in every store, for someone who does not know which one yet. */
 @Module({
   controllers: [DiscoverController],
   providers: [

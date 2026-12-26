@@ -9,11 +9,11 @@ export interface Video {
   /** Rounded, and never 0. */
   seconds: number;
   url: string;
-  /** WebP of the same size, to show until somebody presses play. */
+  /** To show until somebody presses play. */
   stillUrl: string;
 }
 
-/** With what is said in it, for whoever cannot hear it. */
+/** For whoever cannot hear it. */
 export interface ShownVideo extends Video {
   words: string | null;
 }
@@ -31,25 +31,22 @@ export interface NewVideo extends VideoFile {
   upload: { url: string; headers: Record<string, string>; expiresAt: Date };
 }
 
-/** A greeting on the page of an event: who sent it, as its organizer writes the name. */
+/** As its organizer writes the name. */
 export interface ShownGreeting {
   id: string;
   performer: string;
   video: ShownVideo;
 }
 
-/** A greeting as its organizer sees it. */
 export interface Greeting {
   id: string;
-  /** Of one of the `performers` of the event it was asked for, and what they are called there. */
   performerId: string;
   performer: string;
   state: GreetingState;
   /** Of the link. Null once a video came through it. */
   linkExpiresAt: Date | null;
-  /** Once it is there. Buyers see it when the state is `shown`. */
+  /** Buyers see it when the state is `shown`. */
   video: ShownVideo | null;
-  /** Every date of the series shows it. */
   onAllDates: boolean;
   createdAt: Date;
 }
@@ -59,7 +56,6 @@ export interface NewGreeting extends Greeting {
   link: string;
 }
 
-/** What the page behind the link says to a performer. */
 export interface GreetingInvitation {
   performer: string;
   event: { name: string; startsAt: Date; timezone: string; venue: string };

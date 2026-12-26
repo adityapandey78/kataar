@@ -36,7 +36,6 @@ export const decidePaymentAction = (
   }
 };
 
-/** Money that came for a checkout that is over: paid, refunded or failed. */
 const decideUnexpectedPayment = (
   checkout: CheckoutState,
   providerPaymentId: string,

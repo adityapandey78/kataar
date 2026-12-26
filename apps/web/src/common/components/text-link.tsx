@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 
-/** A link inside a sentence. */
 export const TextLink = ({ className = '', ...rest }: ComponentProps<typeof Link>) => {
   return (
     <Link

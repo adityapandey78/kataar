@@ -3,17 +3,17 @@ import type { DayRange } from '@/common/types/helpers';
 
 export type Payouts = Json<PayoutsView>;
 
-export type OnePayout = Payouts['payouts'][number];
+export type Payout = Payouts['payouts'][number];
 
-export type Account = NonNullable<Payouts['account']>;
+export type PayoutAccount = NonNullable<Payouts['account']>;
 
-export interface Bank {
+export interface BankDetails {
   holderName: string;
   accountNumber: string;
   ifsc: string;
 }
 
-export interface Payee extends Bank {
+export interface Payee extends BankDetails {
   legalName: string;
   businessType: BusinessType;
   pan: string;
@@ -21,6 +21,6 @@ export interface Payee extends Bank {
 
 export type Report = Json<SalesReport>;
 
-export interface Period extends DayRange {
+export interface ReportQuestion extends DayRange {
   eventId: string | null;
 }

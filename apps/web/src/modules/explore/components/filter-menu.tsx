@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import {
   type AskedSetting,
   DISCOVER_SORTS,
@@ -12,28 +11,25 @@ import { Filter } from '@/common/components/icons';
 import { SETTING_NAMES } from '@/common/constants/visit';
 import { plural } from '@/common/helpers/format';
 import { languageName } from '@/common/helpers/languages';
+import { PRICE_NAMES, SORT_NAMES } from '@/modules/explore/constants/filter-names';
 import type { Price } from '@/modules/explore/constants/filters';
-import { AUDIENCE } from '@/modules/explore/constants/page';
-import { extras, PRICE_NAMES, SORT_NAMES } from '@/modules/explore/helpers/filters';
+import { AUDIENCE, AUDIENCES } from '@/modules/explore/constants/page';
 import {
-  asksForChildren,
+  hasChildrenChoice,
   languageChoices,
   priceChoices,
   settingChoices,
-} from '@/modules/explore/helpers/page';
-import type { FilterMenuProps } from '@/modules/explore/types/components';
+} from '@/modules/explore/helpers/filter-choices';
+import { listHiddenActiveFilters } from '@/modules/explore/helpers/filters';
+import type { FilterMenuProps, ListControlProps } from '@/modules/explore/types/components';
 
-/** What is about the person and not about the list, so it does not stand in the title. */
-export const FilterMenu = ({ filters, counts, total, onChange }: FilterMenuProps) => {
-  const set = extras(filters).length;
-  const prices = priceChoices(counts, filters.price);
-  const languages = languageChoices(counts, filters);
-  const settings = settingChoices(counts, filters.setting);
+export const FilterMenu = ({ filters, counts, eventCount, onChange }: FilterMenuProps) => {
+  const activeCount = listHiddenActiveFilters(filters).length;
   return (
     <WideMenu
       title="Filters"
-      face={<Face set={set} />}
-      aria-label={set > 0 ? `Filters, ${set} set` : 'Filters'}
+      buttonContent={<FiltersButtonContent activeCount={activeCount} />}
+      aria-label={activeCount > 0 ? `Filters, ${activeCount} set` : 'Filters'}
       data-name="Filters"
       className="btn explore-more"
       data-size="small"
@@ -41,51 +37,9 @@ export const FilterMenu = ({ filters, counts, total, onChange }: FilterMenuProps
     >
       {(close) => (
         <>
-          {prices.length > 0 && (
-            <RadioChips<Price | ''>
-              legend="Price"
-              value={filters.price ?? ''}
-              options={['', ...prices]}
-              name={(price) => (price ? PRICE_NAMES[price] : 'Any price')}
-              onChange={(price) => onChange({ ...filters, price: price || null })}
-            />
-          )}
-          {languages.length > 0 && (
-            <RadioChips<Language | ''>
-              legend="Language"
-              value={filters.language ?? ''}
-              options={['', ...languages]}
-              name={(language) => (language ? languageName(language) : 'Any language')}
-              onChange={(language) => onChange({ ...filters, language: language || null })}
-            />
-          )}
-          {asksForChildren(counts, filters.forChildren) && (
-            <RadioChips
-              legend="Children"
-              value={filters.forChildren ? AUDIENCE.CHILDREN : AUDIENCE.ANYBODY}
-              options={[AUDIENCE.ANYBODY, AUDIENCE.CHILDREN] as const}
-              name={(who) => (who === AUDIENCE.CHILDREN ? 'For children' : 'For anybody')}
-              onChange={(who) => onChange({ ...filters, forChildren: who === AUDIENCE.CHILDREN })}
-            />
-          )}
-          {settings.length > 0 && (
-            <RadioChips<AskedSetting | ''>
-              legend="Place"
-              value={filters.setting ?? ''}
-              options={['', ...settings]}
-              name={(setting) => (setting ? SETTING_NAMES[setting] : 'Any place')}
-              onChange={(setting) => onChange({ ...filters, setting: setting || null })}
-            />
-          )}
-          <RadioChips<DiscoverSort>
-            legend="Order"
-            value={filters.sort}
-            options={DISCOVER_SORTS}
-            name={(sort) => SORT_NAMES[sort]}
-            onChange={(sort) => onChange({ ...filters, sort })}
-          />
+          <FilterFields filters={filters} counts={counts} onChange={onChange} />
           <Button className="mt-6 w-full" onClick={close}>
-            {doneLabel(total)}
+            {closeButtonText(eventCount)}
           </Button>
         </>
       )}
@@ -93,17 +47,72 @@ export const FilterMenu = ({ filters, counts, total, onChange }: FilterMenuProps
   );
 };
 
-const doneLabel = (total: number | null): string => {
-  if (total === null) {
-    return 'Looking';
-  }
-  return total === 0 ? 'Nothing with these' : `Show ${plural(total, 'event')}`;
-};
-
-const Face = ({ set }: { set: number }): ReactNode => (
+const FiltersButtonContent = ({ activeCount }: { activeCount: number }) => (
   <>
     <Filter />
     <span className="max-sm:sr-only">Filters</span>
-    {set > 0 && <span className="explore-number">{set}</span>}
+    {activeCount > 0 && <span className="explore-number">{activeCount}</span>}
   </>
 );
+
+const FilterFields = ({ filters, counts, onChange }: ListControlProps) => {
+  const prices = priceChoices(counts, filters.price);
+  const languages = languageChoices(counts, filters);
+  const settings = settingChoices(counts, filters.setting);
+  return (
+    <>
+      {prices.length > 0 && (
+        <RadioChips<Price | ''>
+          legend="Price"
+          value={filters.price ?? ''}
+          options={['', ...prices]}
+          name={(price) => (price ? PRICE_NAMES[price] : 'Any price')}
+          onChange={(price) => onChange({ ...filters, price: price || null })}
+        />
+      )}
+      {languages.length > 0 && (
+        <RadioChips<Language | ''>
+          legend="Language"
+          value={filters.language ?? ''}
+          options={['', ...languages]}
+          name={(language) => (language ? languageName(language) : 'Any language')}
+          onChange={(language) => onChange({ ...filters, language: language || null })}
+        />
+      )}
+      {hasChildrenChoice(counts, filters.forChildren) && (
+        <RadioChips
+          legend="Children"
+          value={filters.forChildren ? AUDIENCE.CHILDREN : AUDIENCE.ANYBODY}
+          options={AUDIENCES}
+          name={(audience) => (audience === AUDIENCE.CHILDREN ? 'For children' : 'For anybody')}
+          onChange={(audience) =>
+            onChange({ ...filters, forChildren: audience === AUDIENCE.CHILDREN })
+          }
+        />
+      )}
+      {settings.length > 0 && (
+        <RadioChips<AskedSetting | ''>
+          legend="Place"
+          value={filters.setting ?? ''}
+          options={['', ...settings]}
+          name={(setting) => (setting ? SETTING_NAMES[setting] : 'Any place')}
+          onChange={(setting) => onChange({ ...filters, setting: setting || null })}
+        />
+      )}
+      <RadioChips<DiscoverSort>
+        legend="Order"
+        value={filters.sort}
+        options={DISCOVER_SORTS}
+        name={(sort) => SORT_NAMES[sort]}
+        onChange={(sort) => onChange({ ...filters, sort })}
+      />
+    </>
+  );
+};
+
+const closeButtonText = (eventCount: number | null): string => {
+  if (eventCount === null) {
+    return 'Looking';
+  }
+  return eventCount === 0 ? 'Nothing with these' : `Show ${plural(eventCount, 'event')}`;
+};

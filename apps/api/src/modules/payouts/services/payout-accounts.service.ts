@@ -27,7 +27,7 @@ import type { RazorpayRoute } from '@/modules/payments/providers/razorpay-route.
 import { PaymentProviders } from '@/modules/payments/services/payment-providers.js';
 import type { BankAccount, NewLinkedAccount } from '@/modules/payments/types/providers.js';
 
-/** Where an organization is paid. Full bank details and the PAN pass through to Razorpay, and are never stored or logged. */
+/** Full bank details and the PAN pass through to Razorpay, and are never stored or logged. */
 @Injectable()
 export class PayoutAccountsService {
   private readonly logger = new Logger(PayoutAccountsService.name);
@@ -112,7 +112,7 @@ export class PayoutAccountsService {
     return { status, holderName, accountLast4, changedAt };
   }
 
-  /** Asks Razorpay whether it would pay the account now. It can also stop paying one that was fine. */
+  /** Razorpay can also stop paying an account that was fine. */
   async refreshStatus(orgId: string): Promise<void> {
     const { razorpayRoute: route } = this.providers;
     const account = await this.tenantDb.withTenant(orgId, findAccount);

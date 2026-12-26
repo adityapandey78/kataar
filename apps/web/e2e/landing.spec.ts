@@ -1,14 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
   fillWhenReady,
-  showOnSale,
+  createShowOnSale,
   signInWithCode,
   signUp,
   typeMailedCode,
   uniqueEmail,
 } from '@e2e/support';
 
-/** The first page for organizers, with the name of their event typed in. */
 const openOrganizers = async (page: Page) => {
   await page.goto('/organizers');
   await fillWhenReady(page.getByRole('textbox', { name: 'Name your event' }), 'Ghazal Under Stars');
@@ -56,7 +55,6 @@ test('the name typed on the first page is in the form once there is a store', as
   await page.goto('/dashboard/shows/new');
   const name = page.getByRole('textbox', { name: 'Event name' });
   await expect(name).toHaveValue('Ghazal Under Stars');
-  // The next event is another one
   await page.reload();
   await expect(name).toHaveValue('');
 });
@@ -70,7 +68,6 @@ test('a buyer says so on the first page, and lands among the events', async ({ p
   await page.waitForURL('**/sign-in**');
   const email = await signInWithCode(page);
   await page.waitForURL('**/explore');
-  // Nothing of the organizers' side
   await expect(page.getByRole('link', { name: /create event/i })).toHaveCount(0);
   await page
     .getByRole('navigation', { name: 'Main' })
@@ -84,7 +81,7 @@ test('a buyer says so on the first page, and lands among the events', async ({ p
 });
 
 test('an organizer says so on the first page, and lands in their office', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await page.goto('/');
   await page.getByRole('link', { name: 'Continue as an organizer' }).click();
   await page.waitForURL('**/login**');

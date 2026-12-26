@@ -1,13 +1,13 @@
-import { Loading as Waiting } from '@/common/components/waiting';
-import { BlankTicketScreen } from '@/modules/tickets/components/ticket-screen';
-import { TicketsFrame } from '@/modules/tickets/components/tickets-screen';
+import { Loading as LoadingTicket } from '@/common/components/waiting';
+import { BlankTicketScreen } from '@/modules/tickets/components/blank-ticket-screen';
+import { TicketsFrame } from '@/modules/tickets/components/tickets-frame';
 
 const Loading = () => {
   return (
     <TicketsFrame>
-      <Waiting what="your ticket" lead>
+      <LoadingTicket what="your ticket" isMain>
         <BlankTicketScreen />
-      </Waiting>
+      </LoadingTicket>
     </TicketsFrame>
   );
 };

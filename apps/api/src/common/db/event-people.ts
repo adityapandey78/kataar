@@ -5,7 +5,6 @@ import { eventPeople } from '@/common/db/schema/index.js';
 import type { MediaStorage } from '@/common/storage/media-storage.js';
 import type { Tx } from '@/common/types/db.js';
 
-/** Whom these events name, as everybody reads it. An event that names nobody has two empty lists. */
 export const peopleOf = async (
   tx: Tx,
   storage: MediaStorage,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { answerPress, BEFORE_THE_CODE } from '@/common/helpers/early-press';
+import { replayEarlyPress, EARLY_PRESS_SCRIPT } from '@/common/helpers/early-press';
 
 /** What the page hears and does with a button, before and after its code. */
 class FakeButton extends EventTarget {
@@ -8,7 +8,7 @@ class FakeButton extends EventTarget {
   click = () => void this.dispatchEvent(new Event('click'));
   /** Its code is here. */
   ready() {
-    answerPress(this as unknown as HTMLButtonElement);
+    replayEarlyPress(this as unknown as HTMLButtonElement);
     // React listens further up, and does not hear a click that was stopped here
     this.addEventListener(
       'click',
@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.stubGlobal('window', page);
   vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
   // oxlint-disable-next-line no-implied-eval, typescript/no-implied-eval -- as the page runs it
-  new Function(BEFORE_THE_CODE)();
+  new Function(EARLY_PRESS_SCRIPT)();
 });
 afterEach(() => {
   vi.unstubAllGlobals();

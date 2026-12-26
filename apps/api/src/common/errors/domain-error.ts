@@ -12,7 +12,6 @@ export class DomainError extends Error {
     this.name = new.target.name;
   }
 
-  /** Says which one of several it is about, when somebody asked for all of them at once. */
   addEventContext(which: string, details: Record<string, unknown>): void {
     this.message = `${which}: ${this.message}`;
     this.details = { ...this.details, ...details };

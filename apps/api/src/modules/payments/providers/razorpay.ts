@@ -28,7 +28,6 @@ import type {
   WebhookHeaders,
 } from '@/modules/payments/types/providers.js';
 
-/** The note that holds our name for a refund. */
 const REFUND_NOTE = 'kataar_refund_id';
 
 const orderSchema = z.object({ id: z.string() });
@@ -65,7 +64,6 @@ const webhookSchema = z.object({
   }),
 });
 
-/** Razorpay: Orders API for payments (UPI, cards, netbanking), HMAC-signed webhooks. */
 export class RazorpayProvider implements PaymentProvider {
   readonly name = 'razorpay';
 

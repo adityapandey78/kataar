@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inWords } from '@/operator/helpers/numbers.js';
+import { toReportText } from '@/operator/helpers/numbers.js';
 
 const nothing = {
   sold: 0,
@@ -11,7 +11,7 @@ const nothing = {
 
 describe('the numbers of Explore', () => {
   it('are whole sentences, with a share beside each part', () => {
-    const text = inWords({
+    const text = toReportText({
       sold: 40,
       fromExplore: 5,
       searches: {
@@ -41,6 +41,6 @@ describe('the numbers of Explore', () => {
   });
 
   it('are no division by nothing', () => {
-    expect(inWords(nothing)).toContain('Tickets got online: 0, of which 0 began on Explore');
+    expect(toReportText(nothing)).toContain('Tickets got online: 0, of which 0 began on Explore');
   });
 });

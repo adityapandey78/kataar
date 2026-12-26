@@ -11,7 +11,6 @@ import type { Clock } from '@/common/types/clock.js';
 import { makeRoom } from '@/modules/wishes/repositories/make-room.js';
 import { WishesService } from '@/modules/wishes/services/wishes.service.js';
 
-/** The events somebody keeps to look at again. */
 @Injectable()
 export class SavedEventsService {
   constructor(

@@ -10,7 +10,7 @@ import { nthOfSeries } from '@/modules/discover/helpers/on-explore.js';
 import { matchesAll } from '@/modules/discover/helpers/search-conditions.js';
 import type { DayOptions, PageRequest } from '@/modules/discover/types/repositories.js';
 
-/** The events of a page in their order, and one more if another page follows. */
+/** One event more if another page follows. */
 export const findListedEvents = (
   tx: Tx,
   { query, conditions, lastEvent, now, soldOut }: PageRequest,
@@ -38,7 +38,6 @@ export const findListedEvents = (
     .orderBy(...orderBy);
 };
 
-/** All dates that match. Of a series only the first in `nth` is listed. */
 const matchingEvents = (tx: Tx, matches: SQL | undefined, soldOut: string[]) =>
   tx
     .select({
@@ -55,7 +54,6 @@ const matchingEvents = (tx: Tx, matches: SQL | undefined, soldOut: string[]) =>
 
 type MatchingEvents = ReturnType<typeof matchingEvents>;
 
-/** For a list by price or by newest. */
 const chooseWithoutDays = (tx: Tx, matching: MatchingEvents, after: SQL | undefined) =>
   tx
     .select({

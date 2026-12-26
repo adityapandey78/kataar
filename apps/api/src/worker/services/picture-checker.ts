@@ -8,7 +8,6 @@ import { drawPicture } from '@/worker/helpers/draw-picture.js';
 import { FileQueue } from '@/worker/services/file-queue.js';
 import type { Checked } from '@/worker/types/services.js';
 
-/** Draws the pictures that arrived anew. */
 @Injectable()
 export class PictureChecker {
   constructor(

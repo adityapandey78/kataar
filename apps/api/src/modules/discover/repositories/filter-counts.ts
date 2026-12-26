@@ -84,7 +84,6 @@ export const countChoices = async (
 const usedFilters = ({ filters }: SearchConditions) =>
   Object.entries(filters).filter(([, condition]) => condition !== undefined) as UsedFilter[];
 
-/** All events that match apart from the filters: what can be chosen about each, and for every filter that is used whether it fits. */
 const eventsWithChoices = (
   tx: Tx,
   { always, inPeriod }: SearchConditions,
@@ -159,7 +158,6 @@ export const countByMonth = async (
   return total < FESTIVALS_FOR_MONTHS ? [] : months;
 };
 
-/** What its organizers call a city, if anything at all is on there. */
 export const findCityName = async (
   tx: Tx,
   inCity: SQL | undefined,

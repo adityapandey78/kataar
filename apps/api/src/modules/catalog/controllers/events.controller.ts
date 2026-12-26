@@ -87,7 +87,6 @@ export class EventsController {
     return this.events.remove(principal, id);
   }
 
-  /** The same event on more dates, as drafts. */
   @Post(':id/dates')
   addDates(
     @CurrentPrincipal() principal: Principal,
@@ -166,7 +165,6 @@ export class EventsController {
     return this.batches.change(principal, id, body);
   }
 
-  /** Says when it ends, or that what the form has guessed is right. */
   @Put(':id/end')
   changeEnd(
     @CurrentPrincipal() principal: Principal,
@@ -208,7 +206,7 @@ export class EventsController {
     return this.videos.change(principal, id, body, dates);
   }
 
-  /** Who is on stage and who pays for it, as one whole list each. */
+  /** Each list that is sent replaces the whole list. */
   @Put(':id/people')
   changePeople(
     @CurrentPrincipal() principal: Principal,
@@ -251,7 +249,7 @@ export class EventsController {
     return this.details.changeRules(principal, id, body, dates);
   }
 
-  /** How hard it is, what to bring, opening hours. Also at any time, and only what is sent. */
+  /** At any time, and only what is sent. */
   @Put(':id/visit')
   changeVisit(
     @CurrentPrincipal() principal: Principal,

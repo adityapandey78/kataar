@@ -76,7 +76,6 @@ export const singular = (word: string): string => {
 const joinSingular = (words: string[]): string => words.map(singular).join('');
 
 const SPLIT_NAMES = /, | and | or /;
-/** What each type is called, as one word: "stand-up" is standup, and "EDM and techno" is edm, and techno. */
 const namesOfType = (type: EventType): string[] => {
   const { many, one } = TYPE_NAMES[type];
   const names = [
@@ -96,7 +95,7 @@ const LONGEST_NAME = 4;
 
 export const searchTerms = (q: string): SearchTerm[] => significantWords(q).map(toSearchTerm);
 
-/** What was typed, without the words that say nothing. The name of a city stays whole. */
+/** The name of a city stays whole. */
 export const significantWords = (q: string): string[] => {
   const typed = q
     .toLowerCase()
@@ -160,7 +159,6 @@ const findKindsOfWord = (
   };
 };
 
-/** The types whose whole name is this word, or some words in a row with this one among them. */
 const findTypesNamedAround = (at: number, words: string[]): EventType[] => {
   const types: EventType[] = [];
   for (let from = Math.max(0, at - LONGEST_NAME + 1); from <= at; from++) {
@@ -173,7 +171,7 @@ const findTypesNamedAround = (at: number, words: string[]): EventType[] => {
   return types;
 };
 
-/** The kinds that somebody may mean who is still typing, the closest first. A whole category stands before its types. */
+/** A whole category stands before its types. */
 export const findKinds = (words: string[]): Kind[] => {
   const typed = joinSingular(words.flatMap(wordsOf));
   if (!typed) {

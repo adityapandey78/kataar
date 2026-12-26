@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { EventDetails } from '@/common/types/event';
 import {
-  atThisMoment,
-  batchesShown,
-  batchLists,
-  dearerInWords,
-  nextChange,
-  nextTicketsWords,
-  opensInWords,
-  overSince,
+  withCurrentBatches,
+  getShownBatchIds,
+  toBatchLists,
+  priceIncreaseNotice,
+  findNextPriceChange,
+  describeNextTickets,
+  formatOpening,
+  findEndedBatches,
 } from '@/modules/event/helpers/batches';
 
 /** On the clock of Pune, on Friday 8 January 2027. */
@@ -54,7 +54,7 @@ const event = {
 
 describe('the prices of a page that stands open', () => {
   const pricedAt = (time: string, full: string[] | null = null) => {
-    const { sections, nextTicketsAt } = atThisMoment(event, now(time), full);
+    const { sections, nextTicketsAt } = withCurrentBatches(event, now(time), full);
     return [sections[0]!.priceMinor, nextTicketsAt];
   };
 
@@ -72,13 +72,13 @@ describe('the prices of a page that stands open', () => {
       batches: [{ ...event.batches[0]!, soldOut: true }, ...event.batches.slice(1)],
     };
     const price = (full: string[], isLive: boolean) =>
-      atThisMoment(asked, now('08:00'), full, isLive).sections[0]!.priceMinor;
+      withCurrentBatches(asked, now('08:00'), full, isLive).sections[0]!.priceMinor;
     expect(price([], false)).toBe(249_900);
     // Tickets may have come back since, and the connection is the first to say so
     expect(price([], true)).toBe(199_900);
-    expect(atThisMoment(event, now('08:00'), ['Early bird'], false).sections[0]!.priceMinor).toBe(
-      249_900,
-    );
+    expect(
+      withCurrentBatches(event, now('08:00'), ['Early bird'], false).sections[0]!.priceMinor,
+    ).toBe(249_900);
   });
 
   it('wait for nothing while another ticket is on sale, or before sales open', () => {
@@ -86,28 +86,31 @@ describe('the prices of a page that stands open', () => {
       ...event,
       sections: [section, { ...section, id: 'b', ticketTypeId: 'balcony', priceMinor: 500_000 }],
     };
-    expect(atThisMoment(other, now('09:30'), null)).toMatchObject({
+    expect(withCurrentBatches(other, now('09:30'), null)).toMatchObject({
       nextTicketsAt: null,
       sections: [{ priceMinor: 249_900 }, { priceMinor: 500_000 }],
     });
     expect(
-      atThisMoment({ ...event, salesOpenAt: at('09:45') }, now('09:30'), null).nextTicketsAt,
+      withCurrentBatches({ ...event, salesOpenAt: at('09:45') }, now('09:30'), null).nextTicketsAt,
     ).toBeNull();
   });
 
   it('change next when a batch ends or opens', () => {
-    expect(nextChange(event, now('08:00'))).toBe(now('09:00'));
-    expect(nextChange(event, now('09:00'))).toBe(now('10:00'));
-    expect(nextChange(event, now('10:00'))).toBeNull();
+    expect(findNextPriceChange(event, now('08:00'))).toBe(now('09:00'));
+    expect(findNextPriceChange(event, now('09:00'))).toBe(now('10:00'));
+    expect(findNextPriceChange(event, now('10:00'))).toBeNull();
     expect(
-      nextChange({ ...event, batches: [], salesOpenAt: at('12:00') }, now('10:00')),
+      findNextPriceChange({ ...event, batches: [], salesOpenAt: at('12:00') }, now('10:00')),
     ).toBeNull();
   });
 });
 
 describe('the list of batches', () => {
   const states = (time: string, change: Partial<EventDetails> = {}) =>
-    batchLists({ ...event, ...change }, now(time))[0]!.lines.map(({ state, is }) => [state, is]);
+    toBatchLists({ ...event, ...change }, now(time))[0]!.lines.map(({ state, phase }) => [
+      state,
+      phase,
+    ]);
 
   it('says of each when it sells', () => {
     expect(states('08:00')).toEqual([
@@ -133,17 +136,21 @@ describe('the list of batches', () => {
 
 describe('what the page says', () => {
   it('names the next tickets between two batches, and the sales before the first', () => {
-    expect(opensInWords(event, at('10:00'))).toBe('Next tickets Fri 8 Jan, 10:00 am');
-    expect(nextTicketsWords(event, at('10:00'), now('09:30'))).toBe(
+    expect(formatOpening(event, at('10:00'))).toBe('Next tickets Fri 8 Jan, 10:00 am');
+    expect(describeNextTickets(event, at('10:00'), now('09:30'))).toBe(
       'The next 500 tickets open then. ',
     );
     const before = { ...event, salesOpenAt: at('08:30') };
-    expect(opensInWords(before, at('08:30'))).toBe('Sales open Fri 8 Jan, 8:30 am');
-    expect(nextTicketsWords(before, at('08:30'), now('08:00'))).toBe('');
+    expect(formatOpening(before, at('08:30'))).toBe('Sales open Fri 8 Jan, 8:30 am');
+    expect(describeNextTickets(before, at('08:30'), now('08:00'))).toBe('');
   });
 
   it('asks before somebody pays more than they saw', () => {
-    const asked = { count: 4, wasMinor: 799_600, seen: batchesShown(event, now('08:00')) };
+    const asked = {
+      count: 4,
+      previousTotalMinor: 799_600,
+      seenBatchIds: getShownBatchIds(event, now('08:00')),
+    };
     const change = (because: 'ended' | 'sold_out' | 'too_few', left = 0) => ({
       totalMinor: 1_119_600,
       currency: 'INR',
@@ -152,26 +159,26 @@ describe('what the page says', () => {
         { id: 'Early bird', name: 'Early bird', because, left },
       ],
     });
-    expect(dearerInWords(change('sold_out'), asked)).toEqual({
+    expect(priceIncreaseNotice(change('sold_out'), asked)).toEqual({
       title: 'Early bird has just sold out',
       text: '4 tickets are ₹11,196 now, not ₹7,996. Nothing is held yet.',
     });
-    expect(dearerInWords(change('ended'), asked).title).toBe('Early bird has just ended');
-    expect(dearerInWords(change('too_few', 3), asked)).toEqual({
+    expect(priceIncreaseNotice(change('ended'), asked).title).toBe('Early bird has just ended');
+    expect(priceIncreaseNotice(change('too_few', 3), asked)).toEqual({
       title: 'Early bird has only 3 left for one order',
       text: '4 tickets are ₹11,196 now, not ₹7,996. Nothing is held yet. Choose 3 or fewer for the old price.',
     });
-    expect(dearerInWords({ ...change('ended'), over: [] }, { ...asked, count: 1 }).title).toBe(
-      'The price has changed',
-    );
+    expect(
+      priceIncreaseNotice({ ...change('ended'), over: [] }, { ...asked, count: 1 }).title,
+    ).toBe('The price has changed');
   });
 
   it('says the same when the page saw it happen', () => {
-    const seen = batchesShown(event, now('08:00'));
+    const seen = getShownBatchIds(event, now('08:00'));
     expect(
-      overSince(atThisMoment(event, now('08:00'), ['Early bird']), seen, now('08:00')),
+      findEndedBatches(withCurrentBatches(event, now('08:00'), ['Early bird']), seen, now('08:00')),
     ).toEqual([{ id: 'Early bird', name: 'Early bird', because: 'sold_out', left: 0 }]);
-    expect(overSince(event, seen, now('09:00'))).toMatchObject([{ because: 'ended' }]);
-    expect(overSince(event, seen, now('08:30'))).toEqual([]);
+    expect(findEndedBatches(event, seen, now('09:00'))).toMatchObject([{ because: 'ended' }]);
+    expect(findEndedBatches(event, seen, now('08:30'))).toEqual([]);
   });
 });

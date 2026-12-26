@@ -5,17 +5,15 @@ import type {
   ExampleSeat,
 } from '@/modules/landing/constants/sale';
 
-export interface Sale {
+export interface ExampleSale {
   seats: ExampleSeat[];
   stage: ExampleSaleStage;
   secondsLeft: number;
-  /** Seats that just went back on sale because the time ran out. */
-  returned: number[];
-  /** What just happened, when it needs saying. */
+  returnedSeats: number[];
   news: ExampleSaleNews | null;
 }
 
-export type SaleAction =
+export type ExampleSaleAction =
   | { type: typeof EXAMPLE_SALE_ACTION.TOGGLE_SEAT; seat: number }
   | {
       type:

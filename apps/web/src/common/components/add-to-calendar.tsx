@@ -4,7 +4,7 @@ import type { CalendarEntry } from '@/common/types/helpers';
 
 const LINK = 'inline-flex min-h-11 items-center gap-2 font-bold underline underline-offset-3';
 
-/** For whoever has tickets. `path` is the event's page. Only for what is drawn in the browser, which knows its own address. */
+/** Only for what is drawn in the browser, which knows its own address. */
 export const AddToCalendar = ({
   event,
   path,

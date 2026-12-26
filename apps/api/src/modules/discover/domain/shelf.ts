@@ -1,7 +1,7 @@
 import { EVENTS_FOR_SHELF, MOST_OF_ORGANIZER } from '@kataar/shared';
 import type { Candidate, Shelf } from '@/modules/discover/types/domain.js';
 
-/** The events of a shelf, soonest first, and none at all when it would look like a mistake. */
+/** None at all when the shelf would look like a mistake. */
 export const selectForShelf = <T extends Candidate>(events: T[], shelf: Shelf<T>): T[] => {
   const bestFirst = events
     .filter(({ hasPlaces, isComplete }) => hasPlaces && (isComplete || !shelf.requireComplete))
@@ -20,7 +20,6 @@ export const selectForShelf = <T extends Candidate>(events: T[], shelf: Shelf<T>
   return chosen.length < EVENTS_FOR_SHELF ? [] : chosen.toSorted(bySoonest);
 };
 
-/** What an event has in common with others on the shelf, and how many of each may stand there. */
 const groupsOf = <T extends Candidate>(event: T, { parts }: Shelf<T>) => [
   { key: `series:${event.seriesId ?? event.id}`, maxEvents: 1 },
   { key: `organizer:${event.orgId}`, maxEvents: MOST_OF_ORGANIZER },

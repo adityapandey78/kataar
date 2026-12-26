@@ -1,7 +1,6 @@
 import { valuesOf } from '../helpers/values-of.ts';
 import type { ValueOf } from '../types/helpers.ts';
 
-/** What makes a listing whole, in the order an organizer is asked for it. */
 export const LISTING_POINT = {
   TYPE: 'type',
   POSTER: 'poster',

@@ -1,26 +1,18 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
+import { BUTTON_NAME } from '@/common/constants/buttons';
 import { ROUTE } from '@/common/constants/routes';
-import { SIGNED_IN } from '@/common/helpers/account-says';
+import { SIGNED_IN } from '@/common/helpers/account-messages';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
-import { useViewer } from '@/common/services/auth-client';
-import type { Says } from '@/common/types/helpers';
+import { usePasskeySupport } from '@/common/hooks/use-passkey-support';
+import type { ActionMessages } from '@/common/types/helpers';
 import { SignInScreen } from '@/modules/auth/components/sign-in-screen';
-import { SIGN_IN_STEP } from '@/modules/auth/constants/steps';
-import { codeSent, NEW_CODE_SENT } from '@/modules/auth/helpers/says';
+import { codeMessages, NEW_CODE_MESSAGES } from '@/modules/auth/helpers/auth-messages';
+import { useConfirmedViewer } from '@/modules/auth/hooks/use-confirmed-viewer';
+import { useRedirect } from '@/modules/auth/hooks/use-redirect';
 import { useResendCountdown } from '@/modules/auth/hooks/use-resend-countdown';
 import { sendCode, signInWithCode, signInWithPasskey } from '@/modules/auth/services/auth-api';
-
-const neverChanges = () => () => undefined;
-
-/** Explore is open to all; the tickets it could also lead to are not. A store's own pages already have their way back. */
-const lookAround = (storeName: string | null, returnTo: string): string | null => {
-  if (storeName !== null) {
-    return null;
-  }
-  return returnTo.startsWith(ROUTE.EXPLORE) ? returnTo : ROUTE.EXPLORE;
-};
 
 export const SignInPage = ({
   storeName,
@@ -29,76 +21,63 @@ export const SignInPage = ({
   storeName: string | null;
   returnTo: string;
 }) => {
-  const { viewer, refresh } = useViewer();
-  const [step, setStep] = useState<typeof SIGN_IN_STEP.EMAIL | typeof SIGN_IN_STEP.CODE>(
-    SIGN_IN_STEP.EMAIL,
-  );
-  const [email, setEmail] = useState('');
+  const { viewer, isSignedIn, refresh } = useConfirmedViewer();
   const { busy, pressed, error, run, clearError } = useAction(explainAuth);
-  const [resendIn, startResend] = useResendCountdown();
-  // False while rendering on the server, which cannot know.
-  const passkeysSupported = useSyncExternalStore(
-    neverChanges,
-    () => 'PublicKeyCredential' in window,
-    () => false,
-  );
+  const [isCodeSent, setIsCodeSent] = useState(false);
+  const [email, setEmail] = useState('');
+  const [resendIn, startResendCountdown] = useResendCountdown();
+  const hasPasskeySupport = usePasskeySupport();
+  // Not before the session has loaded: the next page would see nobody signed in and send them back here
+  useRedirect(isSignedIn, returnTo);
 
-  // Sent here because the API said that the session has ended, which this tab may not know yet. It would send them back at once
-  const [askedAgain, setAskedAgain] = useState(viewer === null);
-  useEffect(() => {
-    if (!askedAgain) {
-      void refresh().finally(() => setAskedAgain(true));
-    }
-  }, [askedAgain, refresh]);
-  // Leaves only once the session has loaded: the next page would otherwise see nobody signed in and send them back here.
-  // That page is loaded anew, because what was answered before was for nobody, or for somebody else
-  const signedIn = viewer !== null && askedAgain;
-  useEffect(() => {
-    if (signedIn) {
-      window.location.replace(returnTo);
-    }
-  }, [signedIn, returnTo]);
-
-  const mailCode = async (address: string, says: Says, button?: string) => {
-    if (!(await run(() => sendCode(address), says, { button }))) {
+  const mailCode = async (address: string, messages: ActionMessages, buttonName?: string) => {
+    const isSent = await run(() => sendCode(address), messages, { buttonName });
+    if (!isSent) {
       return;
     }
     setEmail(address);
-    setStep(SIGN_IN_STEP.CODE);
-    startResend();
+    setIsCodeSent(true);
+    startResendCountdown();
   };
-  /** `signIn` tells the email it signed in with. */
-  const enter = (signIn: () => Promise<string>, button?: string) =>
-    void run(
-      async () => {
-        const cameInAs = await signIn();
-        await refresh();
-        return cameInAs;
-      },
-      SIGNED_IN,
-      { button },
-    );
+  /** `authenticate` tells the email they came in with. */
+  const signIn = (authenticate: () => Promise<string>, buttonName?: string) => {
+    const authenticateAndLoad = async () => {
+      const signedInEmail = await authenticate();
+      await refresh();
+      return signedInEmail;
+    };
+    void run(authenticateAndLoad, SIGNED_IN, { buttonName });
+  };
+  const changeEmail = () => {
+    setIsCodeSent(false);
+    clearError();
+  };
 
   return (
     <SignInScreen
       storeName={storeName}
-      lookAroundHref={lookAround(storeName, returnTo)}
-      step={step}
+      lookAroundHref={getLookAroundHref(storeName, returnTo)}
+      isCodeSent={isCodeSent}
       email={email}
       // Signed in, the next page is on its way
       busy={busy || viewer !== null}
       pressed={pressed}
       error={error}
-      passkeysSupported={passkeysSupported}
+      hasPasskeySupport={hasPasskeySupport}
       resendIn={resendIn}
-      onEmail={(address) => void mailCode(address, codeSent(address))}
-      onCode={(otp) => enter(() => signInWithCode(email, otp).then(() => email))}
-      onResend={() => void mailCode(email, NEW_CODE_SENT, 'resend')}
-      onChangeEmail={() => {
-        setStep(SIGN_IN_STEP.EMAIL);
-        clearError();
-      }}
-      onPasskey={() => enter(signInWithPasskey, 'passkey')}
+      onSubmitEmail={(address) => void mailCode(address, codeMessages(address))}
+      onSubmitCode={(code) => signIn(() => signInWithCode(email, code))}
+      onResendCode={() => void mailCode(email, NEW_CODE_MESSAGES, BUTTON_NAME.RESEND)}
+      onChangeEmail={changeEmail}
+      onUsePasskey={() => signIn(signInWithPasskey, BUTTON_NAME.PASSKEY)}
     />
   );
+};
+
+/** Explore is open to all; the tickets it could also lead to are not. A store's own pages already have their way back. */
+const getLookAroundHref = (storeName: string | null, returnTo: string): string | null => {
+  if (storeName !== null) {
+    return null;
+  }
+  return returnTo.startsWith(ROUTE.EXPLORE) ? returnTo : ROUTE.EXPLORE;
 };

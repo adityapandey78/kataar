@@ -25,7 +25,6 @@ import type {
   TransferRequest,
 } from '@/modules/payments/types/providers.js';
 
-/** The note that holds our name for a payout. */
 const PAYOUT_NOTE = 'kataar_payout_id';
 const NO_REASON = 'Razorpay gave no reason';
 
@@ -49,7 +48,6 @@ const settledTransfersSchema = z.object({
   ),
 });
 
-/** Razorpay Route: an organizer's linked account, and transfers to it from the money Razorpay holds for us. */
 // ponytail: a class without an interface, because Stripe does not offer this to platforms in India. Give it one with
 // the second provider.
 export class RazorpayRoute {
@@ -109,10 +107,7 @@ export class RazorpayRoute {
     return toAccountStatus(product.activation_status);
   }
 
-  /**
-   * Sends a payout. Razorpay's idempotency key guards against two tries at once, but how long it is remembered is not
-   * documented, so an earlier try is looked for first. Throws while the outcome is not known.
-   */
+  /** Razorpay's idempotency key guards against two tries at once, but how long it is remembered is not documented, so an earlier try is looked for first. Throws while the outcome is not known. */
   async transfer(request: TransferRequest): Promise<TransferAnswer> {
     const earlier = await this.findTransfer(request);
     if (earlier) {
@@ -166,7 +161,7 @@ export class RazorpayRoute {
     });
   }
 
-  /** The bank's reference once the money has reached the bank account, or null while it is on its way. */
+  /** Null while the money is on its way to the bank account. */
   async findBankReference(transferId: string): Promise<string | null> {
     const { settlement_status: status, recipient_settlement_id: settlementId } = await callRazorpay(
       this.config,

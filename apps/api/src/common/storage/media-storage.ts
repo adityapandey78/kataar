@@ -19,24 +19,19 @@ import { partsUpTo, readUpTo } from '@/common/storage/read-up-to.js';
 import type { Connection } from '@/common/types/storage.js';
 import { ENV, type Env } from '@/config/env.js';
 
-/** For one file, up or down. */
 const TIMEOUT_MS = 30_000;
-/** For a video as it was sent, from the storage to the worker. */
 const VIDEO_TIMEOUT_MS = 180_000;
 /** A file never changes, so a browser keeps it. Whoever stands in front of the storage asks again every hour, so that a deleted one is gone there too. */
 const CACHE_FOR_GOOD = 'public, max-age=31536000, s-maxage=3600, immutable';
 
 export const VIDEO_FILE = 'video.mp4';
 export const STILL_FILE = 'still.webp';
-/** Every file one of them can have. */
 const PUBLISHED_FILES: Readonly<Record<MediaKind, readonly string[]>> = {
   [MEDIA_KIND.PICTURE]: PICTURE_FILES,
   [MEDIA_KIND.VIDEO]: [VIDEO_FILE, STILL_FILE],
 };
 
-/**
- * The storage of pictures and videos, of the S3 kind: R2 in production, SeaweedFS on a laptop. Files are written once and never changed.
- */
+/** Files are written once and never changed. */
 @Injectable()
 export class MediaStorage {
   private readonly connection: Connection | null = null;
@@ -127,14 +122,14 @@ export class MediaStorage {
     await this.request('DELETE', `${this.requireConnection().uploads}/${id}`);
   }
 
-  /** Everything there may be of it. What is not there is no mistake. */
+  /** What is not there is no mistake. */
   async removePublished(kind: MediaKind, folder: string): Promise<void> {
     for (const file of PUBLISHED_FILES[kind]) {
       await this.request('DELETE', `${this.requireConnection().published}/${folder}/${file}`);
     }
   }
 
-  /** The addresses of a picture that is ready, or null without one. With the storage turned off nobody has a picture. */
+  /** With the storage turned off nobody has a picture. */
   toPicture({
     id,
     width,
@@ -157,7 +152,7 @@ export class MediaStorage {
     };
   }
 
-  /** The same for a video, whose folder is not called like its id. */
+  /** The folder of a video is not called like its id. */
   toVideo({
     id,
     publishedAs,
@@ -187,7 +182,6 @@ export class MediaStorage {
     };
   }
 
-  /** With what is said in it. */
   toShownVideo({
     words,
     ...video
@@ -206,7 +200,7 @@ export class MediaStorage {
     return this.connection;
   }
 
-  /** Answers 404 as well, which means that there is no such file. */
+  /** 404 means that there is no such file. */
   private async request(
     method: string,
     url: string,

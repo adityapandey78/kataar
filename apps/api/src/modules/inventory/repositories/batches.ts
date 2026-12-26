@@ -7,7 +7,6 @@ import type { Tx } from '@/common/types/db.js';
 import type { Batch } from '@/modules/inventory/types/domain.js';
 import type { BatchLine } from '@/modules/inventory/types/repositories.js';
 
-/** The batches of each ticket type of the event, in the order they sell. None for a type that has one price. */
 export const loadBatchesByType = async (
   tx: Tx,
   eventId: string,
@@ -49,7 +48,6 @@ export const loadBatchesByType = async (
   );
 };
 
-/** Writes down what a hold costs and which places of a batch it has, one line for each ticket type with batches. */
 export const insertHoldBatches = async (
   tx: Tx,
   hold: { id: string; expiresAt: Date },

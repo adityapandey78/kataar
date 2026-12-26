@@ -22,13 +22,11 @@ export class DiscoverController {
     return this.discover.find(query);
   }
 
-  /** For the top of a page that nothing narrows but a city. */
   @Get('shelves')
   top(@Query() { city }: ShelvesQueryDto): Promise<Shelves> {
     return this.shelves.loadShelves(city);
   }
 
-  /** While somebody types. */
   @Get('suggestions')
   suggest(@Query() { q, city }: SuggestionsQueryDto): Promise<Suggestions> {
     return this.suggestions.suggest(q, city);

@@ -15,36 +15,41 @@ import { Label } from 'react-aria-components/Label';
 import { ListBox, ListBoxItem } from 'react-aria-components/ListBox';
 import { SearchField } from 'react-aria-components/SearchField';
 import { Select as AriaSelect, SelectStateContext } from 'react-aria-components/Select';
-import { DropButton, DropNote, DropPopup, labelClass, Ours } from '@/common/components/aria/drop';
+import {
+  AriaProviders,
+  DropButton,
+  DropHelpText,
+  DropPopup,
+  labelClass,
+} from '@/common/components/aria/drop';
 import { DROP_LOOK } from '@/common/constants/looks';
-import { matching, matchingOrOwn } from '@/common/helpers/listbox';
-import type { ChoiceProps, SelectProps } from '@/common/types/components';
+import { findMatches, findMatchesOrTyped } from '@/common/helpers/option-search';
+import type { SearchableSelectProps, SelectProps } from '@/common/types/components';
 import type { Option } from '@/common/types/helpers';
 
-const SEARCH_ABOVE = 10;
+const MAX_OPTIONS_WITHOUT_SEARCH = 10;
 
-/** One of a list. */
 export const Select = ({
   value,
   options,
-  searchable = options.length > SEARCH_ABOVE,
+  searchable = options.length > MAX_OPTIONS_WITHOUT_SEARCH,
   allowOther = false,
   look,
   ...rest
 }: SelectProps) => {
-  const chosen = options.find((option) => option.value === value);
-  const own = allowOther && value ? value : null;
-  const find = allowOther ? matchingOrOwn : matching;
+  const selected = options.find((option) => option.value === value);
+  const typedValue = allowOther && value ? value : null;
+  const filterOptions = allowOther ? findMatchesOrTyped : findMatches;
   return (
-    <Choice
+    <SearchableSelect
       {...rest}
       look={look}
       value={value}
-      shown={chosen?.label ?? own}
-      set={look === DROP_LOOK.PILL && value !== options[0]?.value}
-      search={searchable || allowOther ? 'Search' : null}
-      nothing={allowOther ? 'Type a name.' : 'Nothing matches that.'}
-      find={(typed) => find(options, typed)}
+      valueText={selected?.label ?? typedValue}
+      isActive={look === DROP_LOOK.PILL && value !== options[0]?.value}
+      searchLabel={searchable || allowOther ? 'Search' : null}
+      emptyText={allowOther ? 'Type a name.' : 'Nothing matches that.'}
+      findOptions={(typed) => filterOptions(options, typed)}
     />
   );
 };
@@ -59,22 +64,22 @@ export const OptionText = ({ label, note }: Pick<Option, 'label' | 'note'>) => (
 );
 
 /** The library has no empty key, and "any" is one of ours. */
-export const keyOf = (value: string) => `=${value}`;
-export const valueOf = (key: unknown) => String(key).slice(1);
-/** On a touch screen the box waits for a tap, or the keyboard would cover the list. */
+export const toOptionKey = (value: string) => `=${value}`;
+export const fromOptionKey = (key: unknown) => String(key).slice(1);
+
+/** On a touch screen the search box waits for a tap, or the keyboard would cover the list. */
 export const hasMouse = () =>
   typeof document !== 'undefined' && matchMedia('(pointer: fine)').matches;
 
-/** A list with a box over it, which has the keyboard while the arrows go through the list. */
-export const Searched = ({
+export const SearchableList = ({
   label,
-  asks,
+  placeholder,
   typed,
   onType,
   children,
 }: {
   label: string;
-  asks: string;
+  placeholder: string;
   typed: string;
   onType(typed: string): void;
   children: ReactNode;
@@ -82,103 +87,129 @@ export const Searched = ({
   <Autocomplete inputValue={typed} onInputChange={onType}>
     {/* oxlint-disable-next-line jsx-a11y/no-autofocus -- somebody just opened it to type here */}
     <SearchField aria-label={label} autoFocus={hasMouse()}>
-      <Input placeholder={asks} className="drop-search" />
+      <Input placeholder={placeholder} className="drop-search" />
     </SearchField>
     {children}
   </Autocomplete>
 );
 
-export const NothingListed = ({ children }: { children: ReactNode }) => (
+export const NoOptionsText = ({ children }: { children: ReactNode }) => (
   <p className="px-3 py-3 text-mute">{children}</p>
 );
 
-/** The list behind every select. */
-export const Choice = ({
+/** Whoever uses it finds the options for what was typed. */
+export const SearchableSelect = ({
   value,
-  shown,
-  search,
-  nothing,
+  valueText,
+  searchLabel,
+  emptyText,
   startAt = '',
-  find,
+  findOptions,
   onChange,
   label,
   hideLabel,
   disabled,
   ...rest
-}: ChoiceProps) => {
+}: SearchableSelectProps) => {
   const id = useId();
-  const button = useRef<HTMLButtonElement>(null);
-  const listed = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const [typed, setTyped] = useState('');
-  const options = find(typed).map((option) => ({ ...option, id: keyOf(option.value) }));
+  const options = findOptions(typed);
+  const isValueListed = options.some((option) => option.value === value);
   const list = (
-    <ListBox
-      ref={listed}
-      aria-label={label}
-      items={options}
-      className="drop-list"
-      renderEmptyState={() => <NothingListed>{nothing}</NothingListed>}
-    >
-      {({ id: key, label: name, note }) => (
-        <ListBoxItem id={key} textValue={name} className="drop-option">
-          <OptionText label={name} note={note} />
-        </ListBoxItem>
-      )}
-    </ListBox>
+    <OptionList listRef={listRef} label={label} options={options} emptyText={emptyText} />
   );
   return (
-    <Ours>
+    <AriaProviders>
       <AriaSelect
         className="min-w-0"
         isDisabled={disabled}
-        value={keyOf(value)}
-        onChange={(key) => key !== null && key !== keyOf(value) && onChange(valueOf(key))}
+        value={toOptionKey(value)}
+        onChange={(key) => {
+          if (key !== null && key !== toOptionKey(value)) {
+            onChange(fromOptionKey(key));
+          }
+        }}
       >
         <Label className={labelClass({ hideLabel, look: rest.look })}>{label}</Label>
-        <DropButton {...rest} id={id} button={button} shown={shown} />
-        <DropNote id={id} {...rest} />
-        <DropPopup button={button} title={label}>
-          {search ? (
-            <Searched label={`${search}: ${label}`} asks={search} typed={typed} onType={setTyped}>
+        <DropButton {...rest} id={id} buttonRef={buttonRef} valueText={valueText} />
+        <DropHelpText id={id} {...rest} />
+        <DropPopup buttonRef={buttonRef} title={label}>
+          {searchLabel ? (
+            <SearchableList
+              label={`${searchLabel}: ${label}`}
+              placeholder={searchLabel}
+              typed={typed}
+              onType={setTyped}
+            >
               {list}
-              <StartAt
-                at={keyOf(options.some((option) => option.value === value) ? value : startAt)}
-                list={listed}
-                onGone={() => setTyped('')}
+              <InitialOption
+                optionKey={toOptionKey(isValueListed ? value : startAt)}
+                listRef={listRef}
+                onClosed={() => setTyped('')}
               />
-            </Searched>
+            </SearchableList>
           ) : (
             list
           )}
         </DropPopup>
       </AriaSelect>
-    </Ours>
+    </AriaProviders>
   );
 };
 
-/** With a box over it, the library starts a list at the top. `onGone` comes when the list has left the screen, which takes a sheet a moment. */
-const StartAt = ({
-  at,
-  list,
-  onGone,
+const OptionList = ({
+  listRef,
+  label,
+  options,
+  emptyText,
 }: {
-  at: string;
-  list: RefObject<HTMLDivElement | null>;
-  onGone(): void;
+  listRef: RefObject<HTMLDivElement | null>;
+  label: string;
+  options: Option[];
+  emptyText: string;
+}) => (
+  <ListBox
+    ref={listRef}
+    aria-label={label}
+    items={options.map((option) => ({ ...option, id: toOptionKey(option.value) }))}
+    className="drop-list"
+    renderEmptyState={() => <NoOptionsText>{emptyText}</NoOptionsText>}
+  >
+    {(option) => (
+      <ListBoxItem id={option.id} textValue={option.label} className="drop-option">
+        <OptionText label={option.label} note={option.note} />
+      </ListBoxItem>
+    )}
+  </ListBox>
+);
+
+/** Starts the list at an option: with a search box over it, the library would start at the top. `onClosed` comes when the list has left the screen, which takes a sheet a moment. */
+const InitialOption = ({
+  optionKey,
+  listRef,
+  onClosed,
+}: {
+  optionKey: string;
+  listRef: RefObject<HTMLDivElement | null>;
+  onClosed(): void;
 }) => {
   const state = useContext(SelectStateContext);
-  const start = useEffectEvent(() => {
-    state?.selectionManager.setFocusedKey(at);
-    const option = list.current?.querySelector<HTMLElement>(`[data-key="${CSS.escape(at)}"]`);
+  const goToOption = useEffectEvent(() => {
+    state?.selectionManager.setFocusedKey(optionKey);
+    const option = listRef.current?.querySelector<HTMLElement>(
+      `[data-key="${CSS.escape(optionKey)}"]`,
+    );
     // Not `scrollIntoView`, which would move the page as well
     if (option) {
-      list.current?.scrollTo({ top: option.offsetTop - list.current.offsetTop });
+      listRef.current?.scrollTo({ top: option.offsetTop - listRef.current.offsetTop });
     }
   });
-  const end = useEffectEvent(onGone);
+  const handleClosed = useEffectEvent(onClosed);
   useEffect(() => {
-    start();
-    return () => end();
+    goToOption();
+    return () => handleClosed();
   }, []);
   return null;
 };

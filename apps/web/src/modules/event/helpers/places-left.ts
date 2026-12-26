@@ -2,21 +2,20 @@ import { SECTION_KIND } from '@kataar/shared';
 import { countFree } from '@/common/helpers/availability';
 import type { EventSection } from '@/common/types/event';
 import type { SectionAvailability } from '@/modules/event/types/event';
-import type { PlacesLeftKnown } from '@/modules/event/types/helpers';
+import type { PlacesLeftSources } from '@/modules/event/types/helpers';
 
-/** How many places are left in a section, and otherwise whether the number is on its way. */
-export const placesLeft = (
+export const getPlacesLeft = (
   { id, kind }: Pick<EventSection, 'id' | 'kind'>,
-  { availability, rows, mapFailed, live }: PlacesLeftKnown,
+  { availability, rows, hasMapFailed, live }: PlacesLeftSources,
 ): SectionAvailability => {
   if (!availability) {
-    return { left: null, coming: live !== false };
+    return { left: null, isLoading: live !== false };
   }
   if (kind === SECTION_KIND.GENERAL_ADMISSION) {
-    return { left: availability.places[id] ?? null, coming: false };
+    return { left: availability.places[id] ?? null, isLoading: false };
   }
   if (!rows) {
-    return { left: null, coming: !mapFailed };
+    return { left: null, isLoading: !hasMapFailed };
   }
-  return { left: countFree(availability.seats, rows), coming: false };
+  return { left: countFree(availability.seats, rows), isLoading: false };
 };

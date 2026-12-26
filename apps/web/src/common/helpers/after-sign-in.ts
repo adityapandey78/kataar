@@ -1,34 +1,35 @@
-import { forgetInTab, keepInTab, keptInTab } from '@/common/helpers/tab-store';
+import { MINUTE_MS } from '@kataar/shared';
+import { removeFromTab, saveInTab, readFromTab } from '@/common/helpers/tab-storage';
 
 /** Long enough to find the code in a mailbox. Whoever signs in an hour later came for something else. */
-const GOOD_FOR_MS = 15 * 60 * 1000;
+const VALID_FOR_MS = 15 * MINUTE_MS;
 
-/** What somebody was doing when they were asked to sign in, so that it goes on afterwards. In this tab and not in the address, which others get to see. */
-export const keepForAfter = (key: string, what: object, now = Date.now()): void =>
-  keepInTab(key, JSON.stringify({ what, at: now }));
+/** In this tab and not in the address, which others get to see. */
+export const savePendingAction = (key: string, action: object, now = Date.now()): void =>
+  saveInTab(key, JSON.stringify({ what: action, at: now }));
 
 /** Null when there is nothing, or nothing recent. It is forgotten by being asked for, unless `isMine` says that it is for another page. */
-export const takeAfter = <What extends object>(
+export const takePendingAction = <Action extends object>(
   key: string,
-  isMine: (what: What) => boolean = () => true,
+  isMine: (action: Action) => boolean = () => true,
   now = Date.now(),
-): What | null => {
-  const kept = keptInTab(key);
-  if (kept === null) {
+): Action | null => {
+  const saved = readFromTab(key);
+  if (saved === null) {
     return null;
   }
   try {
-    const { what, at } = JSON.parse(kept) as { what: What; at: number };
-    if (now - at < GOOD_FOR_MS && !isMine(what)) {
+    const { what: action, at } = JSON.parse(saved) as { what: Action; at: number };
+    const isRecent = now - at < VALID_FOR_MS;
+    if (isRecent && !isMine(action)) {
       return null;
     }
-    forgetInTab(key);
-    return now - at < GOOD_FOR_MS ? what : null;
+    removeFromTab(key);
+    return isRecent ? action : null;
   } catch {
-    forgetInTab(key);
+    removeFromTab(key);
     return null;
   }
 };
 
-/** They went back without signing in. Whoever signs in next in this tab may be somebody else. */
-export const forgetAfter = forgetInTab;
+export const clearPendingAction = removeFromTab;

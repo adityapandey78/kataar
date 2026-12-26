@@ -39,7 +39,6 @@ import type {
 import type { BatchLine } from '@/modules/inventory/types/repositories.js';
 import type { HoldAttempt, PricedLines } from '@/modules/inventory/types/services.js';
 
-/** One try to take everything that was asked for, or nothing. */
 export const placeHold = async (tx: Tx, attempt: HoldAttempt) => {
   const { eventId, now } = attempt;
   const event = await findEventOnSale(tx, eventId);
@@ -136,7 +135,6 @@ const assertOpenToBuyer = async (
   }
 };
 
-/** How many tickets one person may have, how often they may hold some without buying, and that a turn is good for one purchase. */
 const assertWithinBuyerLimits = async (
   tx: Tx,
   { eventId, buyerId, admittedAt, now }: HoldAttempt,
@@ -153,7 +151,7 @@ const assertWithinBuyerLimits = async (
   assertBuyerMayHold(event, record, totalTickets);
 };
 
-/** What the lines cost if every ticket is still there. Nothing is locked for it, and it is never more than they cost in the end. */
+/** Nothing is locked for it, and it is never more than the tickets cost in the end. */
 const priceAtBest = (
   lines: TypeLine[],
   batchesByType: Map<string, Batch[]>,
@@ -177,7 +175,6 @@ const priceAtBest = (
   return { lines: pricedLines, skippedBatches };
 };
 
-/** Takes the tickets of every type that is sold in batches, type by type, at the price of the batch that has them. */
 const takeBatchTickets = async (
   tx: Tx,
   lines: TypeLine[],
@@ -207,7 +204,6 @@ const takeBatchTickets = async (
   return { lines: pricedLines, skippedBatches, batchLines };
 };
 
-/** What the lines cost together. Refuses when that is more than whoever asks has seen. */
 const assertTotalSeen = (
   { buyerId, input }: HoldAttempt,
   { lines, skippedBatches }: PricedLines,

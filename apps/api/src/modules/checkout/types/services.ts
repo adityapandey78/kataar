@@ -26,12 +26,11 @@ export interface OrderToCancel {
   checkoutId: string | null;
 }
 
-/** Who takes an order back, and what that is called in the activity. */
 export type RefundRequestedBy = Pick<AuditEventInput, 'actor' | 'action'> & {
   reason?: RefundReason;
 };
 
-/** What the provider said to a refund request. A refusal is an answer, not an error: only a person tries again. */
+/** A refusal is an answer, not an error: only a person tries again. */
 export type ProviderAnswer =
   | {
       outcome: typeof REFUND_STATUS.SUCCEEDED | typeof REFUND_STATUS.PENDING;
@@ -42,13 +41,11 @@ export type ProviderAnswer =
 export interface CancelledEvent {
   orgId: string;
   eventId: string;
-  /** Who cancelled it, or tries its refunds again. */
   actor: AuditActor;
 }
 
 export type PaymentAttemptEvent = PaymentCapturedEvent | PaymentFailedEvent;
 
-/** Whose payment it is. A provider's webhook does not say. */
 export interface PaymentRoute {
   orgId: string;
   checkoutId: string;
@@ -58,6 +55,5 @@ export interface ReconciliationReport {
   paymentsChecked: number;
   /** Payments that could not be applied (logged); the next run tries them again. */
   failures: number;
-  /** Refunds started or confirmed running: late or duplicate payments found, and refunds a crash left unstarted. */
   refunds: number;
 }

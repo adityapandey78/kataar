@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { forgetPlace, keepPlace, keptPlace } from '@/modules/event/helpers/place-store';
+import {
+  removeStoredPlace,
+  storePlace,
+  readStoredPlace,
+} from '@/modules/event/helpers/place-store';
 
 const place = { place: 'signed', number: 7, draw: 'first' };
 const refuse = () => {
@@ -18,22 +22,22 @@ describe('a place kept on this device', () => {
   afterEach(() => void vi.unstubAllGlobals());
 
   it('is there again for whoever took it, for that event', () => {
-    keepPlace('gig', 'asha@example.test', place);
-    expect(keptPlace('gig', 'asha@example.test')).toEqual(place);
-    expect(keptPlace('other', 'asha@example.test')).toBeNull();
-    forgetPlace('gig');
-    expect(keptPlace('gig', 'asha@example.test')).toBeNull();
+    storePlace('gig', 'asha@example.test', place);
+    expect(readStoredPlace('gig', 'asha@example.test')).toEqual(place);
+    expect(readStoredPlace('other', 'asha@example.test')).toBeNull();
+    removeStoredPlace('gig');
+    expect(readStoredPlace('gig', 'asha@example.test')).toBeNull();
   });
 
   it('is not for the next person who uses the device', () => {
-    keepPlace('gig', 'asha@example.test', place);
-    expect(keptPlace('gig', 'meera@example.test')).toBeNull();
+    storePlace('gig', 'asha@example.test', place);
+    expect(readStoredPlace('gig', 'meera@example.test')).toBeNull();
   });
 
   it('is none when the browser keeps nothing', () => {
     vi.stubGlobal('localStorage', { getItem: refuse, setItem: refuse, removeItem: refuse });
-    keepPlace('gig', 'asha@example.test', place);
-    expect(keptPlace('gig', 'asha@example.test')).toBeNull();
-    forgetPlace('gig');
+    storePlace('gig', 'asha@example.test', place);
+    expect(readStoredPlace('gig', 'asha@example.test')).toBeNull();
+    removeStoredPlace('gig');
   });
 });

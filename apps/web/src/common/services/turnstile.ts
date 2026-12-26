@@ -1,5 +1,5 @@
 import type { CheckNeeded } from '@kataar/shared';
-import { checkBlocked, checkFailed } from '@/common/helpers/check';
+import { checkBlockedError, checkFailedError } from '@/common/helpers/bot-check';
 import { loadScript } from '@/common/helpers/load-script';
 import type { Turnstile } from '@/common/types/services';
 
@@ -12,10 +12,7 @@ declare global {
   }
 }
 
-/**
- * Cloudflare's check, in `container`. Most people never see it; `onAsk` is called when it wants something of this one. The container
- * has to be laid out from the start, since the check measures itself. `signal` takes it away again.
- */
+/** The container has to be laid out from the start, since the check measures itself. */
 export const solveTurnstile = async (
   { siteKey, script }: CheckNeeded,
   container: HTMLElement,
@@ -26,9 +23,9 @@ export const solveTurnstile = async (
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await new Promise<string>((resolve, reject) => {
-      const fail = () => reject(checkFailed());
+      const fail = () => reject(checkFailedError());
       timer = setTimeout(
-        () => reject(window.turnstile ? checkFailed() : checkBlocked()),
+        () => reject(window.turnstile ? checkFailedError() : checkBlockedError()),
         GIVE_UP_MS,
       );
       signal.addEventListener('abort', fail);
@@ -38,7 +35,7 @@ export const solveTurnstile = async (
         }
         // Loaded, and still nothing there: something else has answered in its place
         if (!window.turnstile) {
-          return reject(checkBlocked());
+          return reject(checkBlockedError());
         }
         widget = window.turnstile.render(container, {
           sitekey: siteKey,
@@ -59,11 +56,11 @@ export const solveTurnstile = async (
             return true; // or it writes the error to the console as well
           },
           'timeout-callback': fail,
-          'unsupported-callback': () => reject(checkBlocked()),
+          'unsupported-callback': () => reject(checkBlockedError()),
         });
       };
-      const loaded = window.turnstile ? Promise.resolve() : loadScript(script);
-      loaded.then(render).catch(() => reject(checkBlocked()));
+      const scriptLoaded = window.turnstile ? Promise.resolve() : loadScript(script);
+      scriptLoaded.then(render).catch(() => reject(checkBlockedError()));
     });
   } finally {
     clearTimeout(timer);

@@ -95,7 +95,6 @@ export class MailSender {
     await this.db.delete(mailQueue).where(eq(mailQueue.id, queued.id));
   }
 
-  /** Null when there is nothing to tell any more, or nobody to tell it to. */
   private write(queued: MailSenderQueued): Promise<MailMessage | null> {
     const write = async (tx: Tx) => {
       const context = await this.mailContext.load(tx, queued);
@@ -117,7 +116,6 @@ export class MailSender {
   }
 }
 
-/** Who it goes to, and who hears an answer to it. */
 const addressesOf = async (
   tx: Tx,
   queued: MailSenderQueued,
@@ -138,7 +136,6 @@ const addressesOf = async (
   }
 };
 
-/** Of the account, or the address that was typed at the box office. */
 const findBuyerEmail = async (
   tx: Tx,
   { userId, bookingId }: MailSenderQueued,

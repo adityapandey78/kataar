@@ -62,7 +62,7 @@ export const isLinkUsedUp = (
   }
 };
 
-/** Whether performers can still send something for it. A draft takes greetings too: they are there when it goes on sale. */
+/** A draft takes greetings too: they are there when it goes on sale. */
 export const assertTakesGreetings = (event: GreetedEvent, now: Date): void => {
   if (event.cancelledAt !== null) {
     throw new DomainError(
@@ -84,7 +84,7 @@ export const assertTakesGreetings = (event: GreetedEvent, now: Date): void => {
   }
 };
 
-/** Like everything else that a cancelled event says. Deleting one stays possible: whoever sent it may ask for that at any time. */
+/** Deleting one stays possible: whoever sent it may ask for that at any time. */
 export const assertCanChangeGreeting = ({
   cancelledAt,
 }: Pick<GreetedEvent, 'cancelledAt'>): void => {

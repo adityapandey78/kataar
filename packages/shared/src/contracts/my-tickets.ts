@@ -6,7 +6,6 @@ interface StoreName {
   slug: string;
 }
 
-/** Everything one person has bought or is buying, in every store. */
 export interface MyTickets {
   now: Date;
   holds: {

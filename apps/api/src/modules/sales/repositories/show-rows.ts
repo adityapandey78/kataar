@@ -7,7 +7,6 @@ import { events, posterOf, venues } from '@/common/db/schema/index.js';
 import type { Tx } from '@/common/types/db.js';
 import type { ShowListQuery } from '@/modules/sales/types/repositories.js';
 
-/** Which shows a list has, in which order, and after which one it continues. */
 export const showListQuery = (
   when: ShowListName,
   now: Date,
@@ -44,7 +43,6 @@ export const showListQuery = (
   }
 };
 
-/** One row for each event. */
 export const loadShowRows = (tx: Tx, condition: SQL | undefined, orderBy: SQL[], limit: number) =>
   selectShows(tx, sql<string[]>`array[${events.id}::text]`)
     .where(condition)
@@ -82,7 +80,6 @@ export const loadSeriesRows = (
     .limit(limit);
 };
 
-/** `ids` are the events whose numbers are added up in a row. */
 const selectShows = (tx: Tx, ids: SQL<string[]> | SQL.Aliased<string[]>) =>
   tx
     .select({

@@ -1,4 +1,4 @@
-/** Answers by id that take a while. Everyone who asks for one while it is worked out waits for that same answer. For one process, and nothing is kept. */
+/** For one process, and nothing is kept. */
 export class InFlightLoads<Answer> {
   private readonly running = new Map<string, Promise<Map<string, Answer>>>();
 

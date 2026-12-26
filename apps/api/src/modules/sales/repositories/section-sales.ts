@@ -62,7 +62,6 @@ const countTakenSeats = (tx: Tx, eventId: string, now: Date) =>
     .where(eq(eventSeats.eventId, eventId))
     .groupBy(eventSeats.sectionId);
 
-/** Of general admission. */
 const countTakenPlaces = (tx: Tx, eventId: string, now: Date) =>
   tx
     .select({

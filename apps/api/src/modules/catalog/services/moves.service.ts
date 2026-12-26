@@ -38,7 +38,6 @@ import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import type { EventTimes, NewDate } from '@/modules/catalog/types/domain.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 
-/** Gives an event that is on sale another date: a single one, or one date of a series while the others stay. */
 @Injectable()
 export class MovesService {
   constructor(
@@ -68,7 +67,6 @@ export class MovesService {
     return setup;
   }
 
-  /** `changedIds`: the event, and the passes that reach further now. */
   private async moveInTransaction(
     tx: Tx,
     principal: Principal,
@@ -205,7 +203,6 @@ const toNewDate = ({ startsAt, endsAt, doorsAt }: ChangeDateDto): NewDate => ({
   doorsAt: doorsAt ? new Date(doorsAt) : (doorsAt as null | undefined),
 });
 
-/** For whoever asks later what buyers had been told. */
 const timesAuditMetadata = (
   { startsAt, endsAt, doorsAt, salesEndAt }: EventTimes,
   before: EventTimes,

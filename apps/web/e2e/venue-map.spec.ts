@@ -1,6 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
-import { moveFingers, openEventSignedIn, type Show, showOnSale, takeSeats } from '@e2e/support';
-import { stadium, theatreWithMap } from '@e2e/venues';
+import {
+  moveFingers,
+  openEventSignedIn,
+  type Show,
+  createShowOnSale,
+  takeSeats,
+} from '@e2e/support';
+import { buildStadium, theatreWithMap } from '@e2e/venues';
 
 const map = (page: Page) => page.getByRole('img', { name: /Map of the venue/ });
 
@@ -12,7 +18,6 @@ const tapBetween = async (page: Page, x: number, y: number) => {
   await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
 };
 
-/** Waits until two pictures of the map in a row are the same. */
 const standsStill = async (page: Page) => {
   let last: Buffer = Buffer.alloc(0);
   await expect(async () => {
@@ -23,10 +28,10 @@ const standsStill = async (page: Page) => {
 };
 
 test('a seat picked on the map can be held', async ({ page }) => {
-  const show = await showOnSale({ venue: theatreWithMap });
+  const show = await createShowOnSale({ venue: theatreWithMap });
   await openEventSignedIn(page, show);
   await expect(map(page).locator('canvas')).toBeVisible();
-  await expect(page.getByText('Only 20 left')).toBeVisible(); // live data is in
+  await expect(page.getByText('Only 20 left')).toBeVisible();
 
   const zoomIn = page.getByRole('button', { name: 'Zoom in' });
   await zoomIn.click();
@@ -47,7 +52,7 @@ test('a seat picked on the map can be held', async ({ page }) => {
 });
 
 test('a stadium opens whole, and a tap where nobody sits leads to seats', async ({ page }) => {
-  const show = await showOnSale({ venue: stadium() });
+  const show = await createShowOnSale({ venue: buildStadium() });
   await page.goto(show.path);
   await expect(map(page).locator('canvas')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
@@ -57,13 +62,12 @@ test('a stadium opens whole, and a tap where nobody sits leads to seats', async 
   await tapBetween(page, 0.5, 0.52); // the middle of the pitch
   await expect(page.getByRole('button', { name: 'Whole venue' })).toBeVisible();
   await standsStill(page); // a tap on a moving map only stops it
-  // The nearest seats are in the middle now
   await tapBetween(page, 0.5, 0.52);
   await expect(page.getByRole('button', { name: 'Hold 1 ticket' })).toBeVisible();
 });
 
 test('a venue without positions sells from the list alone', async ({ page }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await page.goto(show.path);
   await expect(page.getByText('Only 20 left')).toBeVisible();
   await expect(map(page)).toHaveCount(0);
@@ -73,7 +77,7 @@ test('a seat is picked with a finger before signing in, and stays picked after t
   page,
 }, { project }) => {
   test.skip(project.name !== 'phone', 'needs a touch screen');
-  const show = await showOnSale({ venue: theatreWithMap });
+  const show = await createShowOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
   await map(page).locator('canvas').waitFor();
   await map(page).evaluate((element) => element.scrollIntoView({ block: 'center' }));
@@ -90,7 +94,7 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
   project,
 }) => {
   test.skip(project.name !== 'phone', 'needs a touch screen');
-  const show = await showOnSale({ venue: theatreWithMap });
+  const show = await createShowOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
   await map(page).locator('canvas').waitFor();
   await expect(page.getByText('Only 20 left')).toBeVisible();
@@ -136,11 +140,10 @@ test('two fingers zoom the map, one finger scrolls the page past it', async ({ p
   expect(await scrolled()).toBe(zoomedAt);
 });
 
-/** Opens a theatre's map and returns how it looks once it has settled. */
 const openMap = async (
   page: Page,
 ): Promise<{ show: Show; looksAs(picture: Buffer): Promise<boolean>; picture: Buffer }> => {
-  const show = await showOnSale({ venue: theatreWithMap });
+  const show = await createShowOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
   await map(page).locator('canvas').waitFor();
   await expect(page.getByText('Only 20 left')).toBeVisible();
@@ -173,7 +176,7 @@ test('without WebGL the list still sells', async ({ page }) => {
       return kind.includes('webgl') ? null : Reflect.apply(original, this, [kind, ...rest]);
     } as typeof original;
   });
-  const show = await showOnSale({ venue: theatreWithMap });
+  const show = await createShowOnSale({ venue: theatreWithMap });
   await page.goto(show.path);
   await expect(page.getByText('Only 20 left')).toBeVisible();
   await expect(map(page)).toHaveCount(0);
@@ -226,7 +229,7 @@ test('the mouse shows beforehand what a click on the map does', async ({ page },
 test('the page says when seats stop updating by themselves, not while it connects for the first time', async ({
   page,
 }) => {
-  const show = await showOnSale({ venue: theatreWithMap });
+  const show = await createShowOnSale({ venue: theatreWithMap });
   const answered = Promise.withResolvers<void>();
   let asked = 0;
   await page.route('**/events/*/live', async (route) => {

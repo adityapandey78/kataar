@@ -29,7 +29,7 @@ export const splitSale = (totalMinor: number, feeBps: number): SaleSplit => {
   return { feeMinor: Number(fee), gstMinor: Number(gst), payableMinor: Number(total - fee - gst) };
 };
 
-/** The journal entry for the price of a sale, without the booking fee. Zero lines are left out. */
+/** Without the booking fee. Zero lines are left out. */
 export const salePostings = (totalMinor: number, feeBps: number): Posting[] => {
   const { feeMinor, gstMinor, payableMinor } = splitSale(totalMinor, feeBps);
   const postings: Posting[] = [
@@ -99,7 +99,7 @@ export const payoutReturnedPostings = (payoutMinor: number): Posting[] =>
 const isWholeAmount = ({ amountMinor }: Posting): boolean =>
   Number.isSafeInteger(amountMinor) && amountMinor !== 0;
 
-/** Throws unless the entry has at least two non-zero integer lines that sum to zero. A failure here is a bug. */
+/** A failure here is a bug. */
 export const assertBalanced = (postings: Posting[]): void => {
   if (postings.length < 2) {
     throw new Error('A journal entry needs at least two lines');

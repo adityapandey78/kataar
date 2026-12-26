@@ -1,19 +1,18 @@
 import type { PaidBy } from '@kataar/shared';
-import type { Told } from '@/common/types/components';
+import type { NoticeContent } from '@/common/types/components';
 import type { EventDetails, SeriesDates } from '@/common/types/event';
-import type { DatesOfEvent } from '@/modules/event/types/components';
-import type { Held, Selection } from '@/modules/event/types/helpers';
+import type { SeriesDatesProps } from '@/modules/event/types/components';
+import type { HeldTickets, Selection } from '@/modules/event/types/helpers';
 
-export interface Picked {
+export interface PendingSelection {
   eventId: string;
   seats: number[];
   quantities: Selection['quantities'];
-  /** What it cost then, and the batches it was from. */
   totalMinor: number;
   seen: string[];
 }
 
-export interface PageProps {
+export interface EventPageProps {
   storeSlug: string;
   storeName: string;
   event: EventDetails;
@@ -21,20 +20,24 @@ export interface PageProps {
   series: SeriesDates | null;
 }
 
-export interface OneDateProps extends Omit<PageProps, 'series'> {
-  /** What was picked on the date before. */
-  carried: { selection: Selection; wasPicked: boolean };
-  dates: Omit<DatesOfEvent, 'onChoose'> | null;
+export interface CarriedSelection {
+  selection: Selection;
+  wasPicked: boolean;
+}
+
+export interface EventDatePageProps extends Omit<EventPageProps, 'series'> {
+  carried: CarriedSelection;
+  dates: Omit<SeriesDatesProps, 'onChoose'> | null;
   onChoose(id: string, selection: Selection): void;
 }
 
-export type Sold = Held & { paidBy: PaidBy; cancelled?: true };
+export type CompletedSale = HeldTickets & { paidBy: PaidBy; isCancelled?: true };
 
 export interface PaymentProps {
-  held: Held;
+  held: HeldTickets;
   timezone: string;
-  usual: PaidBy;
+  lastPaymentMethod: PaidBy;
   onSold(paidBy: PaidBy): void;
-  onLetGo(): void;
-  onGone(why: Told): void;
+  onReleased(): void;
+  onExpired(reason: NoticeContent): void;
 }

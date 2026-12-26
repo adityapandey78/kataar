@@ -31,7 +31,6 @@ import { ticketEventColumns } from '@/modules/tickets/helpers/ticket-event-colum
 const CODES_PER_REQUEST = 10;
 const WALLET_SIZE = 200;
 
-/** A buyer's tickets in one store. */
 @Injectable()
 export class TicketsService {
   private readonly privateKey: KeyObject;
@@ -62,7 +61,6 @@ export class TicketsService {
     });
   }
 
-  /** The QR codes to show at the gate, for the ticket's owner. */
   createCodes(orgId: string, ownerId: string, ticketId: string): Promise<TicketCodes> {
     return this.tenantDb.withTenant(orgId, async (tx) => {
       const ticket = firstOrNotFound(

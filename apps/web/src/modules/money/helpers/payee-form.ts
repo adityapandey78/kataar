@@ -6,15 +6,15 @@ import {
   IFSC_PATTERN,
   PAN_PATTERN,
 } from '@kataar/shared';
-import type { Problems } from '@/modules/money/types/helpers';
-import type { Bank, Payee } from '@/modules/money/types/services';
+import type { FieldErrors } from '@/modules/money/types/helpers';
+import type { BankDetails, Payee } from '@/modules/money/types/services';
 
 export const EMPTY_BANK = { holderName: '', accountNumber: '', accountAgain: '', ifsc: '' };
 export const EMPTY_PAYEE = { ...EMPTY_BANK, businessType: '', legalName: '', pan: '' };
 export type BankForm = typeof EMPTY_BANK;
 export type PayeeForm = typeof EMPTY_PAYEE;
 
-export const BUSINESS_NAMES: Readonly<Record<BusinessType, string>> = {
+export const BUSINESS_TYPE_NAMES: Readonly<Record<BusinessType, string>> = {
   [BUSINESS_TYPE.INDIVIDUAL]: 'One person',
   [BUSINESS_TYPE.PROPRIETORSHIP]: 'Proprietorship',
   [BUSINESS_TYPE.PARTNERSHIP]: 'Partnership',
@@ -30,46 +30,46 @@ export const BUSINESS_NAMES: Readonly<Record<BusinessType, string>> = {
 };
 
 /** As the API reads them: spaces and small letters do not matter. */
-const code = (typed: string) => typed.replace(/\s/g, '').toUpperCase();
-/** Leaves out what is fine. */
-const found = <T>(problems: Record<string, string | false>) =>
-  Object.fromEntries(Object.entries(problems).filter(([, problem]) => problem)) as Problems<T>;
+const normalizeCode = (typed: string) => typed.replace(/\s/g, '').toUpperCase();
+const keepErrors = <T>(checks: Record<string, string | false>) =>
+  Object.fromEntries(Object.entries(checks).filter(([, error]) => error)) as FieldErrors<T>;
 
-export const bankProblems = ({
+export const validateBank = ({
   holderName,
   accountNumber,
   accountAgain,
   ifsc,
-}: BankForm): Problems<BankForm> =>
-  found({
+}: BankForm): FieldErrors<BankForm> =>
+  keepErrors({
     holderName: holderName.trim().length < 3 && 'Type the name the account is under.',
     accountNumber:
-      !ACCOUNT_NUMBER_PATTERN.test(code(accountNumber)) &&
+      !ACCOUNT_NUMBER_PATTERN.test(normalizeCode(accountNumber)) &&
       'An account number has 5 to 20 digits or letters.',
     accountAgain:
-      code(accountNumber) !== code(accountAgain) && 'The two account numbers are different.',
-    ifsc: !IFSC_PATTERN.test(code(ifsc)) && 'An IFSC looks like HDFC0001234.',
+      normalizeCode(accountNumber) !== normalizeCode(accountAgain) &&
+      'The two account numbers are different.',
+    ifsc: !IFSC_PATTERN.test(normalizeCode(ifsc)) && 'An IFSC looks like HDFC0001234.',
   });
 
-export const payeeProblems = (form: PayeeForm): Problems<PayeeForm> => ({
-  ...found<PayeeForm>({
+export const validatePayee = (form: PayeeForm): FieldErrors<PayeeForm> => ({
+  ...keepErrors<PayeeForm>({
     businessType:
       !(BUSINESS_TYPES as readonly string[]).includes(form.businessType) &&
       'Choose the type of business.',
     legalName: form.legalName.trim().length < 3 && 'Type the name on the PAN card.',
-    pan: !PAN_PATTERN.test(code(form.pan)) && 'A PAN looks like ABCDE1234F.',
+    pan: !PAN_PATTERN.test(normalizeCode(form.pan)) && 'A PAN looks like ABCDE1234F.',
   }),
-  ...bankProblems(form),
+  ...validateBank(form),
 });
 
-export const bankOf = ({ holderName, accountNumber, ifsc }: BankForm): Bank => ({
+export const toBankDetails = ({ holderName, accountNumber, ifsc }: BankForm): BankDetails => ({
   holderName: holderName.trim(),
-  accountNumber: code(accountNumber),
-  ifsc: code(ifsc),
+  accountNumber: normalizeCode(accountNumber),
+  ifsc: normalizeCode(ifsc),
 });
-export const payeeOf = (form: PayeeForm): Payee => ({
-  ...bankOf(form),
+export const toPayee = (form: PayeeForm): Payee => ({
+  ...toBankDetails(form),
   legalName: form.legalName.trim(),
   businessType: form.businessType as BusinessType,
-  pan: code(form.pan),
+  pan: normalizeCode(form.pan),
 });

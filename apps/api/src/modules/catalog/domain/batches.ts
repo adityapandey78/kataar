@@ -155,7 +155,7 @@ const assertSellsTheRest = (
   }
 };
 
-/** Checks the batches of a draft at this moment: what was right when somebody typed it, or copied it to another date, may be over by now. */
+/** What was right when somebody typed it, or copied it to another date, may be over by now. */
 export const assertBatchesFit = (
   types: { name: string; priceMinor: number; batches: TicketBatch[] }[],
   times: EventTimes,
@@ -198,7 +198,6 @@ export const assertBatchesFitNewSalesEnd = (
   );
 };
 
-/** The ticket type of an event on sale whose batches somebody wants to change. */
 export const findTypeInBatches = <T extends { name: string; batches: TicketBatch[] }>(
   types: T[],
   name: string,

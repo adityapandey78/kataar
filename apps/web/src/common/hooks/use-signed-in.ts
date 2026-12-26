@@ -6,7 +6,7 @@ import { UNREACHABLE } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
 import type { SignedIn } from '@/common/types/hooks';
 
-/** The signed-in person. Somebody who is signed out goes to the sign-in page: the store's, or our own for null. */
+/** Null: our own sign-in page, else the store's. */
 export const useSignedIn = (storeSlug: string | null): SignedIn => {
   const router = useRouter();
   const pathname = usePathname();
@@ -17,9 +17,9 @@ export const useSignedIn = (storeSlug: string | null): SignedIn => {
     }
   }, [signedOut, router, storeSlug, pathname]);
   // Asking again clears the error for a moment, and what says so should not blink
-  const [lost, setLost] = useState(failed);
-  if (!loading && lost !== failed) {
-    setLost(failed);
+  const [hasFailed, setHasFailed] = useState(failed);
+  if (!loading && hasFailed !== failed) {
+    setHasFailed(failed);
   }
-  return { viewer, error: lost && !viewer ? UNREACHABLE : null, refresh };
+  return { viewer, error: hasFailed && !viewer ? UNREACHABLE : null, refresh };
 };

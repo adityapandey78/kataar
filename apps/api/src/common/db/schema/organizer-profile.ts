@@ -1,7 +1,6 @@
 import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
-/** Who sells, as buyers have to be told. One row for each organization that has said so. */
 export const organizerProfiles = pgTable(
   'organizer_profiles',
   {

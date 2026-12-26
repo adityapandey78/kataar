@@ -1,64 +1,59 @@
 'use client';
 import { useState } from 'react';
-import { NothingYet, Panel } from '@/common/components/panel';
+import { NothingYet } from '@/common/components/panel';
 import { useAction } from '@/common/hooks/use-action';
 import { AboutField } from '@/modules/shows/components/about-field';
-import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
-import { aboutProblem } from '@/modules/shows/helpers/event-form';
-import { descriptionSaved } from '@/modules/shows/helpers/says';
-import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-import type { AboutPanelProps } from '@/modules/shows/types/components';
+import { EditablePanel } from '@/modules/shows/components/editable-panel';
+import { InlineForm } from '@/modules/shows/components/inline-form';
+import { descriptionSaved } from '@/modules/shows/helpers/detail-messages';
+import { descriptionError } from '@/modules/shows/helpers/event-errors';
+import type { AboutPanelProps, OpenInlineForm } from '@/modules/shows/types/components';
 
-/** What buyers read about an event, which can be put better at any time. */
-export const AboutPanel = ({ name, text, mayChange, asked, onSave }: AboutPanelProps) => {
-  // Null while nobody is writing
-  const [words, setWords] = useState<string | null>(null);
-  const { busy, error, run, clearError } = useAction();
-  const writing = words !== null;
-  const open = () => setWords(text ?? '');
-  const { form, opener } = useInPlace(writing, { asked, open });
-
-  if (!writing) {
-    return (
-      <Panel
-        title="About"
-        aside={
-          mayChange && (
-            <ChangeButton ref={opener} what="what buyers read about this event" onClick={open} />
-          )
-        }
-      >
-        {text ? (
-          <p className="border-t border-line pt-4 break-words whitespace-pre-line">{text}</p>
-        ) : (
-          <NothingYet title="No description yet">
-            {mayChange && 'A few lines help people decide.'}
-          </NothingYet>
-        )}
-      </Panel>
-    );
-  }
-
-  const stop = () => {
-    clearError();
-    setWords(null);
-  };
-  const tooLong = aboutProblem(words);
+export const AboutPanel = (props: AboutPanelProps) => {
+  const { text, mayChange, openRequestCount } = props;
   return (
-    <Panel title="About">
-      <form
-        ref={form}
-        className="grid gap-4 border-t border-line pt-4"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (await run(() => onSave(words), descriptionSaved(name))) {
-            stop();
-          }
-        }}
-      >
-        <AboutField value={words} error={tooLong ?? error} onChange={setWords} />
-        <SaveOrCancel busy={busy} disabled={tooLong !== null} onCancel={stop} />
-      </form>
-    </Panel>
+    <EditablePanel
+      title="About"
+      what="what buyers read about this event"
+      mayChange={mayChange}
+      openRequestCount={openRequestCount}
+      renderForm={(inlineForm) => <AboutForm {...props} {...inlineForm} />}
+    >
+      {text ? (
+        <p className="border-t border-line pt-4 break-words whitespace-pre-line">{text}</p>
+      ) : (
+        <NothingYet title="No description yet">
+          {mayChange && 'A few lines help people decide.'}
+        </NothingYet>
+      )}
+    </EditablePanel>
+  );
+};
+
+const AboutForm = ({
+  name,
+  text,
+  onSave,
+  formRef,
+  closeForm,
+}: AboutPanelProps & OpenInlineForm) => {
+  const [typedText, setTypedText] = useState(text ?? '');
+  const { busy, error, run } = useAction();
+  const problem = descriptionError(typedText);
+  const save = async () => {
+    if (await run(() => onSave(typedText), descriptionSaved(name))) {
+      closeForm();
+    }
+  };
+  return (
+    <InlineForm
+      formRef={formRef}
+      busy={busy}
+      disabled={problem !== null}
+      onSave={() => void save()}
+      onCancel={closeForm}
+    >
+      <AboutField value={typedText} error={problem ?? error} onChange={setTypedText} />
+    </InlineForm>
   );
 };

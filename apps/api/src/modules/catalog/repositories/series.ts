@@ -32,7 +32,6 @@ export const isComingDateOf = (seriesId: string, now: Date) =>
 export const newIdInSeries = (seriesId: string) =>
   sql<string>`(left(uuidv7()::text, 24) || right(${seriesId}::text, 12))::uuid`;
 
-/** One more draft like the event for each of `times`. */
 export const insertDrafts = async (
   tx: Tx,
   eventId: string,
@@ -65,7 +64,7 @@ export const insertDrafts = async (
     .returning({ id: events.id, startsAt: events.startsAt });
 };
 
-/** What else its series has and is not cancelled, drafts too. */
+/** Drafts too. */
 export const findOthersNotCancelled = (tx: Tx, eventId: string, seriesId: string) =>
   tx
     .select({ isPass: events.isPass })

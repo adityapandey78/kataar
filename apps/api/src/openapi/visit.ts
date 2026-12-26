@@ -26,7 +26,6 @@ const weather = oneOf(WEATHER_PLANS);
 const setting = oneOf(SETTINGS);
 const things = list(short(MAX_THING), { maxItems: MAX_THINGS });
 
-/** Questions for events that people take part in or drop in to, as they are sent. */
 export const visitFields = {
   level: optional(
     about(
@@ -57,7 +56,6 @@ export const newVisit = {
   ),
 };
 
-/** The same, as they are answered. */
 export const visit: { [K in keyof Visit]: Schema<Visit[K]> } = {
   level: orNull(level),
   included: list(text),

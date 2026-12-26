@@ -1,22 +1,37 @@
-import type { ReactNode } from 'react';
+import type { RefundStatus } from '@kataar/shared';
+import type { EventDetails, EventSummary, TicketLine } from '@/common/types/event';
+import type { CheckoutState } from '@/modules/checkout/constants/checkout';
 import type { Problem } from '@/modules/checkout/types/helpers';
-
-export interface CheckoutFrameProps {
-  glow: string;
-  /** What hangs from the slot. */
-  ticket: ReactNode;
-  /** On a phone it is only in the way of the words once there is no ticket to come. */
-  hideTicket?: boolean;
-  children: ReactNode;
-}
 
 export interface CheckoutLoadingProps {
   storeSlug: string;
-  /** Why there is no such order for this person. */
-  refused: Problem | null;
-  /** Why it could not be found out who they are. */
-  unknown: string | null;
-  onAskWho(): Promise<void>;
-  /** The order did not come, and is being asked for again and again. */
-  unreachable: boolean;
+  orderProblem: Problem | null;
+  signInError: string | null;
+  onRetrySignIn(): Promise<void>;
+  isUnreachable: boolean;
+}
+
+export interface CheckoutScreenProps {
+  storeSlug: string;
+  storeName: string;
+  event: EventSummary & Pick<EventDetails, 'cancelled'>;
+  /** Whoever lets some tickets go may have to wait again. */
+  hasWaitingRoom: boolean;
+  tickets: TicketLine[];
+  /** Booking fee included. */
+  totalMinor: number;
+  bookingFeeMinor: number;
+  currency: string;
+  secondsLeft: number;
+  state: CheckoutState;
+  refundStatus: RefundStatus;
+  /** The API does not let these tickets go then before the time runs out. */
+  hasStartedPayment: boolean;
+  problem: Problem | null;
+  isUnreachable: boolean;
+  release: { busy: boolean; error: string | null };
+  ticketHref: string;
+  exploreHref: string;
+  onPay(): void;
+  onRelease(): void;
 }

@@ -9,40 +9,29 @@ import { SoundSwitch } from '@/common/components/sound-switch';
 import { ActionLink } from '@/common/components/text-button';
 import { BUTTON_SIZE } from '@/common/constants/looks';
 import { ROUTE } from '@/common/constants/routes';
-import { SIGNED_OUT } from '@/common/helpers/account-says';
+import { SIGNED_OUT } from '@/common/helpers/account-messages';
+import { clearPersonalStorage } from '@/common/helpers/personal-storage';
 import { signInPath } from '@/common/helpers/sign-in-path';
-import { forgetPerson } from '@/common/helpers/this-device';
 import { useAction } from '@/common/hooks/use-action';
-import { useAnswer } from '@/common/hooks/use-answer';
-import { accountQuestion } from '@/common/services/account';
-import { authClient, orThrow, useViewer } from '@/common/services/auth-client';
+import { useApiQuery } from '@/common/hooks/use-api-query';
+import { accountQuery } from '@/common/services/account';
+import { authClient, throwOnAuthError, useViewer } from '@/common/services/auth-client';
 import type { ShellProps } from '@/common/types/components';
+import type { Viewer } from '@/common/types/viewer';
 
-const TICKETS = ROUTE.MY_TICKETS;
 /** Up to twice as long by chance, so that everyone does not come back at once after an outage. */
-const ASK_AGAIN_MS = 5_000;
-/** Afresh, so that nothing on the next page remembers who was signed in. */
-const leave = () => {
-  forgetPerson();
-  window.location.assign('/');
-};
+const RETRY_MS = 5_000;
 
-/** The frame around every page a buyer sees. In a store it carries the store's name, and is otherwise the same. */
 export const Shell = ({ store, isSecret = false, children }: ShellProps) => {
   const { viewer, signedOut, failed, refresh } = useViewer();
   useEffect(() => {
     if (!failed) {
       return;
     }
-    const timer = setTimeout(() => void refresh(), ASK_AGAIN_MS * (1 + Math.random()));
+    const timer = setTimeout(() => void refresh(), RETRY_MS * (1 + Math.random()));
     return () => clearTimeout(timer);
   }, [failed, refresh]);
-  const pathname = usePathname();
-  const query = useSearchParams().toString();
   const name = store?.name ?? 'Kataar';
-  const address = query ? `${pathname}?${query}` : pathname;
-  const here = isSecret ? ROUTE.EXPLORE : address;
-  const signingIn = pathname.endsWith(ROUTE.SIGN_IN);
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -59,40 +48,19 @@ export const Shell = ({ store, isSecret = false, children }: ShellProps) => {
           >
             <span className="truncate py-1">{name}</span>
           </Link>
-          <nav aria-label="Main" className="flex shrink-0 items-center gap-4 lg:gap-8">
-            <Place
-              href={ROUTE.EXPLORE}
-              icon={Search}
-              current={pathname === ROUTE.EXPLORE || pathname.startsWith(`${ROUTE.EXPLORE}/`)}
-            >
-              Explore
-            </Place>
-            <Place
-              href={signedOut ? signInPath(null, TICKETS) : TICKETS}
-              icon={Ticket}
-              current={pathname === TICKETS}
-            >
-              <span className="max-sm:sr-only">My </span>
-              <span className="max-sm:capitalize">tickets</span>
-            </Place>
-            {viewer && <AccountMenu email={viewer.email} />}
-            {!viewer && !signingIn && (
-              // Its place is kept while nobody knows, and nobody who is signed in sees it for a moment
-              <ButtonLink
-                href={signInPath(store?.slug ?? null, here)}
-                size={BUTTON_SIZE.SMALL}
-                className={signedOut ? '' : 'invisible'}
-              >
-                Sign in
-              </ButtonLink>
-            )}
-          </nav>
+          <MainNav
+            storeSlug={store?.slug ?? null}
+            isSecret={isSecret}
+            viewer={viewer}
+            isSignedOut={signedOut}
+          />
         </div>
       </header>
       <main id="main" tabIndex={-1} className="grow outline-none">
         {children}
       </main>
       <footer className="mx-auto flex w-full max-w-[84rem] items-center justify-between gap-6 px-5 pt-16 pb-8 text-[0.9375rem] text-faint lg:px-10">
+        {/* Whoever is signed in has the switch in their menu */}
         {signedOut || failed ? <SoundSwitch /> : <span>{name}</span>}
         {store && (
           <Link href={ROUTE.EXPLORE} className="flex min-h-11 shrink-0 items-center hover:text-ink">
@@ -104,45 +72,109 @@ export const Shell = ({ store, isSecret = false, children }: ShellProps) => {
   );
 };
 
-const Place = ({
+const MainNav = ({
+  storeSlug,
+  isSecret,
+  viewer,
+  isSignedOut,
+}: {
+  storeSlug: string | null;
+  isSecret: boolean;
+  viewer: Viewer;
+  isSignedOut: boolean;
+}) => {
+  const pathname = usePathname();
+  const isExplore = pathname === ROUTE.EXPLORE || pathname.startsWith(`${ROUTE.EXPLORE}/`);
+  const isSignInPage = pathname.endsWith(ROUTE.SIGN_IN);
+  return (
+    <nav aria-label="Main" className="flex shrink-0 items-center gap-4 lg:gap-8">
+      <NavLink href={ROUTE.EXPLORE} icon={Search} isCurrent={isExplore}>
+        Explore
+      </NavLink>
+      <NavLink
+        href={isSignedOut ? signInPath(null, ROUTE.MY_TICKETS) : ROUTE.MY_TICKETS}
+        icon={Ticket}
+        isCurrent={pathname === ROUTE.MY_TICKETS}
+      >
+        <span className="max-sm:sr-only">My </span>
+        <span className="max-sm:capitalize">tickets</span>
+      </NavLink>
+      {viewer && <AccountMenu email={viewer.email} />}
+      {!viewer && !isSignInPage && (
+        <SignInButton storeSlug={storeSlug} isSecret={isSecret} isSignedOut={isSignedOut} />
+      )}
+    </nav>
+  );
+};
+
+const NavLink = ({
   href,
   icon: Icon,
-  current,
+  isCurrent,
   children,
 }: {
   href: string;
   icon: IconType;
-  current: boolean;
+  isCurrent: boolean;
   children: ReactNode;
+}) => (
+  <Link href={href} aria-current={isCurrent ? 'page' : undefined} className="shell-place">
+    <span className="flex items-center gap-2">
+      {/* On a phone the name of the store needs the room */}
+      <Icon className="size-5 max-sm:hidden" />
+      <span>{children}</span>
+    </span>
+  </Link>
+);
+
+/** Its place is kept while nobody knows who is here, and nobody who is signed in sees it for a moment. */
+const SignInButton = ({
+  storeSlug,
+  isSecret,
+  isSignedOut,
+}: {
+  storeSlug: string | null;
+  isSecret: boolean;
+  isSignedOut: boolean;
 }) => {
+  const pathname = usePathname();
+  const query = useSearchParams().toString();
+  const currentAddress = query ? `${pathname}?${query}` : pathname;
   return (
-    <Link href={href} aria-current={current ? 'page' : undefined} className="shell-place">
-      <span className="flex items-center gap-2">
-        {/* On a phone the name of the store needs the room */}
-        <Icon className="size-5 max-sm:hidden" />
-        <span>{children}</span>
-      </span>
-    </Link>
+    <ButtonLink
+      href={signInPath(storeSlug, isSecret ? ROUTE.EXPLORE : currentAddress)}
+      size={BUTTON_SIZE.SMALL}
+      className={isSignedOut ? '' : 'invisible'}
+    >
+      Sign in
+    </ButtonLink>
   );
+};
+
+/** Loads the page afresh, so that nothing on the next one remembers who was signed in. */
+const leaveForHome = () => {
+  clearPersonalStorage();
+  window.location.assign('/');
 };
 
 const AccountMenu = ({ email }: { email: string }) => {
   const { busy, error, run } = useAction();
-  // Only for the way to the other side. Without it the menu is whole, so nothing is said when it fails.
-  const { data: account, reload } = useAnswer(accountQuestion);
+  // Only for the link to the organizer's side. Without it the menu is whole, so nothing is said when it fails
+  const { data: account, reload } = useApiQuery(accountQuery);
   // Somebody else signed in in another tab
-  const isOther = Boolean(account && account.user.email !== email);
+  const isOtherAccount = Boolean(account && account.user.email !== email);
   useEffect(() => {
-    if (isOther) {
+    if (isOtherAccount) {
       void reload();
     }
-  }, [isOther, reload]);
-  const sells = !isOther && (account?.organizations.length ?? 0) > 0;
-  const signOut = () => void run(() => orThrow(authClient.signOut()), SIGNED_OUT, { leave });
+  }, [isOtherAccount, reload]);
+  const isOrganizer = !isOtherAccount && (account?.organizations.length ?? 0) > 0;
+  const signOut = () =>
+    void run(() => throwOnAuthError(authClient.signOut()), SIGNED_OUT, { navigate: leaveForHome });
   return (
     <DropMenu
       title="Account"
-      face={email[0]}
+      buttonContent={email[0]}
       aria-label={`Account, ${email}`}
       data-name={email}
       className="btn w-11 !px-0 uppercase"
@@ -153,7 +185,7 @@ const AccountMenu = ({ email }: { email: string }) => {
           <p className="label text-mute">Signed in as</p>
           <p className="mt-1 mb-4 font-semibold break-words">{email}</p>
           <div className="mb-5 border-t border-line pt-2">
-            {sells && (
+            {isOrganizer && (
               <ActionLink href="/" className="gap-3">
                 <Swap />
                 Switch to selling

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 /** Set by `pnpm demo` and nowhere else, so nowhere else has the buttons that use it. */
-const demoPeople = (): DemoPeople | null => {
+const readDemoPeople = (): DemoPeople | null => {
   if (process.env.NODE_ENV === 'production') {
     return null;
   }
@@ -20,7 +20,7 @@ const demoPeople = (): DemoPeople | null => {
 };
 
 const Page = () => {
-  return <FirstPage demo={demoPeople()} />;
+  return <FirstPage demo={readDemoPeople()} />;
 };
 
 export default Page;

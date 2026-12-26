@@ -228,9 +228,9 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - The person stands first in every key that belongs to somebody, then the organization. Signing in, signing out and changing the organization load the page anew, which empties the memory.
   - Nothing is written to the device, and the server makes a new memory for every request, or one visitor would get the answers of another.
 - TanStack Table and Virtual: no. We have no table that is sorted in the browser and no list of thousands.
-- **As built (2026-12-25, `@tanstack/react-query` 5.108.9).** Two hooks hide the library, and lint keeps every other file from it: `useAnswer` for one answer, `useList` for a list with a cursor (`apps/web/src/common/hooks`). The memory is `common/components/memory.tsx`, around every page.
+- **As built (2026-12-25, `@tanstack/react-query` 5.108.9).** Two hooks hide the library, and lint keeps every other file from it: `useApiQuery` for one answer, `useApiList` for a list with a cursor (`apps/web/src/common/hooks`). The memory is `common/components/query-provider.tsx`, around every page.
   - **A question** is a key and its request, side by side in a `services` file. In the dashboard the hooks put person and organization in front of every key. What belongs to a buyer begins with `{ person: email }`, what everybody may read with a word. Who is signed in is the one answer about a person that cannot name them.
-  - **What is remembered** is shown at once and asked for again, for half an hour after it was last on screen. A form never starts from memory (`fresh`), because it would save the old values over newer ones. That goes for an event's own page too, whose panels are forms.
+  - **What is remembered** is shown at once and asked for again, for half an hour after it was last on screen. A form never starts from memory (`skipCache`), because it would save the old values over newer ones. That goes for an event's own page too, whose panels are forms.
   - **Who is signed in** is asked once on the buyers' side, and again only after "nobody". The dashboard asks when it is entered, every 5 minutes and after coming back to the tab, because every key in it begins with that answer. If another tab has signed somebody else in, or chosen another organization, everything in it begins anew.
     When the API says "not signed in" or "not allowed", all remembered answers of that person go, and the page finds out who it is now.
   - **After a change** nothing old may come up, not even for a moment. So `useAction` forgets every answer that belongs to somebody and is not on screen, whatever was changed, and also after a refusal or no answer. What is on screen is asked again with `reload` and stays meanwhile.
@@ -242,7 +242,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
   - **Prices that change by themselves (D2)** never come out of this memory where they are paid. The server draws an event's page, and the page keeps itself up to date: by the clock, by the live connection, and by asking for the event again. When a hold is refused because of the price
     and no batch that stood there is over, the organizer has changed something, and the page asks at once, so that the next choice has the right price too. While the live connection is down, a batch counts as sold out when either the connection or the event has said so. The browser's Back brings the page
     as it was left, so the clock belongs to the tab and not to the page.
-  - **A form that stands open** can be overtaken by a colleague, and `fresh` does not help against that. The batches of a ticket are compared with what stood there when the form was opened, as with the people on stage (D26), and the change is refused if they differ. Whoever saves between the two requests is
+  - **A form that stands open** can be overtaken by a colleague, and `skipCache` does not help against that. The batches of a ticket are compared with what stood there when the form was opened, as with the people on stage (D26), and the change is refused if they differ. Whoever saves between the two requests is
     not overwritten either: the change carries the version of the event that was compared, and the API refuses another one.
   - **In a rhythm of its own:** the greetings of an event every 4 seconds while one is prepared, its refunds every 3 seconds while money is on its way back, and both every 15 seconds otherwise. The codes of a ticket are the one thing that is asked for in a hidden tab as well, so that at least four minutes of them are in hand when the signal is lost.
   - **Not moved:** the event on its own page, the live seats, the waiting room and the opening, the checkout's own questions about a hold and a payment, another date on the event's page, sending a picture or a video, and two looks at a venue inside the form of an event and the map editor. The first four have a rhythm or a connection of their own, the others follow a press.
@@ -649,7 +649,7 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **With what is around it:** every price in these lists and filters is the full one, booking fee included (D36 in `phase-5.md`). A cancelled date (D24) keeps its answers, and nobody can change them any more. `pick` passes over it, its page does not ask whether somebody is fit enough, and it stands on no list.
 - **Proven by:** `visit.spec.ts` in the shared package, `visit.e2e.test.ts`, `explore-filters.e2e.test.ts` and `picks.e2e.test.ts` in the API, and `outings.spec.ts` in the browser, by keyboard and at 360 px.
 ### D27. Long lists go on by themselves twice, and Orders and Activity have dates
-- **Decision (2026-12-25):** one component, `LongList`, with one hook, `useList`, for Explore, events, orders, the activity and the deliveries of a webhook, on phones too. The next page comes by itself twice, 600 pixels before its place is on screen. Then "Show more".
+- **Decision (2026-12-25):** one component, `LongList`, with one hook, `useApiList`, for Explore, events, orders, the activity and the deliveries of a webhook, on phones too. The next page comes by itself twice, 600 pixels before its place is on screen. Then "Show more".
   - **After an error nothing asks by itself.** The reason stands above "Show more", the rows stay. The rhythm of a list stops as well, because a new first page would hide the error and start it all again.
   - **The keyboard** goes to the first new row after a press, and stays where it is when a page came by itself, unless it was on the button. The count is read out: "100 orders shown".
   - **The button is there from the start,** also while the list would go on by itself: for the keyboard, and where a browser does not tell us what is on screen.
@@ -664,6 +664,19 @@ keyboard to the first new entry, and the foot of the page can be reached.
 - **Limits:** the calendar goes back by months, so a day two years ago takes many presses. The address can be written by hand.
 - **Not checked:** a real screen reader. The words and the moves of the keyboard are, in a browser.
 - **Proven by:** `apps/web/e2e/long-lists.spec.ts`, `apps/web/e2e/explore.spec.ts` (28 events, and back), `apps/api/test/sales.e2e.test.ts` (periods with a late payment, a cursor and a stranger) and the unit tests of `wall-clock.ts`, `order-filters.ts` and `activity-filters.ts`.
+
+### D28. The website calls the API with axios, and every failure stands in the console
+
+- **Decision:** the website's calls go through axios, as those to Razorpay and Stripe do (`phase-2.md`, D13). `common/services/api.ts` makes one client for the API and gives it our rules; the waiting room has one of
+  its own, which sends no cookies. Uploads go through axios too, because it says how much of a file is gone.
+- **Why:** chosen by the owner on 2026-12-26, because `api.post('/v1/venues', venue)` is what everybody who knows axios can read. Before, it was `fetch` behind a function of our own.
+- **Our rules stay:** a question is given up after 20 seconds and a change never, because nobody would know whether it happened. What went wrong becomes an `ApiError` or a `NetworkError`, with words for people.
+- **Failures in the console:** `logFailure` writes each one once, with what was asked, the status, the `code` and the details. Never what was sent, because that may be a password, nor what stands behind the question mark, because an organizer searches for a buyer's email address. That nobody is signed in, or that a page is not
+  there, is an answer and not a failure, so a question that gets it stays quiet.
+- **Three settings that look odd:** axios sends through `fetch`, the only way to finish a request after somebody has left the page, and the same on the server. It does not say its own name, because
+  Safari and Firefox would first ask the API whether that header is allowed, and it is not. And a change without a body sends `{}`, because axios would call it a form.
+- **What stays on `fetch`:** the sign-in library, which sends by itself.
+- **Cost:** axios is about 22 KB compressed that every visitor downloads once.
 
 ## 5. Order of work
 

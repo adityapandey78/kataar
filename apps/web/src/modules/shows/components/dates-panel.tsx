@@ -2,129 +2,62 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { EVENT_STATUS } from '@kataar/shared';
-import { HouseLine } from '@/common/components/house-line';
+import { CapacityBar } from '@/common/components/capacity-bar';
 import { People, Plus } from '@/common/components/icons';
 import { Panel, Rows } from '@/common/components/panel';
 import { ShowLabel } from '@/common/components/show-label';
 import { ActionLink, ConfirmButton, TextButton } from '@/common/components/text-button';
 import { ROUTE } from '@/common/constants/routes';
-import { weekday } from '@/common/helpers/calendar';
-import { eventDays } from '@/common/helpers/event-days';
+import { eventDatesText } from '@/common/helpers/event-days';
 import { formatCount, plural } from '@/common/helpers/format';
-import { wallClock } from '@/common/helpers/wall-clock';
-import { useAction } from '@/common/hooks/use-action';
 import type { Show } from '@/common/types/services';
-import { SaveOrCancel } from '@/modules/shows/components/in-place';
-import { SeriesFields } from '@/modules/shows/components/series-fields';
-import { putOnSale } from '@/modules/shows/constants/put-on-sale';
-import { comingDates } from '@/modules/shows/helpers/dates';
-import { isEmpty, only } from '@/modules/shows/helpers/event-form';
-import { dateLike } from '@/modules/shows/helpers/form-times';
-import { datesAdded, onSale } from '@/modules/shows/helpers/says';
-import { datesErrors, datesOf, momentOf, NO_DATES } from '@/modules/shows/helpers/series-form';
-import { useInPlace } from '@/modules/shows/hooks/use-in-place';
+import { AddDatesForm } from '@/modules/shows/components/add-dates-form';
+import { findComingDates } from '@/modules/shows/helpers/coming-dates';
+import { putOnSaleQuestion } from '@/modules/shows/helpers/put-on-sale-text';
+import { eventPutOnSale } from '@/modules/shows/helpers/show-messages';
+import { useInlineEdit } from '@/modules/shows/hooks/use-inline-edit';
 import type { DatesPanelProps } from '@/modules/shows/types/components';
-import type { DatesForm } from '@/modules/shows/types/helpers';
 
-/** The next ones and the one that is open. The others are one press away. */
 const ROWS_AT_FIRST = 6;
 
-/** The dates of an event, each with its own sales, and the way to more of them. */
-export const DatesPanel = ({
-  show,
-  doorsAt,
-  dates,
-  now,
-  mayChange,
-  hourCycle,
-  onAdd,
-  onPublish,
-}: DatesPanelProps) => {
-  const [adding, setAdding] = useState(false);
-  const [showsAll, setShowsAll] = useState(false);
-  const { form, opener } = useInPlace(adding);
-  const all = dates?.shows ?? [];
-  const isSeries = all.length > 1;
-  const drafts = dates
-    ? comingDates(show, dates).filter(({ status }) => status === EVENT_STATUS.DRAFT)
-    : [];
-  const [draft] = drafts;
-  if (!isSeries && (show.isPass || !mayChange)) {
+export const DatesPanel = (props: DatesPanelProps) => {
+  const { show, dates, now, mayChange, onPublish } = props;
+  const { isOpen: isAdding, openForm, closeForm, formRef, openerRef } = useInlineEdit();
+  const allDates = dates?.shows ?? [];
+  const isSeries = allDates.length > 1;
+  const canAddDates = mayChange && !show.isPass;
+  if (!isSeries && !canAddDates) {
     return null;
   }
 
-  const coming = all.filter(
-    ({ startsAt, endsAt, id }) =>
-      id === show.id || Date.parse(endsAt ?? startsAt) > Date.parse(now),
-  );
-  const at = coming.findIndex(({ id }) => id === show.id);
-  const from = Math.max(0, Math.min(at - 1, coming.length - ROWS_AT_FIRST));
-  const shown = showsAll ? all : coming.slice(from, from + ROWS_AT_FIRST);
+  const drafts = dates
+    ? findComingDates(show, dates).filter(({ status }) => status === EVENT_STATUS.DRAFT)
+    : [];
   return (
     <Panel
       title={isSeries ? 'Dates' : 'More dates'}
       aside={
-        mayChange &&
-        !show.isPass &&
-        !adding && (
-          <TextButton ref={opener} onClick={() => setAdding(true)}>
+        canAddDates &&
+        !isAdding && (
+          <TextButton ref={openerRef} onClick={openForm}>
             <Plus />
             Add dates
           </TextButton>
         )
       }
     >
-      {!isSeries && !adding && (
+      {!isSeries && !isAdding && (
         <p className="border-t border-line pt-4 text-mute">
           Does it take place again? Add more dates here. Each date has its own places and its own
           sales.
         </p>
       )}
-      {isSeries && (
-        <Rows>
-          {shown.map((one) => (
-            <DateRow key={one.id} show={one} now={now} isOpen={one.id === show.id} />
-          ))}
-        </Rows>
+      {isSeries && <DateList openShow={show} allDates={allDates} now={now} />}
+      {mayChange && drafts.length > 0 && show.status !== EVENT_STATUS.DRAFT && (
+        <DraftDates show={show} drafts={drafts} onPublish={onPublish} />
       )}
-      {shown.length < all.length || showsAll ? (
-        <TextButton
-          aria-expanded={showsAll}
-          className="mt-2"
-          onClick={() => setShowsAll(!showsAll)}
-        >
-          {showsAll ? 'Only the next dates' : `All ${plural(all.length, 'date')}`}
-        </TextButton>
-      ) : null}
-      {mayChange && draft && show.status !== EVENT_STATUS.DRAFT && (
-        <p className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[0.625rem] bg-lifted px-4 py-2">
-          <span>
-            {drafts.length === 1 ? 'One date is' : `${formatCount(drafts.length)} dates are`} not on
-            sale yet.
-          </span>
-          <ConfirmButton
-            icon={<People />}
-            {...putOnSale(show.name, null, show.explore.state, drafts.length)}
-            keep="Not yet"
-            onConfirm={() => onPublish(draft.id)}
-            says={onSale(show.name, null)}
-          >
-            {drafts.length === 1 ? 'Put it on sale' : 'Put them on sale'}
-          </ConfirmButton>
-        </p>
-      )}
-      {adding && (
-        <AddDates
-          ref={form}
-          show={show}
-          doorsAt={doorsAt}
-          now={now}
-          hourCycle={hourCycle}
-          onAdd={onAdd}
-          onClose={() => setAdding(false)}
-        />
-      )}
-      {isSeries && mayChange && !show.isPass && !adding && (
+      {isAdding && <AddDatesForm {...props} formRef={formRef} closeForm={closeForm} />}
+      {isSeries && canAddDates && !isAdding && (
         <p className="mt-4 text-[0.9375rem] text-mute">
           Selling a season pass as well? Add it as one more event in this series. It has its own
           number of places.{' '}
@@ -132,6 +65,71 @@ export const DatesPanel = ({
         </p>
       )}
     </Panel>
+  );
+};
+
+const DateList = ({
+  openShow,
+  allDates,
+  now,
+}: {
+  openShow: Show;
+  allDates: Show[];
+  now: string;
+}) => {
+  const [showsAll, setShowsAll] = useState(false);
+  const shownDates = showsAll ? allDates : findNearestDates(allDates, openShow.id, now);
+  return (
+    <>
+      <Rows>
+        {shownDates.map((date) => (
+          <DateRow key={date.id} show={date} now={now} isOpen={date.id === openShow.id} />
+        ))}
+      </Rows>
+      {(shownDates.length < allDates.length || showsAll) && (
+        <TextButton
+          aria-expanded={showsAll}
+          className="mt-2"
+          onClick={() => setShowsAll(!showsAll)}
+        >
+          {showsAll ? 'Only the next dates' : `All ${plural(allDates.length, 'date')}`}
+        </TextButton>
+      )}
+    </>
+  );
+};
+
+const findNearestDates = (allDates: Show[], openShowId: string, now: string): Show[] => {
+  const comingDates = allDates.filter(
+    ({ startsAt, endsAt, id }) =>
+      id === openShowId || Date.parse(endsAt ?? startsAt) > Date.parse(now),
+  );
+  const openIndex = comingDates.findIndex(({ id }) => id === openShowId);
+  const firstIndex = Math.max(0, Math.min(openIndex - 1, comingDates.length - ROWS_AT_FIRST));
+  return comingDates.slice(firstIndex, firstIndex + ROWS_AT_FIRST);
+};
+
+const DraftDates = ({
+  show,
+  drafts,
+  onPublish,
+}: Pick<DatesPanelProps, 'show' | 'onPublish'> & { drafts: Show[] }) => {
+  const isOne = drafts.length === 1;
+  return (
+    <p className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[0.625rem] bg-lifted px-4 py-2">
+      <span>
+        {isOne ? 'One date is' : `${formatCount(drafts.length)} dates are`} not on sale yet.
+      </span>
+      <ConfirmButton
+        icon={<People />}
+        {...putOnSaleQuestion(show.name, null, show.explore.state, drafts.length)}
+        cancelLabel="Not yet"
+        onConfirm={() => onPublish(drafts[0]!.id)}
+        messages={eventPutOnSale(show.name, null)}
+      >
+        {isOne ? 'Put it on sale' : 'Put them on sale'}
+      </ConfirmButton>
+    </p>
   );
 };
 
@@ -146,7 +144,7 @@ const DateRow = ({ show, now, isOpen }: { show: Show; now: string; isOpen: boole
       >
         <span className="min-w-0">
           <span className="figures block font-bold">
-            {isPass ? name : eventDays(show, venue.timezone, now)}
+            {isPass ? name : eventDatesText(show, venue.timezone, now)}
           </span>
           <span className="figures text-[0.9375rem] text-mute">
             {status === EVENT_STATUS.DRAFT
@@ -154,76 +152,11 @@ const DateRow = ({ show, now, isOpen }: { show: Show; now: string; isOpen: boole
               : `${formatCount(sold)} of ${formatCount(capacity)} sold`}
           </span>
         </span>
-        <HouseLine show={show} most={40} className="block h-5 max-sm:hidden" />
+        <CapacityBar show={show} maxStrokes={40} className="block h-5 max-sm:hidden" />
         <span className="text-right">
           <ShowLabel show={show} now={now} />
         </span>
       </Link>
     </li>
-  );
-};
-
-const AddDates = ({
-  ref,
-  show,
-  doorsAt,
-  now,
-  hourCycle,
-  onAdd,
-  onClose,
-}: Pick<DatesPanelProps, 'show' | 'doorsAt' | 'now' | 'hourCycle' | 'onAdd'> & {
-  ref: ReturnType<typeof useInPlace>['form'];
-  onClose(): void;
-}) => {
-  const { timezone } = show.venue;
-  const { busy, error, run } = useAction();
-  const [form, setForm] = useState<DatesForm>(() => {
-    const { date, time } = wallClock(show.startsAt, timezone);
-    return { ...NO_DATES, time, weekdays: [weekday(date)] };
-  });
-  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
-  const errors = datesErrors(form, timezone, Date.parse(now), 1);
-  const add = async () => {
-    if (!isEmpty(errors)) {
-      setLeft(new Set(Object.keys(errors)));
-      setTimeout(() =>
-        ref.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-wrong]')?.focus(),
-      );
-      return;
-    }
-    const dates = datesOf(form).map((date) =>
-      dateLike({ ...show, doorsAt }, momentOf(date, timezone)),
-    );
-    if (await run(() => onAdd(dates), datesAdded(show.name, dates.length))) {
-      onClose();
-    }
-  };
-  return (
-    <form
-      ref={ref}
-      className="mt-4 grid gap-6 border-t border-line pt-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void add();
-      }}
-    >
-      <SeriesFields
-        form={form}
-        errors={only(errors, (field) => left.has(field))}
-        change={(part) => setForm((current) => ({ ...current, ...part(current) }))}
-        leaveField={(field) => setLeft((fields) => new Set(fields).add(field))}
-        hourCycle={hourCycle}
-      />
-      <p className="text-mute">
-        New dates are like this one: the same venue, prices, words and poster. They are drafts until
-        you put them on sale.
-      </p>
-      {error && (
-        <p role="alert" className="border-l-4 border-alert py-1 pl-4 font-medium text-alert">
-          {error}
-        </p>
-      )}
-      <SaveOrCancel busy={busy} disabled={false} onCancel={onClose} />
-    </form>
   );
 };

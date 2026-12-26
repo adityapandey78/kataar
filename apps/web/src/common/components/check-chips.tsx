@@ -1,9 +1,8 @@
 import { type ReactNode, useId } from 'react';
-import { Beneath } from '@/common/components/field';
-import type { CheckChipsProps, RadioProps } from '@/common/types/components';
+import { FieldHelpText } from '@/common/components/field';
+import type { CheckChipsProps, OptionCardsProps, RadioProps } from '@/common/types/components';
 import '@/common/components/controls.css';
 
-/** One thing that is so or not. */
 export const Chip = ({
   on,
   disabled,
@@ -27,13 +26,12 @@ export const Chip = ({
   </label>
 );
 
-/** Any number out of a few, all of them in sight. */
 export const CheckChips = <Value extends string>({
   legend,
   hint,
   options,
   chosen,
-  most = options.length,
+  max = options.length,
   name,
   note,
   onChange,
@@ -44,40 +42,45 @@ export const CheckChips = <Value extends string>({
       <legend className="mb-2.5 font-semibold">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map((option) => {
-          const on = chosen.includes(option);
-          const more = note?.(option);
+          const isChosen = chosen.includes(option);
+          const optionNote = note?.(option);
           return (
             <Chip
               key={option}
-              on={on}
-              disabled={!on && chosen.length >= most}
+              on={isChosen}
+              disabled={!isChosen && chosen.length >= max}
               onChange={() =>
-                onChange(on ? chosen.filter((other) => other !== option) : [...chosen, option])
+                onChange(
+                  isChosen ? chosen.filter((other) => other !== option) : [...chosen, option],
+                )
               }
             >
               {name(option)}
-              {more && <span className="font-normal text-mute">{more}</span>}
+              {optionNote && <span className="font-normal text-mute">{optionNote}</span>}
             </Chip>
           );
         })}
       </div>
-      {hint && <Beneath id={id} hint={hint} />}
+      {hint && <FieldHelpText id={id} hint={hint} />}
     </fieldset>
   );
 };
 
-/** One out of a few, all of them in sight. Below others it keeps its distance. */
 export const RadioChips = <Value extends string>({
+  ref,
   legend,
   hint,
   value,
   options,
+  disabled,
   name,
   onChange,
 }: RadioProps<Value>) => {
   const id = useId();
   return (
     <fieldset
+      ref={ref}
+      disabled={disabled}
       className="mt-5 min-w-0 first:mt-0"
       aria-describedby={hint ? `${id}-hint` : undefined}
     >
@@ -96,7 +99,48 @@ export const RadioChips = <Value extends string>({
           </label>
         ))}
       </div>
-      {hint && <Beneath id={`${id}-hint`} hint={hint} />}
+      {hint && <FieldHelpText id={`${id}-hint`} hint={hint} />}
     </fieldset>
+  );
+};
+
+/** One of a few, with room to say what each means. The fieldset around them gives them their name. */
+export const OptionCards = <Value extends string | boolean>({
+  options,
+  value,
+  className = '',
+  onChange,
+}: OptionCardsProps<Value>) => {
+  const groupId = useId();
+  return (
+    <div className={`grid gap-2 ${className}`}>
+      {options.map(({ value: option, name, means }) => {
+        const id = `${groupId}-${option}`;
+        return (
+          <label key={id} className="option-card">
+            <input
+              type="radio"
+              name={groupId}
+              aria-labelledby={means && `${id}-name`}
+              aria-describedby={means && `${id}-means`}
+              checked={value === option}
+              onChange={() => onChange(option)}
+            />
+            {means ? (
+              <span className="min-w-0">
+                <strong id={`${id}-name`} className="block">
+                  {name}
+                </strong>
+                <span id={`${id}-means`} className="block text-[0.9375rem] leading-snug text-mute">
+                  {means}
+                </span>
+              </span>
+            ) : (
+              <span className="font-semibold">{name}</span>
+            )}
+          </label>
+        );
+      })}
+    </div>
   );
 };

@@ -7,7 +7,6 @@ import { toBatches } from '@/modules/catalog/helpers/event-columns.js';
 import type { SectionLimit } from '@/modules/catalog/types/domain.js';
 import { copyBatches, insertBatches } from '@/modules/inventory/services/set-batches.js';
 
-/** The ticket types of an event, each with its sections and batches. */
 export const insertPrices = async (
   tx: Tx,
   { orgId, eventId }: { orgId: string; eventId: string },

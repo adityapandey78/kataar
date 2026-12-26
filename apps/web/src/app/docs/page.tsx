@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { HTTP_METHOD } from '@kataar/shared';
 import { api, apiUrl } from '@/common/services/api';
 import { DocsPage } from '@/modules/docs/pages/docs-page';
 import type { ApiDocument } from '@/modules/docs/types/docs';
@@ -10,12 +9,7 @@ export const metadata: Metadata = {
 };
 
 const Page = async () => {
-  return (
-    <DocsPage
-      document={await api<ApiDocument>(HTTP_METHOD.GET, '/v1/openapi.json')}
-      apiUrl={apiUrl}
-    />
-  );
+  return <DocsPage document={await api.get<ApiDocument>('/v1/openapi.json')} apiUrl={apiUrl} />;
 };
 
 export default Page;

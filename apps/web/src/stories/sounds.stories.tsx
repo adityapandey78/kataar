@@ -4,7 +4,7 @@ import { Button } from '@/common/components/button';
 import { SoundOn } from '@/common/components/icons';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import type { Sound } from '@/common/constants/sounds';
-import { onSoundChange, play, soundIsOn, warmUp } from '@/common/helpers/sound';
+import { subscribeToSound, playSound, soundIsOn, prepareSound } from '@/common/helpers/sound';
 import '@/stories/stories.css';
 
 export default { title: 'Sounds' } satisfies Meta;
@@ -17,14 +17,14 @@ const ABOUT: Record<Sound, [title: string, when: string]> = {
   hold: ['Held', 'Your seats are held'],
   print: ['Ticket', 'Your ticket slides out in three pulls and is torn off by hand'],
   stamp: ['On sale', 'An event goes on sale, or its sales open'],
-  bell: ['Your turn', 'You are next in line'],
+  bell: ['Your turn', 'You are next in the queue'],
 };
 
 export const Sounds: StoryObj = {
   render: () => {
-    const on = useSyncExternalStore(onSoundChange, soundIsOn);
+    const on = useSyncExternalStore(subscribeToSound, soundIsOn);
     // Or the first press is silent
-    useEffect(warmUp, [on]);
+    useEffect(prepareSound, [on]);
     return (
       <>
         <h1 className="display story-title">Sounds</h1>
@@ -44,7 +44,7 @@ export const Sounds: StoryObj = {
                 tone="quiet"
                 disabled={!on}
                 aria-label={`Play ${title}`}
-                onClick={() => play(sound)}
+                onClick={() => playSound(sound)}
               >
                 <SoundOn />
                 Play

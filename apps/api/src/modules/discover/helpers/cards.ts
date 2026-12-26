@@ -16,7 +16,7 @@ import type { CardAvailability, CardRow } from '@/modules/discover/types/helpers
 // One currency per event, so its smallest is simply its currency
 const currency = sql<string>`(select min(${ticketTypes.currency}) from ${ticketTypes} where ${ticketTypes.eventId} = ${events.id})`;
 
-/** What a card on Explore says about an event on sale. Asked of events with their venue and organization. */
+/** Asked of events with their venue and organization. */
 export const cardColumns = (now: Date) => ({
   id: events.id,
   orgId: events.orgId,

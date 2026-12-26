@@ -32,6 +32,6 @@ const isAnswered = (answer: unknown): boolean => {
   return answer !== null && !isEmptyList;
 };
 
-/** The same for a ticket type with one price, which is inside of `ticketTypes`. */
+/** Events from before there were batches keep their version. */
 const omitEmptyBatches = (key: string, value: unknown) =>
   key === BATCHES_FIELD && Array.isArray(value) && value.length === 0 ? undefined : value;

@@ -117,7 +117,6 @@ export const assertPassKeepsADate = (
   }
 };
 
-/** Whichever day each of them is on. */
 export const isSameTimeOfDay = (
   event: Pick<EventTimes, 'startsAt'>,
   other: Pick<EventTimes, 'startsAt'>,

@@ -13,10 +13,7 @@ import type { AuthedRequest, Buyer } from '@/common/types/principal.js';
 import { AUTH, type Auth } from '@/modules/auth/services/auth.js';
 import { StoreService } from '@/modules/store/services/store.service.js';
 
-/**
- * Resolves a signed-in person to a buyer in the store named by the route's `:store`. Whatever role they have in that
- * organization, here they act only for themselves.
- */
+/** Whatever role they have in that organization, here they act only for themselves. */
 @Injectable()
 export class BuyerGuard implements CanActivate {
   constructor(
@@ -36,7 +33,7 @@ export class BuyerGuard implements CanActivate {
   }
 }
 
-/** The buyer resolved by BuyerGuard. Use only on routes guarded by it. */
+/** Use only on routes guarded by `BuyerGuard`. */
 export const CurrentBuyer = createParamDecorator((_data: unknown, ctx: ExecutionContext): Buyer => {
   const principal = ctx.switchToHttp().getRequest<AuthedRequest>().principal;
   if (principal?.kind !== PRINCIPAL_KIND.BUYER) {

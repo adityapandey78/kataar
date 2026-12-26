@@ -11,7 +11,6 @@ import type { Clock } from '@/common/types/clock.js';
 import type { Principal } from '@/common/types/principal.js';
 import { assertCan } from '@/modules/auth/helpers/permissions.js';
 
-/** Who sells. Buyers read it on every event. */
 @Injectable()
 export class OrganizerProfileService {
   constructor(

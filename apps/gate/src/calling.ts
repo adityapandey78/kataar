@@ -1,7 +1,6 @@
 import type { QueueState } from './types/gate.ts';
 
 export const FIRST_RATE = 10;
-/** Buyers who may choose seats for one event at the same time. */
 const MAX_INSIDE = 20_000;
 /** The promise in PLAN.md, 2: a hold takes less than this. */
 const SLOW_MS = 50;
@@ -14,7 +13,7 @@ export const maxBuyersInside = (placesLeft: number) => Math.min(MAX_INSIDE, plac
 export const planNextCall = ({
   waiting,
   inside,
-  expected,
+  calledNotYetHere,
   placesLeft,
   rate,
   slowestHoldMs,
@@ -25,7 +24,7 @@ export const planNextCall = ({
   if (slowestHoldMs === null) {
     return { call: 0, rate };
   }
-  const room = Math.max(0, maxBuyersInside(placesLeft) - inside - expected);
+  const room = Math.max(0, maxBuyersInside(placesLeft) - inside - calledNotYetHere);
   const wanted = Math.min(room, waiting);
   if (slowestHoldMs > SLOW_MS) {
     const half = Math.max(1, Math.floor(rate / 2));

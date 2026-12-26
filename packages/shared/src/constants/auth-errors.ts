@@ -1,4 +1,4 @@
-/** Why signing in, an invitation or a change of an account was refused, in the words of the sign-in library. */
+/** In the words of the sign-in library. */
 export const AUTH_ERROR = {
   AUTH_CANCELLED: 'AUTH_CANCELLED',
   PASSKEY_KNOWN_ALREADY: 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED',

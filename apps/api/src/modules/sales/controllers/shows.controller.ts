@@ -32,7 +32,7 @@ export class ShowsController {
     return this.shows.list(principal, query);
   }
 
-  /** To choose from. Drafts are not among them: nothing was sold for one. */
+  /** Drafts are not among them: nothing was sold for one. */
   @Get('names')
   names(@CurrentPrincipal() principal: Principal): Promise<ShowNames> {
     return this.shows.listNames(principal);
@@ -54,7 +54,6 @@ export class ShowsController {
     return this.shows.listDates(principal, id);
   }
 
-  /** Why Explore does not show it stands with the event (`explore`). */
   @Get(':id/explore')
   async explore(
     @CurrentPrincipal() principal: Principal,
@@ -63,7 +62,6 @@ export class ShowsController {
     return { place: await this.shows.findOnExplore(principal, id) };
   }
 
-  /** Before it is cancelled: whom that concerns. After: how far the refunds are. */
   @Get(':id/cancellation')
   cancellation(
     @CurrentPrincipal() principal: Principal,

@@ -1,9 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useState } from 'react';
 import { PERMISSION } from '@kataar/shared';
-import { ConfirmDialog } from '@/common/components/dialog';
 import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
@@ -11,68 +9,58 @@ import { BackLink } from '@/common/components/text-button';
 import { ROUTE } from '@/common/constants/routes';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useAnswer } from '@/common/hooks/use-answer';
+import { useApiQuery } from '@/common/hooks/use-api-query';
+import { LeaveDialog } from '@/modules/shows/components/leave-dialog';
 import { NewVenue } from '@/modules/shows/components/new-venue';
-import { isEmpty, only } from '@/modules/shows/helpers/event-form';
-import { venueSaved } from '@/modules/shows/helpers/says';
-import { EMPTY_VENUE, toVenueBody, venueErrors } from '@/modules/shows/helpers/venue-form';
+import { ALL_FIELDS } from '@/modules/shows/constants/form';
+import { filterErrors, hasNoErrors } from '@/modules/shows/helpers/field-errors';
+import { EMPTY_VENUE, toVenueBody, validateVenue } from '@/modules/shows/helpers/venue-form';
+import { venueSaved } from '@/modules/shows/helpers/venue-messages';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
-import { createVenue, venuesQuestion } from '@/modules/shows/services/shows-api';
+import { useShownErrors } from '@/modules/shows/hooks/use-touched-fields';
+import { createVenue, venuesQuery } from '@/modules/shows/services/venues-api';
 
-export const NewVenuePage = () => {
-  return useAccount().can(PERMISSION.CATALOG_WRITE) ? <Create /> : <NoAccess cannot="add venues" />;
-};
+export const NewVenuePage = () =>
+  useAccount().can(PERMISSION.CATALOG_WRITE) ? <CreateVenue /> : <NoAccess cannot="add venues" />;
 
-const Create = () => {
+const CreateVenue = () => {
   const router = useRouter();
-  const body = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState(EMPTY_VENUE);
-  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
-  const [tried, setTried] = useState(false);
+  const { containerRef, isTouched, leaveField, showErrors } = useShownErrors();
   const { busy, error, run } = useAction();
-  const { data: others, reload } = useAnswer(venuesQuestion);
+  const { data: otherVenues, reload } = useApiQuery(venuesQuery);
   const guard = useLeaveGuard(JSON.stringify(form) !== JSON.stringify(EMPTY_VENUE));
+  const errors = validateVenue(form);
 
   const save = async () => {
-    if (!isEmpty(venueErrors(form))) {
-      flushSync(() => setTried(true));
-      return body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (!hasNoErrors(errors)) {
+      return showErrors(ALL_FIELDS);
     }
     await run(() => createVenue(toVenueBody(form)).finally(reload), venueSaved(form.name.trim()), {
-      leave: ({ id }) => {
+      navigate: ({ id }) => {
         guard.release();
         router.replace(`${ROUTE.VENUES}/${id}`);
       },
     });
   };
-
   return (
     <Page>
       <BackLink href={ROUTE.VENUES}>All venues</BackLink>
       <PageTitle>New venue</PageTitle>
-      <div ref={body} className="max-w-[42rem]">
+      <div ref={containerRef} className="max-w-[42rem]">
         <NewVenue
           form={form}
-          errors={only(venueErrors(form), (field) => tried || left.has(field))}
-          ownCities={(others ?? []).map(({ city }) => city)}
+          errors={filterErrors(errors, (field) => isTouched(ALL_FIELDS) || isTouched(field))}
+          ownCities={(otherVenues ?? []).map(({ city }) => city)}
           busy={busy}
           error={error}
           onChange={setForm}
-          leaveField={(field) => setLeft((fields) => new Set(fields).add(field))}
+          leaveField={leaveField}
           onSave={() => void save()}
           onCancel={null}
         />
       </div>
-      <ConfirmDialog
-        open={guard.asking}
-        danger
-        title="Leave without saving?"
-        body="What you typed for this venue will be lost."
-        confirmLabel="Leave"
-        cancelLabel="Keep editing"
-        onConfirm={guard.leave}
-        onCancel={guard.stay}
-      />
+      <LeaveDialog guard={guard} body="What you typed for this venue will be lost." />
     </Page>
   );
 };

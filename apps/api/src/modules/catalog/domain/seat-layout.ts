@@ -13,7 +13,6 @@ import type { PlannedSeat, RowSpec, SectionSpec } from '@/modules/catalog/types/
 
 const normalizeName = (name: string) => name.trim().toLowerCase();
 
-/** Expands rows into individual seats, numbered from 1 within each row. */
 export const planSeats = (rows: RowSpec[]): PlannedSeat[] =>
   rows.flatMap((row) =>
     Array.from({ length: row.seats }, (_, index) => ({
@@ -27,7 +26,6 @@ export const sectionCapacity = (section: SectionSpec): number =>
     ? sumBy(section.rows, ({ seats }) => seats)
     : section.capacity;
 
-/** Checks a venue's sections, and its map if it has one, and returns its total capacity. */
 export const validateVenueLayout = (
   sections: SectionSpec[],
   stage?: Stage,
@@ -63,7 +61,6 @@ export const validateVenueLayout = (
   return { capacity };
 };
 
-/** Puts the sections of a venue where `placedSections` says: all of them, or none for no map. */
 export const placeSections = (
   sections: VenueDetails['sections'],
   placedSections: { id: string; placement: Placement }[],

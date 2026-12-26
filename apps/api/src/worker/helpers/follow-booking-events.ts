@@ -8,7 +8,7 @@ import type { Follower } from '@/worker/types/helpers.js';
 const RETRY_MS = { first: 500, max: 30_000 };
 const COMMIT_WAIT_MS = 5_000;
 
-/** Hands every booking event to `handle` at least once, in the order of each booking, until the worker stops. */
+/** At least once, in the order of each booking. */
 export const followBookingEvents = (follower: Follower): Promise<void> =>
   untilStopped(follower.signal, follower.logger, () => consume(follower));
 
@@ -55,7 +55,6 @@ const consume = async (follower: Follower): Promise<void> => {
   }
 };
 
-/** False when stopped before the event was handled. */
 const handleUntilDone = async (
   value: string | undefined,
   { logger, signal, handle }: Follower,

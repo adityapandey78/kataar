@@ -2,8 +2,6 @@ import { DAY_MS } from '../constants/durations.ts';
 import { NIGHT_ENDS_HOUR } from '../constants/event.ts';
 import { RETURN_DAYS } from '../constants/order.ts';
 
-// Every question about when an event is over, or still on sale, starts from one of the first two.
-
 /** When an event ends. As long as nobody said, all we know is when it starts. */
 export const endOf = <T>({ startsAt, endsAt }: { startsAt: T; endsAt?: T | null }): T =>
   endsAt ?? startsAt;

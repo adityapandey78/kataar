@@ -5,12 +5,7 @@ export interface SectionSeats {
   seatIds: string[];
 }
 
-export interface HoldRequest {
-  seatIds: string[];
-  generalAdmission: { sectionId: string; quantity: number }[];
-  /** What their page says that all of it costs. Nothing is held when it is more by now. */
-  expectedTotalMinor: number;
-  /** They had been on Explore before. Only counted. */
+export interface HoldRequest extends DoorRequest {
   fromExplore?: boolean;
 }
 
@@ -32,6 +27,5 @@ export type Till = Json<TillView>;
 export interface DoorRequest {
   seatIds: string[];
   generalAdmission: { sectionId: string; quantity: number }[];
-  /** What the seller has read, and said to whoever stands there. Nothing is held when it is more by now. */
   expectedTotalMinor: number;
 }

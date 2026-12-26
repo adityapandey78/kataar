@@ -70,7 +70,6 @@ const addHealthRoutes = (app: FastifyInstance, { isReady }: AppOptions): void =>
   );
 };
 
-/** What everybody who waits asks, again and again. */
 const addViewRoute = (app: FastifyInstance, { rooms }: AppOptions): void => {
   app.get('/rooms/:eventId', async (request, reply) => {
     const room = rooms.view(roomPath.parse(request.params).eventId);
@@ -86,7 +85,6 @@ const addViewRoute = (app: FastifyInstance, { rooms }: AppOptions): void => {
   });
 };
 
-/** A pass from the API becomes a place in the queue. */
 const addJoinRoute = (
   app: FastifyInstance,
   { rooms, key, now }: AppOptions,
@@ -97,7 +95,7 @@ const addJoinRoute = (
     const { pass } = joinBody.parse(request.body);
     const checkedPass = await verifyToken(key, TOKEN_PURPOSE.PASS, pass, new Date(now()));
     if (checkedPass?.eventId !== eventId) {
-      return refuse(reply, 401, ROOM_ERROR.PASS_REFUSED, 'Sign in again to join the line.');
+      return refuse(reply, 401, ROOM_ERROR.PASS_REFUSED, 'Sign in again to join the queue.');
     }
     const { buyerId } = checkedPass;
     const secondsToWait = countRequest(buyerId);
@@ -138,7 +136,7 @@ const addAdmitRoute = (
         reply,
         401,
         ROOM_ERROR.PLACE_REFUSED,
-        'Your place is not known here any more. Join the line again.',
+        'Your place is not known here any more. Join the queue again.',
       );
     }
     const { buyerId, number } = checkedPlace;
@@ -176,7 +174,7 @@ const refuseAdmission = (reply: FastifyReply, reason: RoomRefusal) => {
         reply,
         410,
         ROOM_ERROR.PLACE_USED,
-        'Your turn is over. Join the line again to get a new one.',
+        'Your turn is over. Join the queue again to get a new one.',
       );
     case ROOM_REFUSAL.FULL:
       return refuse(
@@ -188,7 +186,6 @@ const refuseAdmission = (reply: FastifyReply, reason: RoomRefusal) => {
   }
 };
 
-/** Only an old page, or somebody who tries things out, sends one. */
 const UNREADABLE = 'Something went wrong. Load the page again.';
 const SALES_CLOSED = 'Sales for this event are closed';
 
@@ -208,7 +205,6 @@ const unavailable = (reply: FastifyReply) =>
     'The waiting room does not answer now. Your place is kept; try again',
   );
 
-/** The API's code for it. */
 const tooOften = (reply: FastifyReply, seconds: number) =>
   refuse(
     reply.header('retry-after', String(seconds)),

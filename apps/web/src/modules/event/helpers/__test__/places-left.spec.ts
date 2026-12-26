@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placesLeft } from '@/modules/event/helpers/places-left';
+import { getPlacesLeft } from '@/modules/event/helpers/places-left';
 
 const rows = [{ label: 'A', firstIndex: 0, seats: 8 }];
 const availability = { seats: Uint8Array.of(0b11100000), places: { floor: 40 }, fullBatches: [] };
@@ -8,30 +8,40 @@ const floor = { id: 'floor', kind: 'general_admission' as const };
 
 describe('places left in a section', () => {
   it('counts free seats once both the map and the live numbers are here', () => {
-    expect(placesLeft(stalls, { availability, rows, mapFailed: false, live: true })).toEqual({
+    expect(getPlacesLeft(stalls, { availability, rows, hasMapFailed: false, live: true })).toEqual({
       left: 3,
-      coming: false,
+      isLoading: false,
     });
     expect(
-      placesLeft(floor, { availability, rows: undefined, mapFailed: false, live: true }),
-    ).toEqual({ left: 40, coming: false });
+      getPlacesLeft(floor, { availability, rows: undefined, hasMapFailed: false, live: true }),
+    ).toEqual({ left: 40, isLoading: false });
   });
 
   it('is on its way while something is still loading', () => {
     expect(
-      placesLeft(floor, { availability: null, rows: undefined, mapFailed: false, live: null }),
-    ).toEqual({ left: null, coming: true });
+      getPlacesLeft(floor, {
+        availability: null,
+        rows: undefined,
+        hasMapFailed: false,
+        live: null,
+      }),
+    ).toEqual({ left: null, isLoading: true });
     expect(
-      placesLeft(stalls, { availability, rows: undefined, mapFailed: false, live: true }),
-    ).toEqual({ left: null, coming: true });
+      getPlacesLeft(stalls, { availability, rows: undefined, hasMapFailed: false, live: true }),
+    ).toEqual({ left: null, isLoading: true });
   });
 
   it('stops promising a number that does not come for now', () => {
     expect(
-      placesLeft(floor, { availability: null, rows: undefined, mapFailed: false, live: false }),
-    ).toEqual({ left: null, coming: false });
+      getPlacesLeft(floor, {
+        availability: null,
+        rows: undefined,
+        hasMapFailed: false,
+        live: false,
+      }),
+    ).toEqual({ left: null, isLoading: false });
     expect(
-      placesLeft(stalls, { availability, rows: undefined, mapFailed: true, live: true }),
-    ).toEqual({ left: null, coming: false });
+      getPlacesLeft(stalls, { availability, rows: undefined, hasMapFailed: true, live: true }),
+    ).toEqual({ left: null, isLoading: false });
   });
 });

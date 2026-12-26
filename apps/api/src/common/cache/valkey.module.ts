@@ -2,7 +2,6 @@ import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/comm
 import { Redis } from 'ioredis';
 import { ENV, type Env } from '@/config/env.js';
 
-/** Injection token for the shared Valkey client (Redis protocol). */
 export const VALKEY = Symbol('VALKEY');
 
 const CONNECTED: Redis['status'] = 'ready';
@@ -14,10 +13,7 @@ export const assertConnected = (client: Redis): void => {
   }
 };
 
-/**
- * Counts a hit and returns the new count. The TTL is set only when the counter is created (EXPIRE NX),
- * so a rate-limit window never slides forward while hits keep coming.
- */
+/** The TTL is set only when the counter is created (EXPIRE NX), so a rate-limit window never slides forward while hits keep coming. */
 export const incrementWithExpiry = async (
   client: Redis,
   key: string,

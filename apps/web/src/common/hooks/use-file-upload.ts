@@ -1,62 +1,68 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { UPLOAD_STEP } from '@/common/constants/progress';
+import { logFailure } from '@/common/helpers/log-failure';
 import { messageOf } from '@/common/services/api';
-import type { FileUpload, Way } from '@/common/types/hooks';
+import type { FileUpload, FileUploader } from '@/common/types/hooks';
 import type { Progress } from '@/common/types/services';
 
-/** Files on their way to us, one for each `place` in a form. They go on while the form around them shows another step, and end with the page. */
+/** They go on while the form around them shows another step, and end with the page. */
 export const useFileUploads = <Result>(
-  { problemOf, send: sendIt }: Way<Result>,
+  { findProblem, send: sendFile }: FileUploader<Result>,
   onReady: (place: string, result: Result) => void,
 ) => {
   const [states, setStates] = useState<Record<string, Pick<FileUpload, 'progress' | 'error'>>>({});
-  const underway = useRef(new Map<string, AbortController>());
+  const controllersRef = useRef(new Map<string, AbortController>());
   useEffect(() => {
-    const all = underway.current;
+    const controllers = controllersRef.current;
     return () => {
-      for (const one of all.values()) {
-        one.abort();
+      for (const controller of controllers.values()) {
+        controller.abort();
       }
     };
   }, []);
 
-  const say = (place: string, progress: Progress | null, error: string | null = null) =>
+  const update = (place: string, progress: Progress | null, error: string | null = null) =>
     setStates((before) => ({ ...before, [place]: { progress, error } }));
   const stop = (place: string) => {
-    underway.current.get(place)?.abort();
-    say(place, null);
+    controllersRef.current.get(place)?.abort();
+    update(place, null);
   };
   const send = async (place: string, file: File) => {
     stop(place);
     const controller = new AbortController();
-    underway.current.set(place, controller);
+    controllersRef.current.set(place, controller);
     const { signal } = controller;
     // Whatever comes in after the next one was chosen is about the old one
-    const unlessStopped = (tell: () => void) => signal.aborted || tell();
-    const looking = problemOf(file);
+    const unlessStopped = (action: () => void) => signal.aborted || action();
+    const finding = findProblem(file);
     // While its length is read it is already on its way, or a form could be saved without it
-    if (typeof looking !== 'string') {
-      say(place, { step: UPLOAD_STEP.SENDING, share: 0 });
+    if (typeof finding !== 'string') {
+      update(place, { step: UPLOAD_STEP.SENDING, share: 0 });
     }
-    const problem = await looking;
+    const problem = await finding;
     if (signal.aborted) {
       return;
     }
     if (problem) {
-      return say(place, null, problem);
+      return update(place, null, problem);
     }
     try {
-      const result = await sendIt(file, signal, (now) => unlessStopped(() => say(place, now)));
+      const result = await sendFile(file, signal, (progress) =>
+        unlessStopped(() => update(place, progress)),
+      );
       unlessStopped(() => {
-        say(place, null);
+        update(place, null);
         onReady(place, result);
       });
     } catch (caught) {
-      unlessStopped(() => say(place, null, messageOf(caught)));
+      unlessStopped(() => {
+        logFailure(caught);
+        update(place, null, messageOf(caught));
+      });
     }
   };
-  const all = Object.values(states);
+  const uploads = Object.values(states);
   return {
     of: (place: string): FileUpload => ({
       progress: null,
@@ -65,12 +71,12 @@ export const useFileUploads = <Result>(
       send: (file) => send(place, file),
       stop: () => stop(place),
     }),
-    onTheWay: all.some(({ progress }) => progress !== null),
-    failed: all.some(({ error }) => error !== null),
+    onTheWay: uploads.some(({ progress }) => progress !== null),
+    failed: uploads.some(({ error }) => error !== null),
   };
 };
 
 export const useFileUpload = <Result>(
-  way: Way<Result>,
+  uploader: FileUploader<Result>,
   onReady: (result: Result) => void,
-): FileUpload => useFileUploads(way, (_place, result) => onReady(result)).of('');
+): FileUpload => useFileUploads(uploader, (_place, result) => onReady(result)).of('');

@@ -1,17 +1,16 @@
 'use client';
 import { Dialog } from 'react-aria-components/Dialog';
 import { Popover } from 'react-aria-components/Popover';
-import { Ours } from '@/common/components/aria/drop';
+import { AriaProviders } from '@/common/components/aria/drop';
 import type { CopyByHandProps } from '@/common/types/components';
 import '@/common/components/messages.css';
 
-/** What could not be copied, selected under its button. */
-export const CopyByHand = ({ value, button, onCopied, onClose }: CopyByHandProps) => {
+export const CopyByHand = ({ value, buttonRef, onCopied, onClose }: CopyByHandProps) => {
   return (
-    <Ours>
+    <AriaProviders>
       <Popover
         data-over=""
-        triggerRef={button}
+        triggerRef={buttonRef}
         isOpen
         onOpenChange={onClose}
         placement="bottom start"
@@ -33,6 +32,6 @@ export const CopyByHand = ({ value, button, onCopied, onClose }: CopyByHandProps
           </label>
         </Dialog>
       </Popover>
-    </Ours>
+    </AriaProviders>
   );
 };

@@ -6,7 +6,6 @@ export interface CheckoutView {
   holdId: string;
   provider: PaymentProviderName;
   status: VisibleCheckoutStatus;
-  /** All that the buyer pays, booking fee included. */
   amountMinor: number;
   currency: string;
   clientParams: Record<string, string> | null;

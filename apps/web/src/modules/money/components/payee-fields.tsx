@@ -1,14 +1,21 @@
 import { BUSINESS_TYPES } from '@kataar/shared';
 import { Select } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
-import { type BankForm, BUSINESS_NAMES, type PayeeForm } from '@/modules/money/helpers/payee-form';
+import {
+  type BankForm,
+  BUSINESS_TYPE_NAMES,
+  type PayeeForm,
+} from '@/modules/money/helpers/payee-form';
 import type { PayeeFieldsProps } from '@/modules/money/types/components';
 
-const BUSINESS_OPTIONS = BUSINESS_TYPES.map((value) => ({ value, label: BUSINESS_NAMES[value] }));
+const BUSINESS_OPTIONS = BUSINESS_TYPES.map((value) => ({
+  value,
+  label: BUSINESS_TYPE_NAMES[value],
+}));
 /** These are nobody's business but the bank's: the browser is not to remember or correct them. */
-const PRIVATE = { autoComplete: 'off', autoCorrect: 'off', spellCheck: false } as const;
+const PRIVATE_FIELD = { autoComplete: 'off', autoCorrect: 'off', spellCheck: false } as const;
 
-export const WhoFields = ({ form, problems, change }: PayeeFieldsProps<PayeeForm>) => {
+export const BusinessFields = ({ form, errors, onChange }: PayeeFieldsProps<PayeeForm>) => {
   return (
     <>
       <Select
@@ -17,17 +24,17 @@ export const WhoFields = ({ form, problems, change }: PayeeFieldsProps<PayeeForm
         options={BUSINESS_OPTIONS}
         searchable={false}
         placeholder="Choose one"
-        error={problems.businessType}
-        onChange={(businessType) => change({ businessType })}
+        error={errors.businessType}
+        onChange={(businessType) => onChange({ businessType })}
       />
       <Field
         label="Legal name"
         hint="Exactly as on the PAN card."
         maxLength={200}
         value={form.legalName}
-        error={problems.legalName}
-        {...PRIVATE}
-        onChange={(event) => change({ legalName: event.target.value })}
+        error={errors.legalName}
+        {...PRIVATE_FIELD}
+        onChange={(event) => onChange({ legalName: event.target.value })}
       />
       <Field
         label="PAN"
@@ -35,15 +42,15 @@ export const WhoFields = ({ form, problems, change }: PayeeFieldsProps<PayeeForm
         autoCapitalize="characters"
         maxLength={14}
         value={form.pan}
-        error={problems.pan}
-        {...PRIVATE}
-        onChange={(event) => change({ pan: event.target.value })}
+        error={errors.pan}
+        {...PRIVATE_FIELD}
+        onChange={(event) => onChange({ pan: event.target.value })}
       />
     </>
   );
 };
 
-export const BankFields = ({ form, problems, change }: PayeeFieldsProps<BankForm>) => {
+export const BankFields = ({ form, errors, onChange }: PayeeFieldsProps<BankForm>) => {
   return (
     <>
       <Field
@@ -51,25 +58,25 @@ export const BankFields = ({ form, problems, change }: PayeeFieldsProps<BankForm
         hint="As the bank has it."
         maxLength={120}
         value={form.holderName}
-        error={problems.holderName}
-        {...PRIVATE}
-        onChange={(event) => change({ holderName: event.target.value })}
+        error={errors.holderName}
+        {...PRIVATE_FIELD}
+        onChange={(event) => onChange({ holderName: event.target.value })}
       />
       <Field
         label="Account number"
         maxLength={30}
         value={form.accountNumber}
-        error={problems.accountNumber}
-        {...PRIVATE}
-        onChange={(event) => change({ accountNumber: event.target.value })}
+        error={errors.accountNumber}
+        {...PRIVATE_FIELD}
+        onChange={(event) => onChange({ accountNumber: event.target.value })}
       />
       <Field
         label="Account number again"
         maxLength={30}
         value={form.accountAgain}
-        error={problems.accountAgain}
-        {...PRIVATE}
-        onChange={(event) => change({ accountAgain: event.target.value })}
+        error={errors.accountAgain}
+        {...PRIVATE_FIELD}
+        onChange={(event) => onChange({ accountAgain: event.target.value })}
       />
       <Field
         label="IFSC"
@@ -78,9 +85,9 @@ export const BankFields = ({ form, problems, change }: PayeeFieldsProps<BankForm
         hint="On your cheque book, or in your bank's app."
         maxLength={16}
         value={form.ifsc}
-        error={problems.ifsc}
-        {...PRIVATE}
-        onChange={(event) => change({ ifsc: event.target.value })}
+        error={errors.ifsc}
+        {...PRIVATE_FIELD}
+        onChange={(event) => onChange({ ifsc: event.target.value })}
       />
     </>
   );

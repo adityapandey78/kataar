@@ -15,7 +15,7 @@ import type { NewPictureDto } from '@/modules/media/dto/new-picture.dto.js';
 import { FilesService } from '@/modules/media/services/files.service.js';
 import type { MediaRow } from '@/modules/media/types/services.js';
 
-/** Pictures on their way in. The file goes from the browser straight to the storage and never through this process; the worker checks it. */
+/** The file goes from the browser straight to the storage and never through this process; the worker checks it. */
 @Injectable()
 export class PicturesService {
   constructor(
@@ -24,7 +24,6 @@ export class PicturesService {
     private readonly files: FilesService,
   ) {}
 
-  /** A place for one picture, and the address to send it to. */
   async create(principal: Principal, { type, bytes }: NewPictureDto): Promise<NewPicture> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     this.storage.assertOn();
@@ -60,7 +59,6 @@ export class PicturesService {
     );
   }
 
-  /** For an event that is about to show it. */
   async takeReady(tx: Tx, id: string): Promise<{ id: string; width: number; height: number }> {
     const { width, height } = await this.files.takeReady(tx, MEDIA_KIND.PICTURE, id);
     return { id, width: width!, height: height! }; // a check of the table: what is ready has a size

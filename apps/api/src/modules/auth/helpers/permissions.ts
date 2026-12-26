@@ -13,7 +13,7 @@ const NOT_FOR_API_KEYS: ReadonlySet<Permission> = new Set([
   PERMISSION.PAYOUT_ACCOUNT_MANAGE,
 ]);
 
-/** Refuses a caller who may not do this for their organization. Which role may do what is in `@kataar/shared`. */
+/** Which role may do what is in `@kataar/shared`. */
 export const assertCan = (principal: Principal, permission: Permission): void => {
   if (isAllowed(principal, permission)) {
     return;
@@ -37,7 +37,6 @@ export const buyerScope = (principal: Principal, permission: Permission): string
   return null;
 };
 
-/** For answers that leave something out instead of refusing. */
 export const isAllowed = (principal: Principal, permission: Permission): boolean => {
   switch (principal.kind) {
     case PRINCIPAL_KIND.USER:

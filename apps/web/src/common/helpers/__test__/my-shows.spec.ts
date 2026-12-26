@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { howSoon, sortShows } from '@/common/helpers/my-shows';
-import { stillMatters } from '@/modules/tickets/helpers/refund-words';
 
 const now = Date.parse('2027-01-10T12:00:00.000Z');
 const ticket = (
@@ -83,11 +82,5 @@ describe('my shows', () => {
     ['2027-01-31T12:00:00.000Z', 'In 3 weeks'],
   ])('a show at %s is "%s"', (startsAt, words) => {
     expect(howSoon(startsAt, now, 'Asia/Kolkata')).toBe(words);
-  });
-
-  it('forgets a refund a month after it arrived, and never one that did not', () => {
-    const updatedAt = '2026-11-01T00:00:00.000Z';
-    expect(stillMatters({ status: 'succeeded', updatedAt }, now)).toBe(false);
-    expect(stillMatters({ status: 'failed', updatedAt }, now)).toBe(true);
   });
 });

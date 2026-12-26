@@ -8,7 +8,6 @@ import { isPublished } from '@/modules/store/repositories/event-page.js';
 /** Before the dates of a series are made one. */
 const MAX_DATES = 600;
 
-/** What is published and not over, by when it starts. */
 export const findComingEvents = (tx: Tx, where: SQL | undefined, now: Date) =>
   tx
     .select({

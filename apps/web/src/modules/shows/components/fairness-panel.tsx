@@ -1,8 +1,11 @@
 import type { FairnessReport, Json } from '@kataar/shared';
 import { Panel, Row, Rows } from '@/common/components/panel';
-import { buyerRows, checkWords, waitWords } from '@/modules/shows/helpers/fairness';
+import {
+  robotCheckText,
+  toBuyerRows,
+  waitingTimesText,
+} from '@/modules/shows/helpers/fairness-text';
 
-/** Who got the tickets, who was stopped, and how long the others waited. Nothing until there is something to tell. */
 export const FairnessPanel = ({
   report: { byTickets, check, waits },
 }: {
@@ -14,13 +17,13 @@ export const FairnessPanel = ({
   return (
     <Panel title="Who got tickets">
       <Rows>
-        {buyerRows(byTickets).map(([tickets, buyers]) => (
+        {toBuyerRows(byTickets).map(([tickets, buyers]) => (
           <Row key={tickets} title={tickets} action={<span className="figures">{buyers}</span>} />
         ))}
       </Rows>
       <div className="mt-4 grid gap-3 text-mute">
-        {check && <p>{checkWords(check)}</p>}
-        {waits && <p>{waitWords(waits)}</p>}
+        {check && <p>{robotCheckText(check)}</p>}
+        {waits && <p>{waitingTimesText(waits)}</p>}
       </div>
     </Panel>
   );

@@ -26,4 +26,4 @@ export const MAX_VIDEO_PIXELS = 4_096 * 2_160;
 export const MAX_VIDEO_SIDE = 4_096;
 export const MIN_VIDEO_SIDE = 64;
 /** Of all its pictures together: a minute of 4K at 30 a second. What phones film faster or slower than that is shorter, or more than 200 MB. */
-export const MAX_VIDEO_DOTS = MAX_VIDEO_PIXELS * 30 * 61;
+export const MAX_VIDEO_PIXELS_IN_ALL = MAX_VIDEO_PIXELS * 30 * 61;

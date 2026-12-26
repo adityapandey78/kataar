@@ -23,7 +23,6 @@ export type Drawn =
   | { problem: null; width: number; height: number; files: DrawnFile[] };
 
 export interface Limits {
-  /** Ends it at once, and then this throws what the signal says. */
   signal: AbortSignal;
   memoryMb: number;
 }
@@ -39,7 +38,6 @@ export type MadeVideo =
 
 export interface Options {
   tools: VideoTools;
-  /** Ends the work, however far it is. */
   signal: AbortSignal;
   memoryMb?: number;
 }

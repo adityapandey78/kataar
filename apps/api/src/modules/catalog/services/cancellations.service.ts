@@ -26,7 +26,6 @@ import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import { EventRefundsService } from '@/modules/checkout/services/event-refunds.service.js';
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 
-/** Calls an event off for good: a single one, or one date of a series while the others go on selling. */
 @Injectable()
 export class CancellationsService {
   constructor(

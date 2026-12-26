@@ -26,7 +26,7 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { DeliveriesQueryDto } from '@/modules/webhooks/dto/webhook.dto.js';
 import type { Delivery } from '@/modules/webhooks/types/services.js';
 
-/** What was sent to an address, and sending something to it by hand. The worker does the sending. */
+/** The worker does the sending. */
 @Injectable()
 export class DeliveriesService {
   constructor(

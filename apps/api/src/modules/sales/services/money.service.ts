@@ -54,7 +54,6 @@ export class MoneyService {
   }
 }
 
-/** Money that never went through Kataar, by currency. */
 const loadOutsideTotals = async (tx: Tx): Promise<Map<string, number>> => {
   const totals = await tx
     .select({ currency: bookings.currency, outsideMinor: sum(bookings.totalMinor).mapWith(Number) })

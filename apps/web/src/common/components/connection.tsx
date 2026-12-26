@@ -1,6 +1,6 @@
 import { Offline } from '@/common/components/icons';
 
-/** Whether news of the seats still arrives by itself. The lamp sends out light as long as it does. Says nothing until that is known. */
+/** Says nothing until that is known. */
 export const Connection = ({ live }: { live: boolean | null }) => {
   if (live === null) {
     return null;

@@ -5,12 +5,10 @@ import { events } from '@/common/db/schema/index.js';
 import type { Tx } from '@/common/types/db.js';
 import { PicturesService } from '@/modules/media/services/pictures.service.js';
 
-/** Which picture an event shows. */
 @Injectable()
 export class PostersService {
   constructor(private readonly pictures: PicturesService) {}
 
-  /** What an event keeps about its picture. */
   async takeColumns(tx: Tx, pictureId: string | null) {
     const picture = pictureId === null ? null : await this.pictures.takeReady(tx, pictureId);
     return {

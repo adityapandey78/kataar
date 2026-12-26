@@ -13,7 +13,6 @@ import {
 } from '@/modules/discover/helpers/on-explore.js';
 import type { TypedWords } from '@/modules/discover/types/repositories.js';
 
-/** Those in the city first. */
 export const findEventsNamed = async (tx: Tx, typed: TypedWords, now: Date) => {
   const isThere =
     typed.city === undefined
@@ -66,7 +65,6 @@ export const findStoresNamed = (tx: Tx, words: string[], now: Date) =>
     .orderBy(desc(countOfSeries), asc(organization.name))
     .limit(MOST_OF_EACH);
 
-/** One name on the bill of an event. */
 const performer = sql`performer`;
 
 /** The same person at two organizers is written in two ways, so capitals do not count. */

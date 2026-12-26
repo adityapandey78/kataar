@@ -3,29 +3,30 @@ import { TICKET_STATUS } from '@kataar/shared';
 import { ButtonLink } from '@/common/components/button';
 import { Headline } from '@/common/components/headline';
 import { Code } from '@/common/components/icons';
-import { placeOf, SeatNumbers, TicketObject } from '@/common/components/ticket';
+import { placeLabel, TicketCard } from '@/common/components/ticket';
 import { Tilt } from '@/common/components/tilt';
 import { BUTTON_TONE, TICKET_STOCK } from '@/common/constants/looks';
 import { plural } from '@/common/helpers/format';
+import { howSoon } from '@/common/helpers/my-shows';
 import type { MyShow } from '@/common/types/helpers';
-import { Stubs } from '@/modules/tickets/components/event-tickets';
+import type { MyTicket } from '@/common/types/services';
 import { MovedNotice } from '@/modules/tickets/components/moved-notice';
+import { TicketPlace } from '@/modules/tickets/components/ticket-place';
+import { TicketStubs } from '@/modules/tickets/components/ticket-stubs';
 
-/** The next night out: how far away it is, and the ticket itself. */
 export const NextUp = ({
   show: { store, event, tickets },
-  soon,
   now,
   onReturned,
 }: {
   show: MyShow;
-  soon: string;
   now: number;
   onReturned(): Promise<unknown>;
 }) => {
-  const first = tickets.find(({ status }) => status === TICKET_STATUS.VALID)!;
-  const others = tickets.filter((ticket) => ticket !== first);
-  const href = `/${store.slug}/tickets/${first.id}`;
+  const validTickets = tickets.filter(({ status }) => status === TICKET_STATUS.VALID);
+  const firstTicket = validTickets[0]!;
+  const otherTickets = tickets.filter((ticket) => ticket !== firstTicket);
+  const ticketHref = `/${store.slug}/tickets/${firstTicket.id}`;
   return (
     <section
       aria-label="Next up"
@@ -34,54 +35,51 @@ export const NextUp = ({
       <div className="contents lg:block lg:pt-4">
         <div>
           <Headline as="h2" max={17}>
-            {soon}
+            {howSoon(event.startsAt, now, event.timezone)}
           </Headline>
           <p className="mt-4 text-xl leading-snug font-bold lg:mt-7 lg:text-2xl">{event.name}</p>
           <p className="text-lg text-mute">
-            {plural(
-              tickets.filter(({ status }) => status === TICKET_STATUS.VALID).length,
-              'ticket',
-            )}
-            , from {store.name}
+            {plural(validTickets.length, 'ticket')}, from {store.name}
           </p>
         </div>
         <div className="max-lg:order-last lg:mt-9">
-          <ButtonLink href={href} tone={BUTTON_TONE.PRIMARY} className="max-lg:w-full">
+          <ButtonLink href={ticketHref} tone={BUTTON_TONE.PRIMARY} className="max-lg:w-full">
             <Code />
             Show code
           </ButtonLink>
           <div className="mt-9 max-w-xl empty:hidden">
-            <MovedNotice storeSlug={store.slug} {...{ tickets, now, onReturned }} />
+            <MovedNotice
+              storeSlug={store.slug}
+              tickets={tickets}
+              now={now}
+              onReturned={onReturned}
+            />
           </div>
-          {others.length > 0 && (
+          {otherTickets.length > 0 && (
             <div className="mt-9 max-w-xl">
               <h3 className="mb-4 text-lg font-bold">Also for this event</h3>
-              <Stubs storeSlug={store.slug} tickets={others} />
+              <TicketStubs storeSlug={store.slug} tickets={otherTickets} />
             </div>
           )}
         </div>
       </div>
-      <Tilt className="rise mx-auto w-full max-w-[25rem]">
-        {/* The button beside it does the same, for the keyboard */}
-        <Link
-          href={href}
-          tabIndex={-1}
-          aria-label={`Show the code for ${event.name}, ${placeOf(first)}`}
-          className="block"
-        >
-          <TicketObject event={event} stock={TICKET_STOCK.PRINTED}>
-            <div className="flex items-end justify-between gap-5">
-              <p className="min-w-0 pb-1 leading-tight font-semibold text-balance">
-                {first.section}
-                {first.ticketType !== first.section && (
-                  <span className="block opacity-85">{first.ticketType}</span>
-                )}
-              </p>
-              {first.seat && <SeatNumbers {...first.seat} />}
-            </div>
-          </TicketObject>
-        </Link>
-      </Tilt>
+      <LinkedTicket ticket={firstTicket} href={ticketHref} />
     </section>
   );
 };
+
+const LinkedTicket = ({ ticket, href }: { ticket: MyTicket; href: string }) => (
+  <Tilt className="rise mx-auto w-full max-w-[25rem]">
+    {/* The button beside it does the same, for the keyboard */}
+    <Link
+      href={href}
+      tabIndex={-1}
+      aria-label={`Show the code for ${ticket.event.name}, ${placeLabel(ticket)}`}
+      className="block"
+    >
+      <TicketCard event={ticket.event} stock={TICKET_STOCK.PRINTED}>
+        <TicketPlace ticket={ticket} />
+      </TicketCard>
+    </Link>
+  </Tilt>
+);

@@ -39,7 +39,6 @@ import { InventoryService } from '@/modules/inventory/services/inventory.service
 import { RoomsService } from '@/modules/rooms/services/rooms.service.js';
 import { ChecksService } from '@/modules/trust/services/checks.service.js';
 
-/** The sales of an event: puts drafts on sale, moves the opening, closes and reopens. */
 @Injectable()
 export class EventSalesService {
   constructor(
@@ -81,7 +80,7 @@ export class EventSalesService {
     });
   }
 
-  /** Closes or reopens the sales of a published event. Holds already placed can still be paid for. */
+  /** Holds already placed can still be paid for. */
   async setSales(
     principal: Principal,
     eventId: string,

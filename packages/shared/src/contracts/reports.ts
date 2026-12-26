@@ -14,7 +14,6 @@ export interface SalesDay {
 export interface SalesReport {
   /** False until the organization has sold its first ticket. */
   everSold: boolean;
-  /** Free and box office ones included. */
   tickets: number;
   /** How many of those have been cancelled since, on whatever day: refunded, or free and from the box office when the event was called off. */
   refundedTickets: number;
@@ -25,7 +24,6 @@ export interface SalesReport {
   })[];
   /** Oldest first. Days without a sale or a refund are left out. */
   days: SalesDay[];
-  /** Most tickets first. */
   shows: (Receipt & {
     tickets: number;
     event: { id: string; name: string; startsAt: Date; timezone: string };

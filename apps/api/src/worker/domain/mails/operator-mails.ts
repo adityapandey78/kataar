@@ -44,7 +44,6 @@ export const reportCameIn = (context: MailContext): Letter | null => {
 const contactOf = ({ legalName, phone, email }: NonNullable<MailContext['seller']>) =>
   [legalName, phone ?? 'No phone number', email].join('\n');
 
-/** What it shows, each with the way to take it down. */
 const takeDowns = (eventId: string, { ofEvent, greetings }: MailContext['videos']): string =>
   [
     ...(ofEvent ? [`It shows a video:\npnpm operator take-video ${eventId}`] : []),

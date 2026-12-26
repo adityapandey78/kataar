@@ -7,7 +7,7 @@ import {
   type WeatherPlan,
 } from '@kataar/shared';
 
-/** The word for a card, and what it asks of somebody. Who reads it decides by it whether to come, so a trek leader has to agree to every change of the first four. */
+/** Who reads it decides by it whether to come, so a trek leader has to agree to every change of the first four. */
 export const LEVEL_WORDS: Readonly<Record<Level, { name: string; means: string }>> = {
   [LEVEL.EVERYONE]: {
     name: 'For everyone',
@@ -40,7 +40,6 @@ export const LEVEL_WORDS: Readonly<Record<Level, { name: string; means: string }
   },
 };
 
-/** What an organizer chooses, and what buyers read for it. */
 export const WEATHER_WORDS: Readonly<Record<WeatherPlan, { name: string; means: string }>> = {
   [WEATHER_PLAN.GOES_AHEAD]: { name: 'It goes ahead', means: 'Goes ahead in rain. Dress for it.' },
   [WEATHER_PLAN.MAY_MOVE]: {
@@ -61,5 +60,4 @@ export const SETTING_NAMES: Readonly<Record<Setting, string>> = {
   [SETTING.BOTH]: 'Both',
 };
 
-/** What the opening hours are called on the page. */
 export const OPEN_TERM = 'Open';

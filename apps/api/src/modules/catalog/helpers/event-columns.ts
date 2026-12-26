@@ -8,7 +8,6 @@ import type { BatchDto, EventDateDto, EventDto } from '@/modules/catalog/dto/cre
 import { definedVisitFields } from '@/modules/catalog/dto/visit.dto.js';
 import type { EventTimes } from '@/modules/catalog/types/domain.js';
 
-/** Checks what somebody sent about an event, and gives its row all of it but the capacity, the poster and the video. */
 export const toEventColumns = (input: EventDto, now: Date) => {
   const times = toEventTimes(input);
   // Not as defaults of the parameter: a client may also send null for what it leaves open

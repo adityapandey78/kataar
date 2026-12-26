@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import type { AuthedRequest, Principal } from '@/common/types/principal.js';
 
-/** The caller resolved by PrincipalGuard. Use only on routes guarded by it. */
+/** Use only on routes guarded by PrincipalGuard. */
 export const CurrentPrincipal = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): Principal => {
     const principal = ctx.switchToHttp().getRequest<AuthedRequest>().principal;

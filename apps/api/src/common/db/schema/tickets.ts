@@ -5,7 +5,7 @@ import { events, ticketTypes, venueSeats, venueSections } from '@/common/db/sche
 import { bookings } from '@/common/db/schema/inventory.js';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
-/** One admission: a seat, or one general admission place. Written in the transaction that sells the booking. */
+/** Written in the transaction that sells the booking. */
 export const tickets = pgTable(
   'tickets',
   {
@@ -27,7 +27,6 @@ export const tickets = pgTable(
     sectionId: uuid('section_id')
       .notNull()
       .references(() => venueSections.id, { onDelete: 'restrict' }),
-    // Null for general admission.
     seatId: uuid('seat_id').references(() => venueSeats.id, { onDelete: 'restrict' }),
     // What was paid for it, in its type's currency. Null for one sold during a deploy by the version that did not know this column:
     // its type's price is what was paid.

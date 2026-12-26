@@ -7,7 +7,6 @@ export interface Store {
   slug: string;
 }
 
-/** Published and not over, with all that a card or a list of dates says about it. */
 export type ComingEvent = Omit<ListedEvent, 'series'> &
   SeriesDate &
   ComingDate & { isPass: boolean };

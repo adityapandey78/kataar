@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import type { AuthedRequest, SignedIn } from '@/common/types/principal.js';
 
-/** The person resolved by SessionGuard. Use only on routes guarded by it. */
+/** Use only on routes guarded by SessionGuard. */
 export const CurrentSession = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): SignedIn => {
     const signedIn = ctx.switchToHttp().getRequest<AuthedRequest>().signedIn;

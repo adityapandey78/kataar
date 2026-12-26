@@ -16,7 +16,6 @@ import {
   Workshops,
 } from '@/common/components/icons';
 
-/** `many` for a list of them, `one` for a single event that did not say more. */
 export const CATEGORIES: Readonly<
   Record<EventCategory, { many: string; one: string; Icon: Icon }>
 > = {

@@ -24,12 +24,11 @@ const TICK_MS = 1000;
 const EXPECTED_MS = 30_000;
 /** So far the clocks of two gates may be apart. */
 const CLOCKS_APART_MS = 5_000;
-/** How long a room is kept once its sales end. */
 const KEPT_MS = DAY_MS;
 /** The organizer reads how long people waited later too. */
 const WAITS_KEPT_MS = 90 * KEPT_MS;
 
-/** Hands out numbers and calls them. All state is in Valkey, so any number of processes can do this side by side. */
+/** All state is in Valkey, so any number of processes can do this side by side. */
 export class Rooms {
   private readonly rooms = new Map<string, Room>();
   /** Every event with a room, also those no API has told us about yet. Null until this process has read the list. */
@@ -150,7 +149,6 @@ export class Rooms {
     }
   }
 
-  /** Reads every room again, opens those whose time has come, and calls the next ones. */
   async tick(): Promise<void> {
     const eventIds = await this.options.valkey.hkeys(ROOMS_KEY);
     const listed = new Set(eventIds);
@@ -250,7 +248,7 @@ export class Rooms {
     const next = planNextCall({
       waiting: Math.max(0, Number(last ?? 0) - called),
       inside,
-      expected: Math.max(0, called - calledThen - (arrived - arrivedThen)),
+      calledNotYetHere: Math.max(0, called - calledThen - (arrived - arrivedThen)),
       placesLeft: event.placesLeft,
       rate: Number(queue.rate ?? FIRST_RATE),
       slowestHoldMs: isReported === 0 ? null : Math.max(0, ...holdSpeeds.map(Number)),

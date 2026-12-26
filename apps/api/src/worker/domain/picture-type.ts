@@ -5,7 +5,7 @@ const starts = (bytes: Uint8Array, expected: number[], at = 0) =>
 const RIFF = [0x52, 0x49, 0x46, 0x46];
 const WEBP = [0x57, 0x45, 0x42, 0x50];
 
-/** What a file is by its first bytes, whatever its name and its sender say. Null: none of ours. */
+/** By its first bytes, whatever its name and sender say. Null: none of ours. */
 export const pictureTypeOf = (bytes: Uint8Array): PictureType | null => {
   if (starts(bytes, [0xff, 0xd8, 0xff])) {
     return PICTURE_TYPE.JPEG;

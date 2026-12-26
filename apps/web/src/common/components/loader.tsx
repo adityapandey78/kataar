@@ -1,19 +1,22 @@
 import { Poster } from '@/common/components/poster';
 import type { LoaderProps } from '@/common/types/components';
 
-/** Events that never were: every pattern we print, each in another ink. */
-const SHOWS = ['next-25', 'next-87', 'next-78', 'next-62', 'next-676', 'next-94', 'next-47'];
-/** The flower and the drum: in the white square of an entry code nothing may look like a code. */
-const ROUND = ['next-33', 'next-79'];
+const ALL_PATTERNS = ['next-25', 'next-87', 'next-78', 'next-62', 'next-676', 'next-94', 'next-47'];
+/** In the white square of an entry code nothing may look like a code. */
+const ROUND_PATTERNS = ['next-33', 'next-79'];
 
-/** Kataar at work: the next shows pass behind a window in the shape of a ticket. One on a screen, in the middle, and nothing else moves. */
-export const Loader = ({ of, code = false }: LoaderProps) => {
-  const shows = showsFor(of, code);
+export const Loader = ({ eventId, onEntryCode = false }: LoaderProps) => {
+  const seeds = findPosterSeeds(eventId, onEntryCode);
   return (
-    <span aria-hidden className="loader" data-unpaid={of && ''} data-code={code || undefined}>
-      <span className="loader-reel" data-shows={shows.length}>
+    <span
+      aria-hidden
+      className="loader"
+      data-unpaid={eventId && ''}
+      data-code={onEntryCode || undefined}
+    >
+      <span className="loader-reel" data-shows={seeds.length}>
         {/* The first one again at the end, so that nothing jumps when it starts over */}
-        {[...shows, shows[0]!].map((seed, place) => (
+        {[...seeds, seeds[0]!].map((seed, place) => (
           <Poster key={place} strip seed={seed} />
         ))}
       </span>
@@ -21,9 +24,9 @@ export const Loader = ({ of, code = false }: LoaderProps) => {
   );
 };
 
-const showsFor = (of: string | undefined, code: boolean): string[] => {
-  if (of) {
-    return [of];
+const findPosterSeeds = (eventId: string | undefined, onEntryCode: boolean): string[] => {
+  if (eventId) {
+    return [eventId];
   }
-  return code ? ROUND : SHOWS;
+  return onEntryCode ? ROUND_PATTERNS : ALL_PATTERNS;
 };

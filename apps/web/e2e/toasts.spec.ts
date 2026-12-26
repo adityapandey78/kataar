@@ -1,7 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { holdSeat, openEventSignedIn, showOnSale } from '@e2e/support';
-
-// The slips of paper that say how something went
+import { holdSeat, openEventSignedIn, createShowOnSale } from '@e2e/support';
 
 const slip = (page: Page) => page.locator('.toast');
 const stub = (page: Page) => page.locator('.toast-left');
@@ -11,7 +9,7 @@ test('a message shows its time, waits while somebody reads it, and goes by itsel
   isMobile,
 }) => {
   test.skip(isMobile, 'a finger does not rest on anything');
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openEventSignedIn(page, show);
   await holdSeat(page, 'A', 1);
   await expect(slip(page)).toContainText(/^1 ticket held for you until \d+:\d\d [ap]m/);
@@ -28,7 +26,7 @@ test('a message shows its time, waits while somebody reads it, and goes by itsel
 test('what failed leaves its stub, which gives the words back until they are closed', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openEventSignedIn(page, show);
   await holdSeat(page, 'A', 2);
   await page.route('https://checkout.razorpay.com/v1/checkout.js', (route) => route.abort());

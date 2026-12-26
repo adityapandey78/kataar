@@ -2,14 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import type { EventPeople, EventSetup, Json, PictureFile } from '@kataar/shared';
 import {
-  choose,
+  chooseOption,
   chooseDay,
   fillWhenReady,
-  holdBack,
+  holdBackRequests,
   openDashboard,
-  pictureOf,
+  drawPicture,
   type Show,
-  showOnSale,
+  createShowOnSale,
 } from '@e2e/support';
 
 type Setup = Json<EventSetup>;
@@ -24,7 +24,6 @@ const namesIn = async (page: Page) =>
 const fits = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
-/** Another event of the same organizer, which nobody else has seen yet. */
 const draftLike = async (show: Show): Promise<string> => {
   const { venueId, startsAt, ticketTypes } = await setupOf(show, show.eventId);
   const types = ticketTypes.map(({ name, priceMinor, currency, sectionIds }) => ({
@@ -49,7 +48,7 @@ const putPeople = async (
 test('an organizer names who is on stage with the keyboard alone, in the order of the bill, and sees it before it goes on sale', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   const draft = await draftLike(show);
   await page.setViewportSize({ width: 360, height: 780 });
   await openDashboard(page, show, `/shows/${draft}/edit`);
@@ -66,7 +65,6 @@ test('an organizer names who is on stage with the keyboard alone, in the order o
     page.getByText(/^Add only names and pictures you have permission to use/),
   ).toBeVisible();
 
-  // The button keeps the keyboard, so one press more moves it one place more
   const up = page.getByRole('button', { name: 'Move Tara up' });
   await up.focus();
   await page.keyboard.press('Enter');
@@ -76,7 +74,6 @@ test('an organizer names who is on stage with the keyboard alone, in the order o
   await page.keyboard.press('Enter');
   await expect.poll(() => namesIn(page)).toEqual(['Tara', 'Arjun Rao', 'Meera']);
   await expect(up).toBeFocused();
-  // At the end of the list it does nothing, and still has the keyboard
   await page.keyboard.press('Enter');
   await expect.poll(() => namesIn(page)).toEqual(['Tara', 'Arjun Rao', 'Meera']);
   await expect(up).toBeFocused();
@@ -93,7 +90,6 @@ test('an organizer names who is on stage with the keyboard alone, in the order o
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect.poll(() => namesIn(page)).toEqual(['Arjun Rao', 'Tara', 'Meera']);
 
-  // Twice the same is a mistake, and the form says so where it was typed
   await nameFields(page).last().fill('tara');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByText('Two fields say the same name.')).toBeVisible();
@@ -127,7 +123,7 @@ test('the bill changes while tickets are sold, and buyers see the names, the pic
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await putPeople(show, { performers: [{ name: 'Meera' }], sponsors: [] });
   const { performers: before } = await setupOf(show, show.eventId);
   await openDashboard(page, show, `/shows/${show.eventId}`);
@@ -138,11 +134,11 @@ test('the bill changes while tickets are sold, and buyers see the names, the pic
   await nameFields(page).last().fill('Arjun Rao');
   await page.getByRole('textbox', { name: 'What they do, optional' }).last().fill('Sitar');
   const save = page.getByRole('button', { name: 'Save' });
-  const letThrough = await holdBack(page, '**/uploads/**');
+  const letThrough = await holdBackRequests(page, '**/uploads/**');
   await page
     .getByLabel('Picture, optional')
     .last()
-    .setInputFiles(await pictureOf(page, 800, 1000));
+    .setInputFiles(await drawPicture(page, 800, 1000));
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
   // Saved now, the picture would be missing
   await expect(save).toBeDisabled();
@@ -183,7 +179,6 @@ test('the bill changes while tickets are sold, and buyers see the names, the pic
       picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0),
     )
     .toBe(true);
-  // Whoever has no picture has a drawn sheet of the same shape
   const shapes = await bill
     .locator('.poster')
     .evaluateAll((sheets) =>
@@ -219,7 +214,7 @@ test('the bill changes while tickets are sold, and buyers see the names, the pic
 test('two people change one bill, and the second is told instead of undoing what the first has saved', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await putPeople(show, { performers: [{ name: 'Meera' }], sponsors: [] });
   await openDashboard(page, show, `/shows/${show.eventId}`);
   const change = page.getByRole('button', { name: 'Change who is on stage and who supports it' });
@@ -233,7 +228,6 @@ test('two people change one bill, and the second is told instead of undoing what
     ),
   ).toBeVisible();
   await expect(page.locator('.toast')).toContainText(`Not saved: who is on stage at ${show.name}`);
-  // What was typed is still there to be copied
   await expect(nameFields(page)).toHaveValue('Tara');
   expect((await setupOf(show, show.eventId)).performers.map(({ name }) => name)).toEqual([
     'Meera',
@@ -251,13 +245,13 @@ test('two people change one bill, and the second is told instead of undoing what
 test('a new event waits for the pictures of its performers, and each lands next to its own name', async ({
   page,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, '/shows/new');
   const goOn = page.getByRole('button', { name: 'Continue' });
   await page.getByRole('textbox', { name: 'Event name' }).fill('Two Voices');
-  await choose(page, 'What is it?', 'Indian classical', 'raga');
+  await chooseOption(page, 'What is it?', 'Indian classical', 'raga');
   await chooseDay(page, 'Date', 15, { nextMonth: true });
-  await choose(page, 'Start time', '7:30 pm');
+  await chooseOption(page, 'Start time', '7:30 pm');
 
   // One upload after the other waits, until the test lets it go
   const letGo: (() => void)[] = [];
@@ -276,7 +270,7 @@ test('a new event waits for the pictures of its performers, and each lands next 
     await page
       .getByLabel('Picture, optional')
       .last()
-      .setInputFiles(await pictureOf(page, width, height));
+      .setInputFiles(await drawPicture(page, width, height));
     await expect.poll(() => letGo.length).toBe(at + 1);
   }
   await goOn.click();
@@ -289,7 +283,6 @@ test('a new event waits for the pictures of its performers, and each lands next 
   const onTheWay = page.getByText(/^A picture for the names on stage is still on its way\./);
   await expect(onTheWay).toBeVisible();
   await expect(save).toBeDisabled();
-  // The second arrives first, and one is still missing
   const arrived = page.waitForResponse(
     async (answer) =>
       /\/v1\/pictures\/[^/]+$/.test(answer.url()) &&
@@ -315,7 +308,7 @@ test('a long bill opens on a press, and a name on it leads to the event on Explo
 }) => {
   // A name of its own, so that only this event has it
   const name = `Zubin ${randomUUID().slice(0, 6)}`;
-  const show = await showOnSale({ city: 'Shillong' });
+  const show = await createShowOnSale({ city: 'Shillong' });
   const many: Partial<EventPeople['performers'][number]>[] = [
     { name },
     ...Array.from({ length: 9 }, (_, i) => ({ name: `Dancer ${i + 1}` })),

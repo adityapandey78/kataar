@@ -22,7 +22,7 @@ import { WishesService } from '@/modules/wishes/services/wishes.service.js';
 /** Of one person. Nobody has that many sold out events to press on, and each press may count one. */
 const REQUESTS_PER_MINUTE = 30;
 
-/** Who wants to hear when places of a sold out event come back. The worker tells them (`PlacesBack`). */
+/** The worker tells them (`PlacesBack`). */
 @Injectable()
 export class TicketWaitsService {
   /** An event that sells out has thousands press at once, and a count reads all of its holds. */

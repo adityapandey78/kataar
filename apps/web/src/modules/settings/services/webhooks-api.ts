@@ -1,40 +1,38 @@
 import {
   type DeliveryState,
-  HTTP_METHOD,
   type Json,
   type NewWebhook,
   type WebhookDeliveries,
   type WebhookList,
 } from '@kataar/shared';
-import { api, orNull } from '@/common/services/api';
-import { query } from '@/common/services/sales';
+import { toQueryString } from '@/common/helpers/query-string';
+import { api, nullIfNotFound } from '@/common/services/api';
 import type { Delivery, Webhook, WebhookValues } from '@/modules/settings/types/services';
 
-const at = (id: string, rest = '') => `/v1/webhooks/${encodeURIComponent(id)}${rest}`;
+const webhookApiPath = (id: string, rest = '') => `/v1/webhooks/${encodeURIComponent(id)}${rest}`;
 
-export const webhooksQuestion = {
+export const webhooksQuery = {
   key: ['webhooks'],
-  ask: () => api<Json<WebhookList>>(HTTP_METHOD.GET, '/v1/webhooks').then(({ data }) => data),
+  fetch: () => api.get<Json<WebhookList>>('/v1/webhooks').then(({ data }) => data),
 };
 /** Null when there is none. */
-export const webhookQuestion = (id: string) => ({
+export const webhookQuery = (id: string) => ({
   key: ['webhooks', id],
-  ask: () => orNull(api<Webhook>(HTTP_METHOD.GET, at(id))),
+  fetch: () => nullIfNotFound(api.get<Webhook>(webhookApiPath(id))),
 });
 export const createWebhook = (values: WebhookValues) =>
-  api<Json<NewWebhook>>(HTTP_METHOD.POST, '/v1/webhooks', values);
+  api.post<Json<NewWebhook>>('/v1/webhooks', values);
 export const updateWebhook = (id: string, change: Partial<WebhookValues> & { enabled?: boolean }) =>
-  api<Webhook>(HTTP_METHOD.PATCH, at(id), change);
+  api.patch<Webhook>(webhookApiPath(id), change);
 /** Gone already, after an answer that was lost or by somebody else, is what they wanted. */
-export const removeWebhook = (id: string) => orNull(api(HTTP_METHOD.DELETE, at(id)));
-export const deliveriesQuestion = (id: string, state: DeliveryState | null) => ({
+export const removeWebhook = (id: string) => nullIfNotFound(api.delete(webhookApiPath(id)));
+export const deliveriesQuery = (id: string, state: DeliveryState | null) => ({
   key: ['webhooks', id, 'deliveries', state],
-  ask: (cursor: string | null) =>
-    api<Json<WebhookDeliveries>>(
-      HTTP_METHOD.GET,
-      at(id, `/deliveries?${query({ state, cursor })}`),
+  fetch: (cursor: string | null) =>
+    api.get<Json<WebhookDeliveries>>(
+      webhookApiPath(id, `/deliveries?${toQueryString({ state, cursor })}`),
     ),
 });
-export const sendTest = (id: string) => api<Delivery>(HTTP_METHOD.POST, at(id, '/test'));
-export const sendAgain = (id: string, deliveryId: string) =>
-  api<Delivery>(HTTP_METHOD.POST, at(id, `/deliveries/${encodeURIComponent(deliveryId)}/resend`));
+export const sendTest = (id: string) => api.post<Delivery>(webhookApiPath(id, '/test'));
+export const resendDelivery = (id: string, deliveryId: string) =>
+  api.post<Delivery>(webhookApiPath(id, `/deliveries/${encodeURIComponent(deliveryId)}/resend`));

@@ -1,6 +1,6 @@
 import { isTooLong, VIDEO_PROBLEM } from '@kataar/shared';
 import {
-  MAX_VIDEO_DOTS,
+  MAX_VIDEO_PIXELS_IN_ALL,
   MAX_VIDEO_PIXELS,
   MAX_VIDEO_SIDE,
   MIN_VIDEO_SIDE,
@@ -14,10 +14,9 @@ import {
 import type { Judged, Probe, Stream } from '@/worker/types/domain.js';
 
 const EBML = Buffer.from([0x1a, 0x45, 0xdf, 0xa3]);
-/** The kinds of box an MP4 or a MOV begins with. */
 const FIRST_BOXES = new Set(['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip']);
 
-/** What a file is by its first bytes, whatever its name and its sender say. Null: none of ours, such as a playlist, which only names other files. */
+/** Null: none of ours, such as a playlist, which only names other files. */
 export const containerOf = (bytes: Uint8Array): VideoContainer | null => {
   const start = Buffer.from(bytes.subarray(0, 8));
   if (start.subarray(0, 4).equals(EBML)) {
@@ -86,7 +85,7 @@ export const judgeVideo = ({ streams = [], format }: Probe): Judged => {
   if (isTooLong(seconds)) {
     return { problem: VIDEO_PROBLEM.TOO_LONG };
   }
-  if (width * height * picturesIn(picture, seconds) > MAX_VIDEO_DOTS) {
+  if (width * height * picturesIn(picture, seconds) > MAX_VIDEO_PIXELS_IN_ALL) {
     return { problem: VIDEO_PROBLEM.TOO_LARGE };
   }
   return {

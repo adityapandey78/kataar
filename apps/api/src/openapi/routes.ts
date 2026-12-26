@@ -19,14 +19,14 @@ import * as s from '@/openapi/schemas.js';
 import type { About, Route } from '@/openapi/types/openapi.js';
 import { newVisit } from '@/openapi/visit.js';
 
-/** Its address, method and status come from the controller, and the answer must be exactly what the controller gives. */
+/** The answer must be exactly what the controller gives. */
 const route = <C extends object, K extends keyof C & string>(
   controller: abstract new (...args: never[]) => C,
   handler: K,
   about: About<C[K] extends (...args: never[]) => infer R ? Awaited<R> : never>,
 ): Route => ({ ...about, controller, handler });
 
-/** The public API: everything an API key may do. A route that is neither here nor in the test's list of private ones fails that test. */
+/** A route that is neither here nor in the test's list of private ones fails that test. */
 export const ROUTES: Route[] = [
   route(VenuesController, 'list', {
     name: 'venues.list',

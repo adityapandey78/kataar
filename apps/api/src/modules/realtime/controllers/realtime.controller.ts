@@ -22,7 +22,6 @@ const CACHE_STATIC = 'public, max-age=3600';
 /** But an organizer may still move sections on the map. */
 const CACHE_MAP = 'public, max-age=300';
 
-/** The seat map anyone can watch. */
 @Controller('v1/store/:store/events/:eventId')
 export class RealtimeController {
   private readonly logger = new Logger('RealtimeController');

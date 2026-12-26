@@ -20,10 +20,9 @@ export type Counts = Json<DiscoveryCounts>;
 
 export type ShelvesAnswer = Json<Shelves>;
 
-/** `to`: what it is an answer to, which may be a few letters ago. */
 export interface SuggestionsAnswer {
-  to: string;
-  found: Json<Suggestions>;
+  query: string;
+  suggestions: Json<Suggestions>;
 }
 
 export interface Filters {
@@ -37,9 +36,7 @@ export interface Filters {
   language: Language | null;
   setting: AskedSetting | null;
   forChildren: boolean;
-  /** Only outings have one. */
   level: OutingLevel | null;
-  /** By a person at Kataar. */
   picked: boolean;
   sort: DiscoverSort;
 }

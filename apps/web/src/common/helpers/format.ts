@@ -5,7 +5,7 @@ const LOCALE = 'en-IN';
 const NOON = '12:00 pm';
 const NOON_IN_WORDS = '12 noon';
 
-/** Formats an amount in the currency's smallest unit. Whole amounts drop the decimals. */
+/** `minor` is in the currency's smallest unit. */
 export const formatMoney = (minor: number, currency: string): string => {
   const format = new Intl.NumberFormat(LOCALE, {
     style: 'currency',
@@ -35,7 +35,7 @@ export const formatCount = (count: number): string => {
   return new Intl.NumberFormat(LOCALE).format(count);
 };
 
-/** The event's date in its own timezone. Built from parts because Node and browsers disagree on the spaces between them. */
+/** Built from parts because Node and browsers disagree on the spaces between them. */
 export const eventDate = (iso: string, timeZone: string): EventDate => {
   const parts = new Intl.DateTimeFormat(LOCALE, {
     timeZone,
@@ -65,11 +65,14 @@ export const formatDay = (iso: string, timeZone: string): string => {
   return `${weekday} ${day} ${month}`;
 };
 
+/** "Sat 2 Jan" from '2027-01-02'. */
+export const formatCalendarDay = (day: string): string => formatDay(`${day}T00:00:00Z`, 'UTC');
+
 export const formatDayTime = (iso: string, timeZone: string): string => {
   return `${formatDay(iso, timeZone)}, ${eventDate(iso, timeZone).time}`;
 };
 
-/** For something near, where the weekday says no more: 2 Jan, 7:30 pm. */
+/** For something near: 2 Jan, 7:30 pm. */
 export const formatDateTime = (iso: string, timeZone: string): string => {
   const { day, month, time } = eventDate(iso, timeZone);
   return `${day} ${month}, ${time}`;
@@ -84,6 +87,11 @@ export const formatCountdown = (seconds: number): string => {
 export const people = (count: number): string =>
   count === 1 ? '1 person' : `${formatCount(count)} people`;
 
-export const plural = (count: number, one: string): string => {
-  return `${formatCount(count)} ${one}${count === 1 ? '' : 's'}`;
+export const plural = (count: number, singular: string): string => {
+  return `${formatCount(count)} ${singular}${count === 1 ? '' : 's'}`;
 };
+
+export const formatList = (items: string[], type: Intl.ListFormatType = 'conjunction'): string =>
+  new Intl.ListFormat('en-GB', { type }).format(items);
+
+export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

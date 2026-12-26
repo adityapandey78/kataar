@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  countNew,
+  countNewOrders,
   NO_FILTERS,
-  nothingFound,
+  emptyListText,
   ordersPath,
-  readFilters,
-  toQuery,
+  parseOrderFilters,
+  toOrderQuery,
 } from '@/modules/orders/helpers/order-filters';
 
 const ZONE = 'Asia/Kolkata';
-const read = (query: string) => readFilters(new URLSearchParams(query));
+const read = (query: string) => parseOrderFilters(new URLSearchParams(query));
 
 describe('order filters', () => {
   it('survive a trip through the address', () => {
@@ -28,26 +28,26 @@ describe('order filters', () => {
   });
 
   it('ask for refused refunds in their own way', () => {
-    expect(toQuery(read('status=refused'), ZONE)).toMatchObject({
+    expect(toOrderQuery(read('status=refused'), ZONE)).toMatchObject({
       status: null,
       refundRefused: 'true',
     });
-    expect(toQuery(read('status=sold'), ZONE)).toMatchObject({
+    expect(toOrderQuery(read('status=sold'), ZONE)).toMatchObject({
       status: 'sold',
       refundRefused: null,
     });
   });
 
   it('ask for days as moments, and for none without them', () => {
-    expect(toQuery(read('from=2027-01-10&to=2027-01-10'), ZONE)).toMatchObject({
+    expect(toOrderQuery(read('from=2027-01-10&to=2027-01-10'), ZONE)).toMatchObject({
       from: '2027-01-09T18:30:00.000Z',
       to: '2027-01-10T18:30:00.000Z',
     });
-    expect(toQuery(NO_FILTERS, ZONE)).not.toHaveProperty('from');
+    expect(toOrderQuery(NO_FILTERS, ZONE)).not.toHaveProperty('from');
   });
 
   it('count what is new', () => {
-    expect(countNew([{ id: '3' }, { id: '2' }], [{ id: '2' }, { id: '1' }])).toBe(1);
+    expect(countNewOrders([{ id: '3' }, { id: '2' }], [{ id: '2' }, { id: '1' }])).toBe(1);
   });
 
   it.each([
@@ -59,7 +59,7 @@ describe('order filters', () => {
     ['status=sold', 'No orders like that', true],
     ['eventId=e1', 'No orders like that', true],
     ['from=2027-01-10&to=2027-01-12', 'No orders like that', true],
-  ])('with "%s" and no order it says "%s"', (query, title, filtered) => {
-    expect(nothingFound(read(query))).toMatchObject({ title, filtered });
+  ])('with "%s" and no order it says "%s"', (query, title, isFiltered) => {
+    expect(emptyListText(read(query))).toMatchObject({ title, isFiltered });
   });
 });

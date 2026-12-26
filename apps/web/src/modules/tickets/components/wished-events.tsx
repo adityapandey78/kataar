@@ -1,32 +1,35 @@
 'use client';
-import { type ReactNode, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
+import { PosterShelf } from '@/common/components/poster-shelf';
 import { ShowCard } from '@/common/components/show-card';
 import { TextButton } from '@/common/components/text-button';
 import { WISH_LIST } from '@/common/constants/progress';
-import { cardDays } from '@/common/helpers/event-days';
-import { useAnswer } from '@/common/hooks/use-answer';
+import { cardDatesText } from '@/common/helpers/event-days';
+import { useApiQuery } from '@/common/hooks/use-api-query';
 import { useWish, useWishes } from '@/common/hooks/use-wishes';
-import { wishedEventsQuestion } from '@/common/services/wishes';
-import type { Wished } from '@/modules/tickets/types/components';
+import { wishedEventsQuery } from '@/common/services/wishes';
+import { useFocusAfterRemoval } from '@/modules/tickets/hooks/use-focus-after-removal';
+import { useScrollToHash } from '@/modules/tickets/hooks/use-scroll-to-hash';
+import type { WishedEvent } from '@/modules/tickets/types/components';
 
-/** What they keep for later, without what is over. An extra: when it does not load, nobody is told. */
+/** An extra: when it does not load, nobody is told. */
 export const WishedEvents = ({ email }: { email: string }) => {
   const { saved, waits } = useWishes(email);
-  const { data } = useAnswer(wishedEventsQuestion(email));
+  const { data } = useApiQuery(wishedEventsQuery(email));
   if (!data) {
     return null;
   }
   const { events, now } = data;
   return (
     <>
-      <Kept
+      <WishedSection
         id="waits"
         title="We tell you about"
         now={now}
         events={events.filter(({ id }) => waits.includes(id))}
-        under={(event) => <StopTelling event={event} />}
+        renderAction={(event) => <StopMailsButton event={event} />}
       />
-      <Kept
+      <WishedSection
         id="saved"
         title="Saved"
         now={now}
@@ -36,70 +39,50 @@ export const WishedEvents = ({ email }: { email: string }) => {
   );
 };
 
-const Kept = ({
+const WishedSection = ({
   id,
   title,
   now,
   events,
-  under,
+  renderAction,
 }: {
+  /** The address leads here with it: `#saved`. */
   id: string;
   title: string;
   now: string;
-  events: Wished[];
-  under?(event: Wished): ReactNode;
+  events: WishedEvent[];
+  renderAction?(event: WishedEvent): ReactNode;
 }) => {
-  const section = useRef<HTMLElement>(null);
-  const shown = events.length > 0;
-  useEffect(() => {
-    // The browser looked for this place before it was there
-    if (shown && location.hash === `#${id}`) {
-      section.current?.scrollIntoView();
-    }
-  }, [shown, id]);
-  const before = useRef(0);
-  useEffect(() => {
-    // Taken off: the card went away with its button, so the keyboard starts again at the top of the page
-    if (events.length < before.current && document.activeElement === document.body) {
-      document.getElementById('main')?.focus({ preventScroll: true });
-    }
-    before.current = events.length;
-  }, [events.length]);
-  if (!shown) {
+  const hasEvents = events.length > 0;
+  const sectionRef = useScrollToHash(id, hasEvents);
+  useFocusAfterRemoval(events.length);
+  if (!hasEvents) {
     return null;
   }
   return (
-    <section ref={section} id={id} aria-labelledby={`${id}-title`} className="scroll-mt-24">
-      <h2
-        id={`${id}-title`}
-        className="mb-5 text-2xl font-bold tracking-[-0.02em] lg:mb-8 lg:text-3xl"
-      >
-        {title}
-      </h2>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-7">
-        {events.map((event) => (
-          <li key={event.id} className="min-w-0">
-            <ShowCard
-              canSave
-              slug={event.store.slug}
-              event={event}
-              now={now}
-              storeName={event.store.name}
-              when={event.cancelled ? `Cancelled: ${cardDays(event, now)}` : undefined}
-            />
-            {under?.(event)}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <PosterShelf ref={sectionRef} id={id} title={title} className="scroll-mt-24">
+      {events.map((event) => (
+        <li key={event.id} className="min-w-0">
+          <ShowCard
+            canSave
+            slug={event.store.slug}
+            event={event}
+            now={now}
+            storeName={event.store.name}
+            dateText={event.cancelled ? `Cancelled: ${cardDatesText(event, now)}` : undefined}
+          />
+          {renderAction?.(event)}
+        </li>
+      ))}
+    </PosterShelf>
   );
 };
 
-const StopTelling = ({ event }: { event: Wished }) => {
-  const { busy, check, press } = useWish(WISH_LIST.WAITS, event, { storeSlug: null });
+const StopMailsButton = ({ event }: { event: WishedEvent }) => {
+  const { busy, check, toggle } = useWish(WISH_LIST.WAITS, event, { storeSlug: null });
   return (
     <>
-      <TextButton busy={busy} onClick={press} className="mt-1">
+      <TextButton busy={busy} onClick={toggle} className="mt-1">
         Stop telling me<span className="sr-only"> about {event.name}</span>
       </TextButton>
       {check}

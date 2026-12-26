@@ -2,8 +2,7 @@ import { Open } from '@/common/components/icons';
 import { mapsLink } from '@/common/helpers/maps-link';
 import type { MapsLinkProps } from '@/common/types/components';
 
-/** The way to a place, in a tab of its own, so that the page or the ticket stays open. */
-export const MapsLink = ({ place, of }: MapsLinkProps) => (
+export const MapsLink = ({ place, placeLabel }: MapsLinkProps) => (
   <a
     href={mapsLink(place)}
     target="_blank"
@@ -13,7 +12,7 @@ export const MapsLink = ({ place, of }: MapsLinkProps) => (
     <Open className="size-4" />
     <span>
       Open in Google Maps
-      <span className="sr-only"> to reach {of} (new tab)</span>
+      <span className="sr-only"> to reach {placeLabel} (new tab)</span>
     </span>
   </a>
 );

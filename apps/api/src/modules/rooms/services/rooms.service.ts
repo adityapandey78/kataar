@@ -43,13 +43,9 @@ const REPORT_MS = 2_000;
 const IDLE_REPORT_MS = MINUTE_MS;
 /** How long after a report is due the gate stops calling people. */
 const GRACE_MS = 8_000;
-/** How long a buyer has to join with a pass. */
 const PASS_MS = 10 * MINUTE_MS;
 
-/**
- * The API's side of the waiting rooms (the gate has the other): says who may join, and keeps the gate informed about
- * the event. The crowd itself only ever asks the gate.
- */
+/** The crowd itself only ever asks the gate. */
 @Injectable()
 export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger('Rooms');
@@ -86,7 +82,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     await Promise.all(this.reporting.values());
   }
 
-  /** Proves to the gate who the buyer is, and that their browser has solved the check for bots. The first one to ask opens the room. */
+  /** The first one to ask opens the room. */
   async issuePass(buyer: Buyer, eventId: string, check?: string): Promise<RoomPass> {
     const { orgId, userId } = buyer;
     const event =
@@ -124,7 +120,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     });
   }
 
-  /** The queue in numbers, for its organizer. All zero until someone joins. */
+  /** All zero until someone joins. */
   async loadFigures(orgId: string, eventId: string): Promise<RoomFigures> {
     if (!(await this.findEvent(orgId, eventId))) {
       throw noRoom();
@@ -138,7 +134,7 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     return { joined, waiting: Math.max(0, joined - called!), letIn: arrived!, choosing };
   }
 
-  /** Tells the gate about every room. Of all processes, whoever comes to a room first does it. */
+  /** Of all processes, whoever comes to a room first does it. */
   async reportAll(): Promise<void> {
     const rooms = Object.entries(await this.valkey.hgetall(ROOMS_KEY));
     // Organizations side by side, so that one with too many rooms holds up only its own
@@ -201,7 +197,6 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
     return owner === orgId && event ? (JSON.parse(event) as RoomEvent) : null;
   }
 
-  /** Once for everyone who asks in the same moment. */
   private openOnce(orgId: string, eventId: string): Promise<RoomEvent> {
     const key = `${orgId}:${eventId}`;
     const opening =
@@ -280,7 +275,6 @@ export class RoomsService implements OnModuleInit, OnApplicationShutdown {
   }
 }
 
-/** Which process reports the room, until the next report is due. */
 const reporterOf = (eventId: string) => `room:{${eventId}}:reporter`;
 
 const noRoom = () => new NotFoundException('This event has no waiting room');

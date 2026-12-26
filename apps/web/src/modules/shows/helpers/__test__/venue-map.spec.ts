@@ -1,28 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { centreOf, placeSections } from '@/common/helpers/seat-geometry';
+import { sectionCentre, placeSections } from '@/common/helpers/seat-geometry';
 import { stadiumBlocks } from '@/common/helpers/stadium';
 import {
-  arranged,
-  bendOf,
-  bent,
-  changedStage,
-  drawnSections,
-  maxBend,
-  moved,
-  overlapping,
-  resized,
-  rowsPath,
-  startingMap,
+  addStage,
+  arrangeSections,
+  createStartingMap,
+} from '@/modules/shows/helpers/map-arrangement';
+import { findOverlaps } from '@/modules/shows/helpers/map-overlaps';
+import {
+  bendSection,
+  changeStage,
+  drawRowsPath,
+  getAngleToward,
+  getBend,
+  getMaxBend,
+  movePart,
+  resizeSection,
+  toDrawnSections,
   toMapBody,
-  turned,
-  turnToward,
-  withStage,
+  turnSection,
 } from '@/modules/shows/helpers/venue-map';
 import type { DrawnSection, MapDrawing } from '@/modules/shows/types/helpers';
 
 const rowsOf = (...seats: number[]) =>
   seats.map((count, i) => ({ label: String(i + 1), seats: count }));
-const [stalls, floor, box] = drawnSections([
+const [stalls, floor, box] = toDrawnSections([
   {
     id: 'stalls',
     name: 'Stalls',
@@ -46,10 +48,10 @@ const at = { x: 0, y: 0, rotation: 0 };
 
 describe('the first drawing of a venue', () => {
   it('places every section and a stage, apart from each other', () => {
-    const drawing = arranged(all);
+    const drawing = arrangeSections(all);
     expect(Object.keys(drawing.placements)).toEqual(['stalls', 'floor', 'box']);
     expect(drawing.stage).toMatchObject({ label: 'Stage', shape: 'rectangle', x: 0 });
-    expect(overlapping(all, drawing)).toEqual([]);
+    expect(findOverlaps(all, drawing)).toEqual([]);
     expect(drawing.placements.floor).toMatchObject({
       rotation: 0,
       width: expect.any(Number),
@@ -67,8 +69,8 @@ describe('the first drawing of a venue', () => {
         firstIndex: r * 200,
       })),
     }));
-    const drawing = arranged(many);
-    expect(overlapping(many, drawing)).toEqual([]);
+    const drawing = arrangeSections(many);
+    expect(findOverlaps(many, drawing)).toEqual([]);
     for (const { x, y } of Object.values(drawing.placements)) {
       expect(Math.max(Math.abs(x), Math.abs(y))).toBeLessThan(5_000);
     }
@@ -77,11 +79,11 @@ describe('the first drawing of a venue', () => {
   it('is the map the venue already has, when it has one', () => {
     const placed = { ...at, y: 4 };
     expect(
-      startingMap({ stage: null, sections: [{ id: 'box', placement: placed }] }, [box]),
+      createStartingMap({ stage: null, sections: [{ id: 'box', placement: placed }] }, [box]),
     ).toEqual({ stage: null, placements: { box: placed } });
-    expect(startingMap({ stage: null, sections: [{ id: 'box', placement: null }] }, [box])).toEqual(
-      arranged([box]),
-    );
+    expect(
+      createStartingMap({ stage: null, sections: [{ id: 'box', placement: null }] }, [box]),
+    ).toEqual(arrangeSections([box]));
   });
 });
 
@@ -92,30 +94,33 @@ describe('changing the drawing', () => {
   };
 
   it('moves a section or the stage in half seats, and never off the map', () => {
-    expect(moved(drawing, 'stalls', { x: 3.3, y: -1.1 }).placements.stalls).toEqual({
+    expect(movePart(drawing, 'stalls', { x: 3.3, y: -1.1 }).placements.stalls).toEqual({
       x: 3.5,
       y: -1,
       rotation: 0,
       curveRadius: 20,
     });
-    expect(moved(drawing, 'stage', { x: 1, y: 9_000 }).stage).toMatchObject({
+    expect(movePart(drawing, 'stage', { x: 1, y: 9_000 }).stage).toMatchObject({
       x: 1,
       y: 5_000,
       width: 10,
     });
     const uneven = { ...drawing, placements: { stalls: { ...at, x: 3.25, y: 0.6 } } };
-    expect(moved(uneven, 'stalls', { x: 10 }).placements.stalls).toMatchObject({ x: 10, y: 0.6 });
-    expect(moved(drawing, 'gone', { x: 1, y: 1 })).toEqual(drawing);
+    expect(movePart(uneven, 'stalls', { x: 10 }).placements.stalls).toMatchObject({
+      x: 10,
+      y: 0.6,
+    });
+    expect(movePart(drawing, 'gone', { x: 1, y: 1 })).toEqual(drawing);
   });
 
   it('turns a section around its own middle', () => {
-    const before = centreOf(stalls.rows, drawing.placements.stalls!);
-    const { stalls: after } = turned(drawing, stalls, 90).placements;
+    const before = sectionCentre(stalls.rows, drawing.placements.stalls!);
+    const { stalls: after } = turnSection(drawing, stalls, 90).placements;
     expect(after!.rotation).toBe(90);
-    expect(centreOf(stalls.rows, after!).x).toBeCloseTo(before.x, 1);
-    expect(centreOf(stalls.rows, after!).y).toBeCloseTo(before.y, 1);
+    expect(sectionCentre(stalls.rows, after!).x).toBeCloseTo(before.x, 1);
+    expect(sectionCentre(stalls.rows, after!).y).toBeCloseTo(before.y, 1);
     expect(
-      [turned(drawing, stalls, 270), turned(drawing, stalls, -180)].map(
+      [turnSection(drawing, stalls, 270), turnSection(drawing, stalls, -180)].map(
         ({ placements }) => placements.stalls!.rotation,
       ),
     ).toEqual([-90, 180]);
@@ -128,16 +133,16 @@ describe('changing the drawing', () => {
         { x: 9, y: 0 },
         { x: 0, y: 9 },
         { x: -9, y: -8.6 },
-      ].map((point) => turnToward({ x: 0, y: 0 }, point)),
+      ].map((point) => getAngleToward({ x: 0, y: 0 }, point)),
     ).toEqual([0, 90, 180, -45]);
   });
 
   it('bends by how much of a circle the longest row covers', () => {
-    const bow = bent(drawing, stalls, 90).placements.stalls!;
+    const bow = bendSection(drawing, stalls, 90).placements.stalls!;
     expect(bow.curveRadius).toBeCloseTo(12 / (Math.PI / 2), 1);
-    expect(bendOf(stalls, bow)).toBe(90);
-    expect(bent(drawing, stalls, 0).placements.stalls).toEqual(at);
-    expect(bendOf(stalls, at)).toBe(0);
+    expect(getBend(stalls, bow)).toBe(90);
+    expect(bendSection(drawing, stalls, 0).placements.stalls).toEqual(at);
+    expect(getBend(stalls, at)).toBe(0);
   });
 
   it('never bends tighter than the API takes', () => {
@@ -147,10 +152,10 @@ describe('changing the drawing', () => {
       { ...box, rows: [{ label: 'A', seats: 1, firstIndex: 0 }] },
     ]) {
       const longest = Math.max(...section.rows.map(({ seats }) => seats));
-      const { curveRadius } = bent(
+      const { curveRadius } = bendSection(
         { stage: null, placements: { [section.id]: at } },
         section,
-        maxBend(section, at),
+        getMaxBend(section, at),
       ).placements[section.id]!;
       expect(curveRadius).toBeGreaterThanOrEqual(1);
       expect(longest).toBeLessThanOrEqual(2 * Math.PI * curveRadius!);
@@ -158,14 +163,19 @@ describe('changing the drawing', () => {
   });
 
   it('keeps the bend of a standing section when its width changes', () => {
-    const curved = bent(drawing, floor, 60);
-    const wider = resized(resized(curved, floor, { width: 1 }, 60), floor, { width: 40 }, 60);
-    expect(bendOf(floor, wider.placements.floor!)).toBe(60);
+    const curved = bendSection(drawing, floor, 60);
+    const wider = resizeSection(
+      resizeSection(curved, floor, { width: 1 }, 60),
+      floor,
+      { width: 40 },
+      60,
+    );
+    expect(getBend(floor, wider.placements.floor!)).toBe(60);
     expect(wider.placements.floor).toMatchObject({ width: 40, depth: 6 });
   });
 
   it('puts a new stage in front of everything', () => {
-    const { stage } = withStage(
+    const { stage } = addStage(
       {
         stage: null,
         placements: { stalls: { ...at, x: 10, y: 20 }, box: { ...at, x: 10, y: 40 } },
@@ -176,7 +186,7 @@ describe('changing the drawing', () => {
   });
 
   it('changes the stage, and sends what the API takes', () => {
-    const bigger = changedStage(drawing, { width: 30, label: 'Ring' });
+    const bigger = changeStage(drawing, { width: 30, label: 'Ring' });
     expect(bigger.stage).toMatchObject({ width: 30, label: 'Ring', depth: 4 });
     expect(toMapBody(bigger)).toEqual({
       stage: bigger.stage,
@@ -186,7 +196,7 @@ describe('changing the drawing', () => {
       ],
     });
     expect(toMapBody({ ...bigger, stage: null })).not.toHaveProperty('stage');
-    expect(toMapBody(changedStage(drawing, { label: '  ' })).stage?.label).toBe('Stage');
+    expect(toMapBody(changeStage(drawing, { label: '  ' })).stage?.label).toBe('Stage');
   });
 });
 
@@ -207,12 +217,12 @@ describe('overlapping sections', () => {
     ['one inside the other', {}, { y: 0.6 }, [['Stalls', 'Box']]],
     ['in the hollow of a curve', { curveRadius: 4 }, { y: -5 }, []],
   ])('are found when %s', (_case, stallsAt, boxAt, names) => {
-    expect(overlapping([stalls, box], placed(stallsAt, boxAt))).toEqual(names);
+    expect(findOverlaps([stalls, box], placed(stallsAt, boxAt))).toEqual(names);
   });
 
   it('counts the stage', () => {
     expect(
-      overlapping(
+      findOverlaps(
         [stalls, box],
         placed({}, { x: 40 }, { label: ' ', shape: 'ellipse', x: 40, y: 0, width: 30, depth: 30 }),
       ),
@@ -220,7 +230,7 @@ describe('overlapping sections', () => {
   });
 
   it('finds none in a stadium of 72 blocks', () => {
-    const blocks = drawnSections(
+    const blocks = toDrawnSections(
       stadiumBlocks().map(({ tier, block, placement, rows }) => ({
         id: `${tier}${block}`,
         name: `${tier} ${block}`,
@@ -233,17 +243,17 @@ describe('overlapping sections', () => {
     const placements = Object.fromEntries(
       stadiumBlocks().map(({ tier, block, placement }) => [`${tier}${block}`, placement]),
     );
-    expect(overlapping(blocks, { stage: null, placements })).toEqual([]);
+    expect(findOverlaps(blocks, { stage: null, placements })).toEqual([]);
   });
 });
 
 describe('the seats of a section', () => {
   it('are one line per row, as long as the row has seats', () => {
-    expect(rowsPath(box.rows, undefined)).toBe('M-1 0L1 0M-1 1.2L1 1.2');
+    expect(drawRowsPath(box.rows, undefined)).toBe('M-1 0L1 0M-1 1.2L1 1.2');
   });
 
   it('lie on circles when the section is curved, where the buyer sees them', () => {
-    const path = rowsPath(stalls.rows, 20);
+    const path = drawRowsPath(stalls.rows, 20);
     const [section] = placeSections({
       seatCount: 0,
       stage: null,

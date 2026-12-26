@@ -1,6 +1,6 @@
 import { and, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { EVENT_STATUS } from '@kataar/shared';
-import { isOver, openingAhead, stillSelling } from '@/common/db/event-times.js';
+import { isOver, openingAhead, salesNotEnded } from '@/common/db/event-times.js';
 import { isSoldAndNotCancelled, ticketsInHold, isActiveHold } from '@/common/db/hold-size.js';
 import { bookings, capacityOf, events, holds, venues } from '@/common/db/schema/index.js';
 import type { Tx, Vacancy } from '@/common/types/db.js';
@@ -25,7 +25,7 @@ export const takenPlaces = async (
   return new Map(counts.map(({ eventId, tickets }) => [eventId, tickets]));
 };
 
-/** Events as somebody sees them who waits for places. A draft is not in it, nor what is not there. In the transaction of their organization. */
+/** A draft is not in it. In the transaction of their organization. */
 export const vacanciesOf = async (
   tx: Tx,
   eventIds: string[],
@@ -38,7 +38,7 @@ export const vacanciesOf = async (
     .select({
       id: events.id,
       isOver: isOver(now),
-      isSelling: sql<boolean>`${events.status} = 'on_sale' and ${stillSelling(now)}`,
+      isSelling: sql<boolean>`${events.status} = 'on_sale' and ${salesNotEnded(now)}`,
       opens: openingAhead(now),
       hasQueue: events.waitingRoom,
       capacity: capacityOf,

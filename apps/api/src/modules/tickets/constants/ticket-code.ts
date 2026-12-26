@@ -1,6 +1,5 @@
 import type { ValueOf } from '@kataar/shared';
 
-/** Why a ticket code is not accepted. */
 export const TICKET_CODE_REFUSAL = {
   FORGED: 'forged',
   WRONG_EVENT: 'wrong_event',

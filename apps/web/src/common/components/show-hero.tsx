@@ -1,28 +1,26 @@
 import type { ReactNode } from 'react';
 import type { Picture } from '@kataar/shared';
+import { BlankText } from '@/common/components/blank-text';
+import { CapacityCounts, CapacityBar } from '@/common/components/capacity-bar';
 import { Digits } from '@/common/components/digits';
 import { BlankHeadline } from '@/common/components/headline';
-import { HouseCounts, HouseLine } from '@/common/components/house-line';
 import { BlankPoster, Poster } from '@/common/components/poster';
-import { Strokes } from '@/common/components/strokes';
 import { formatCount } from '@/common/helpers/format';
 import type { ShowHeroProps } from '@/common/types/components';
 
-const SHEET = 'aspect-[4/5] w-full max-lg:hidden lg:order-2';
-const STRIP = 'h-32 w-full lg:hidden';
-/** A picture needs more room than a pattern. */
-const STRIP_WITH_PICTURE = 'h-72 w-full lg:hidden';
-const NUMBER = 'display text-[clamp(6.5rem,29vw,9rem)] !leading-[0.74] lg:text-[13rem]';
-const HOUSE = 'mb-4 block h-11 lg:h-16';
+const POSTER = 'aspect-[4/5] w-full max-lg:hidden lg:order-2';
+const POSTER_STRIP = 'h-32 w-full lg:hidden';
+const PICTURE_STRIP = 'h-72 w-full lg:hidden';
+const SOLD_COUNT = 'display text-[clamp(6.5rem,29vw,9rem)] !leading-[0.74] lg:text-[13rem]';
+const CAPACITY_BAR = 'mb-4 block h-11 lg:h-16';
 
-/** The top of a page about one show: its poster, the words beside it, and its house as wide as the page. */
-export const Stage = ({
+export const HeroLayout = ({
   poster,
-  house,
+  capacity,
   children,
 }: {
   poster: ReactNode;
-  house?: ReactNode;
+  capacity?: ReactNode;
   children: ReactNode;
 }) => (
   <>
@@ -30,12 +28,12 @@ export const Stage = ({
       {poster}
       <div className="flex min-w-0 flex-col justify-between gap-8">{children}</div>
     </div>
-    {house && <div className="mt-8 lg:mt-10">{house}</div>}
+    {capacity && <div className="mt-8 lg:mt-10">{capacity}</div>}
   </>
 );
 
-/** With a name it is printed in full. Without one it is only the art, which the id alone decides. */
-export const StagePoster = ({
+/** Without a name it is only the art, which the id alone decides. */
+export const HeroPoster = ({
   showId,
   name,
   picture,
@@ -45,40 +43,39 @@ export const StagePoster = ({
   picture?: Picture | null;
 }) => (
   <>
-    <Poster seed={showId} name={name} picture={picture} className={SHEET} />
+    <Poster seed={showId} name={name} picture={picture} className={POSTER} />
     <Poster
       seed={showId}
       strip
       picture={picture}
-      className={picture ? STRIP_WITH_PICTURE : STRIP}
+      className={picture ? PICTURE_STRIP : POSTER_STRIP}
     />
   </>
 );
 
-export const StageSheet = () => (
+export const BlankHeroPoster = () => (
   <>
-    <BlankPoster className={SHEET} />
-    <BlankPoster className={STRIP} />
+    <BlankPoster className={POSTER} />
+    <BlankPoster className={POSTER_STRIP} />
   </>
 );
 
-/** One show and how full its house is, readable from across the office. */
-export const ShowHero = ({ show, heading, instead, selling = true }: ShowHeroProps) => (
-  <Stage
-    poster={<StagePoster showId={show.id} name={show.name} picture={show.poster} />}
-    house={
-      !instead && (
+export const ShowHero = ({ show, heading, headline, selling = true }: ShowHeroProps) => (
+  <HeroLayout
+    poster={<HeroPoster showId={show.id} name={show.name} picture={show.poster} />}
+    capacity={
+      !headline && (
         <>
-          <HouseLine show={show} most={120} className={HOUSE} />
-          {selling && <HouseCounts show={show} soldLastHour={show.soldLastHour} explained />}
+          <CapacityBar show={show} maxStrokes={120} className={CAPACITY_BAR} />
+          {selling && <CapacityCounts show={show} soldLastHour={show.soldLastHour} hasHelp />}
         </>
       )
     }
   >
     {heading}
-    {instead ?? (
+    {headline ?? (
       <p className="flex flex-wrap items-end gap-x-5">
-        <span className={NUMBER}>
+        <span className={SOLD_COUNT}>
           <Digits>{formatCount(show.sold)}</Digits>
         </span>
         <span className="figures text-xl font-bold lg:text-2xl">
@@ -86,55 +83,58 @@ export const ShowHero = ({ show, heading, instead, selling = true }: ShowHeroPro
         </span>
       </p>
     )}
-  </Stage>
+  </HeroLayout>
 );
 
-/** The place of a show that is on its way. Where the address says which one it is, its poster is there already. */
-export const ShowHeroBlank = ({ showId }: { showId?: string }) => (
-  <Stage
-    poster={showId ? <StagePoster showId={showId} /> : <StageSheet />}
-    house={
+export const BlankShowHero = ({ showId }: { showId?: string }) => (
+  <HeroLayout
+    poster={showId ? <HeroPoster showId={showId} /> : <BlankHeroPoster />}
+    capacity={
       <>
-        <span className={`text-[2.75rem] leading-none lg:text-[4rem] ${HOUSE}`}>
-          <Strokes />
+        <span className={`text-[2.75rem] leading-none lg:text-[4rem] ${CAPACITY_BAR}`}>
+          <BlankText />
         </span>
         <p className="flex gap-x-7">
-          <Strokes w="8ch" />
-          <Strokes w="16ch" />
+          <BlankText width="8ch" />
+          <BlankText width="16ch" />
         </p>
       </>
     }
   >
     <div>
       <BlankHeadline max={13} />
-      {showId ? (
-        <>
-          <p className="mt-4 text-lg">
-            <Strokes w="28ch" />
-          </p>
-          {/* On a phone its links take two lines */}
-          <p className="mt-2 grid h-22 content-around lg:h-11">
-            <Strokes w="22ch" />
-            <span className="lg:hidden">
-              <Strokes w="14ch" />
-            </span>
-          </p>
-        </>
-      ) : (
-        <p className="mt-4 text-lg leading-snug">
-          <Strokes w="10ch" />
-          <br />
-          <Strokes w="28ch" />
-        </p>
-      )}
+      {showId ? <BlankShowDetails /> : <BlankShowSummary />}
     </div>
     <p className="flex flex-wrap items-end gap-x-5">
-      <span className={NUMBER}>
-        <Strokes w="1.5em" />
+      <span className={SOLD_COUNT}>
+        <BlankText width="1.5em" />
       </span>
       <span className="text-xl font-bold lg:text-2xl">
-        <Strokes w="10ch" />
+        <BlankText width="10ch" />
       </span>
     </p>
-  </Stage>
+  </HeroLayout>
+);
+
+const BlankShowDetails = () => (
+  <>
+    <p className="mt-4 text-lg">
+      <BlankText width="28ch" />
+    </p>
+    {/* On a phone its links take two lines */}
+    <p className="mt-2 grid h-22 content-around lg:h-11">
+      <BlankText width="22ch" />
+      <span className="lg:hidden">
+        <BlankText width="14ch" />
+      </span>
+    </p>
+  </>
+);
+
+const BlankShowSummary = () => (
+  <p className="mt-4 text-lg leading-snug">
+    <BlankText width="10ch" />
+    <br />
+    <BlankText width="28ch" />
+  </p>
 );

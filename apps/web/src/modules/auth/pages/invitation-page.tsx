@@ -1,92 +1,93 @@
 'use client';
 import { useState } from 'react';
-import { Button, ButtonLink } from '@/common/components/button';
-import { ConfirmButton } from '@/common/components/text-button';
-import { Waiting } from '@/common/components/waiting';
-import { BUTTON_TONE } from '@/common/constants/looks';
+import { LoadingOrError } from '@/common/components/waiting';
 import { ROLES } from '@/common/constants/roles';
 import { ROUTE } from '@/common/constants/routes';
-import { SIGNED_OUT } from '@/common/helpers/account-says';
+import { SIGNED_OUT } from '@/common/helpers/account-messages';
 import { explainAuth } from '@/common/helpers/auth-message';
-import { loginPath } from '@/common/helpers/sign-in-path';
 import { useAction } from '@/common/hooks/use-action';
-import { useAnswer } from '@/common/hooks/use-answer';
-import { accountQuestion, signOut } from '@/common/services/account';
+import { useApiQuery } from '@/common/hooks/use-api-query';
+import { accountQuery, signOut } from '@/common/services/account';
 import { Entrance } from '@/modules/auth/components/entrance';
-import { declined as declinedSays, joined as joinedSays } from '@/modules/auth/helpers/says';
+import {
+  OpenInvitation,
+  RefusedInvitation,
+  SignInForInvitation,
+} from '@/modules/auth/components/invitation-steps';
+import { joinMessages } from '@/modules/auth/helpers/auth-messages';
 import {
   acceptInvitation,
-  invitationQuestion,
+  invitationQuery,
   rejectInvitation,
 } from '@/modules/auth/services/auth-api';
+import type { Invitation } from '@/modules/auth/types/services';
 
+/** Every step stands in the same `Entrance`, which moves the focus from title to title. */
 export const InvitationPage = ({ invitationId }: { invitationId: string }) => {
-  const { data: account, error: accountError, reload: reloadAccount } = useAnswer(accountQuestion);
+  const { data: account, error: accountError, reload: reloadAccount } = useApiQuery(accountQuery);
   const { busy, error, run } = useAction(explainAuth);
-  const [declined, setDeclined] = useState(false);
+  const [isDeclined, setIsDeclined] = useState(false);
   const {
-    data: found,
+    data: answer,
     error: invitationError,
     reload: reloadInvitation,
-  } = useAnswer(account ? invitationQuestion(account.user.id, invitationId) : null);
+  } = useApiQuery(account ? invitationQuery(account.user.id, invitationId) : null);
+
+  const join = ({ organizationName, role }: Invitation) =>
+    void run(
+      () => acceptInvitation(invitationId),
+      joinMessages(organizationName, ROLES[role].name),
+      { navigate: () => window.location.assign(ROUTE.DASHBOARD) },
+    );
+  const decline = () => rejectInvitation(invitationId).then(() => setIsDeclined(true));
+  const switchAccount = () =>
+    void run(signOut, SIGNED_OUT, { navigate: () => window.location.reload() });
 
   if (account === null) {
-    const here = `${ROUTE.INVITATIONS}/${invitationId}`;
     return (
       <Entrance title="You are invited">
-        <p className="mb-6 text-lg leading-snug">
-          Use the email address the invitation was sent to, so we know it is you.
-        </p>
-        <div className="grid gap-4">
-          <ButtonLink
-            href={`${ROUTE.SIGNUP}?next=${encodeURIComponent(here)}`}
-            tone={BUTTON_TONE.PRIMARY}
-          >
-            Create an account
-          </ButtonLink>
-          <ButtonLink href={loginPath(here)}>I have an account</ButtonLink>
-        </div>
+        <SignInForInvitation invitationPath={`${ROUTE.INVITATIONS}/${invitationId}`} />
       </Entrance>
     );
   }
-  if (!found) {
+  if (!answer) {
     return (
       <Entrance title={invitationError || accountError ? 'Your invitation' : null}>
         {account ? (
-          <Waiting what="your invitation" error={invitationError} onRetry={reloadInvitation} />
+          <LoadingOrError
+            what="your invitation"
+            error={invitationError}
+            onRetry={reloadInvitation}
+          />
         ) : (
-          <Waiting what="your account" error={accountError} onRetry={reloadAccount} />
+          <LoadingOrError what="your account" error={accountError} onRetry={reloadAccount} />
         )}
       </Entrance>
     );
   }
-  if ('refusal' in found) {
+  if ('refusal' in answer) {
+    const { refusal, isForSomebodyElse } = answer;
     return (
       <Entrance
         title={
-          found.misdirected
+          isForSomebodyElse
             ? 'This invitation is for someone else'
             : 'This invitation no longer works'
         }
-        error={error ?? found.refusal}
+        error={error ?? refusal}
       >
-        <p className="text-lg leading-snug">
-          You are signed in as <strong className="break-words">{account?.user.email}</strong>.
-        </p>
-        {found.misdirected && (
-          <Button
-            className="mt-6"
-            busy={busy}
-            onClick={() => void run(signOut, SIGNED_OUT, { leave: () => window.location.reload() })}
-          >
-            Use another account
-          </Button>
-        )}
+        <RefusedInvitation
+          email={account?.user.email}
+          canUseAnotherAccount={isForSomebodyElse}
+          busy={busy}
+          onSignOut={switchAccount}
+        />
       </Entrance>
     );
   }
-  const { invitation } = found;
-  if (declined) {
+
+  const { invitation } = answer;
+  if (isDeclined) {
     return (
       <Entrance title="You said no" progress={1}>
         <p className="text-lg leading-snug">
@@ -95,42 +96,14 @@ export const InvitationPage = ({ invitationId }: { invitationId: string }) => {
       </Entrance>
     );
   }
-
-  const role = ROLES[invitation.role];
   return (
     <Entrance title={`Join ${invitation.organizationName}`} progress={0.6} error={error}>
-      <p className="text-lg leading-snug">
-        <strong className="break-words">{invitation.inviterEmail}</strong> asked you to join as{' '}
-        <strong>{role.name}</strong>.
-      </p>
-      <p className="mt-2 mb-6 text-mute">{role.summary}</p>
-      <div className="grid gap-4">
-        <Button
-          tone={BUTTON_TONE.PRIMARY}
-          busy={busy}
-          onClick={() =>
-            void run(
-              () => acceptInvitation(invitationId),
-              joinedSays(invitation.organizationName, role.name),
-              { leave: () => window.location.assign(ROUTE.DASHBOARD) },
-            )
-          }
-        >
-          Join
-        </Button>
-        <ConfirmButton
-          title="Decline this invitation?"
-          body={`You do not join ${invitation.organizationName}. To join later, you need a new invitation.`}
-          keep="Keep it"
-          danger
-          disabled={busy}
-          explain={explainAuth}
-          says={declinedSays(invitation.organizationName)}
-          onConfirm={() => rejectInvitation(invitationId).then(() => setDeclined(true))}
-        >
-          Decline
-        </ConfirmButton>
-      </div>
+      <OpenInvitation
+        invitation={invitation}
+        busy={busy}
+        onJoin={() => join(invitation)}
+        onDecline={decline}
+      />
     </Entrance>
   );
 };

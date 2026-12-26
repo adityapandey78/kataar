@@ -61,7 +61,7 @@
               },
               {
                 "group": ["@tanstack/react-query"],
-                "message": "Ask with useAnswer or useList (common/hooks), which hold the options that must never differ."
+                "message": "Ask with useApiQuery or useApiList (common/hooks), which hold the options that must never differ."
               }
             ]
           }
@@ -72,9 +72,9 @@
       "files": [
         "apps/web/src/common/components/aria/**",
         "apps/web/src/common/components/controls.tsx",
-        "apps/web/src/common/components/memory.tsx",
-        "apps/web/src/common/hooks/use-answer.ts",
-        "apps/web/src/common/hooks/use-list.ts"
+        "apps/web/src/common/components/query-provider.tsx",
+        "apps/web/src/common/hooks/use-api-query.ts",
+        "apps/web/src/common/hooks/use-api-list.ts"
       ],
       "rules": {
         "no-restricted-imports": "off"
@@ -86,6 +86,15 @@
         "max-lines-per-function": [
           "error",
           { "max": 70, "skipBlankLines": true, "skipComments": true }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/**"],
+      "rules": {
+        "max-lines-per-function": [
+          "error",
+          { "max": 110, "skipBlankLines": true, "skipComments": true }
         ]
       }
     },

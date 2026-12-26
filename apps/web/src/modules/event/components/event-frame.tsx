@@ -1,46 +1,52 @@
 'use client';
-import { type CSSProperties, memo, type ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
+import { EventGlow } from '@/common/components/event-glow';
 import { Calendar, type Icon, Pin } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
 import { PosterPicture } from '@/common/components/poster-picture';
 import { BackLink } from '@/common/components/text-button';
-import { paletteFor } from '@/common/helpers/poster-seed';
-import { backToExplore, useLastExplore } from '@/common/hooks/use-last-explore';
-import type { FrameProps } from '@/modules/event/types/components';
+import { returnToExplore, useLastExplore } from '@/common/hooks/use-last-explore';
+import type { EventFrameProps } from '@/modules/event/types/components';
 
 /** While a clock runs the page is drawn every second, and its large drawings need not be. */
 const StillPoster = memo(Poster);
 
-/** The event's own light and poster, around everything its page says. */
-export const EventFrame = ({ eventId, name, picture, low = false, children }: FrameProps) => {
+export const EventFrame = ({
+  eventId,
+  name,
+  picture,
+  isCompact = false,
+  children,
+}: EventFrameProps) => {
   const exploreHref = useLastExplore();
-  const onBand = low ? null : picture;
-  const tall = onBand ? 'h-[31rem]' : 'h-[23rem]';
+  const bandPicture = isCompact ? null : picture;
+  const fullHeight = bandPicture ? 'h-[31rem]' : 'h-[23rem]';
   return (
-    <div
-      className="ambient"
-      style={{ '--glow': paletteFor(eventId).ground, '--glow-x': '78%' } as CSSProperties}
-    >
+    <EventGlow eventId={eventId} x="78%">
       <div className="relative lg:hidden">
         {/* Gone where the words begin: a pale shape behind them would make them hard to read */}
         <StillPoster
           seed={eventId}
-          className={`${low ? 'h-[13rem]' : tall} !rounded-none [mask-image:linear-gradient(#000_calc(100%-9rem),transparent_calc(100%-3.5rem))]`}
+          className={`${isCompact ? 'h-[13rem]' : fullHeight} !rounded-none [mask-image:linear-gradient(#000_calc(100%-9rem),transparent_calc(100%-3.5rem))]`}
         />
         <div
           aria-hidden
           className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-canvas/90 to-transparent"
         />
-        {onBand && (
+        {bandPicture && (
           <div className="absolute inset-x-5 top-18 bottom-28">
-            <PosterPicture picture={onBand} onBand />
+            <PosterPicture picture={bandPicture} onBand />
           </div>
         )}
       </div>
       <div className="mx-auto grid max-w-[84rem] px-5 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-20 lg:px-10 lg:pt-32">
         <div className="relative -mt-24 min-w-0 lg:mt-0">
           {exploreHref && (
-            <BackLink href={exploreHref} onClick={backToExplore} className="mb-3 lg:-mt-4 lg:mb-6">
+            <BackLink
+              href={exploreHref}
+              onClick={returnToExplore}
+              className="mb-3 lg:-mt-4 lg:mb-6"
+            >
               Back to Explore
             </BackLink>
           )}
@@ -55,24 +61,23 @@ export const EventFrame = ({ eventId, name, picture, low = false, children }: Fr
           />
         </div>
       </div>
-    </div>
+    </EventGlow>
   );
 };
 
-/** What is known of an event at a glance, or the places of it. */
 export const EventFacts = ({
-  icon: Icon,
+  icon: CategoryIcon,
   category,
   date,
   venue,
   venueTerm = 'Venue',
 }: Record<'category' | 'date' | 'venue', ReactNode> & {
-  /** Of the category, once it is known. */ icon?: Icon;
+  icon?: Icon;
   venueTerm?: string;
 }) => (
   <>
     <p className="mt-5 flex items-center gap-3 text-lg font-semibold lg:mt-7 lg:text-xl">
-      {Icon && <Icon className="size-6" />}
+      {CategoryIcon && <CategoryIcon className="size-6" />}
       {category}
     </p>
     <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-4">
@@ -87,7 +92,7 @@ export const EventFacts = ({
 );
 
 const Fact = ({
-  icon: Icon,
+  icon: TermIcon,
   term,
   children,
 }: {
@@ -97,7 +102,7 @@ const Fact = ({
 }) => (
   <div className="flex gap-3">
     <dt className="text-mute">
-      <Icon className="size-6" />
+      <TermIcon className="size-6" />
       <span className="sr-only">{term}</span>
     </dt>
     <dd className="text-lg leading-tight font-semibold">{children}</dd>

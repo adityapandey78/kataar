@@ -3,8 +3,7 @@ import type { Errors, EventForm } from '@/modules/shows/types/helpers';
 export interface StepProps {
   /** Only those worth showing yet. */
   errors: Errors;
-  /** As a function: from what the form is by then. */
-  change(part: Partial<EventForm> | ((now: EventForm) => Partial<EventForm>)): void;
-  /** From now on, what is wrong with this field is said. */
+  /** Give a function when the change depends on what the form is by then. */
+  change(part: Partial<EventForm> | ((current: EventForm) => Partial<EventForm>)): void;
   leaveField(field: string): void;
 }

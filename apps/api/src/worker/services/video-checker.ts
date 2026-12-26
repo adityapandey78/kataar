@@ -26,10 +26,9 @@ const LEASE_MS = 15 * MINUTE_MS;
 /** How often the API hears that videos are on, and how long it believes it: longer than a new version takes to start. */
 const TELL_EVERY_MS = MINUTE_MS;
 const TOLD_FOR_SECONDS = 600;
-/** Where it works on a video, in the folder of the machine for such things. */
 const FOLDER = 'kataar-video-';
 
-/** Makes the videos that arrived anew, one at a time and behind everything else this machine does. Only with the programs for it. */
+/** One at a time and behind everything else this machine does. */
 @Injectable()
 export class VideoChecker {
   private readonly logger = new Logger('VideoChecker');

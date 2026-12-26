@@ -1,7 +1,12 @@
-import type { Problems } from '@/modules/money/types/helpers';
+import type { Money } from '@/common/types/services';
+import type { FieldErrors } from '@/modules/money/types/helpers';
 
 export interface PayeeFieldsProps<T> {
   form: T;
-  problems: Problems<T>;
-  change(part: Partial<T>): void;
+  errors: FieldErrors<T>;
+  onChange(part: Partial<T>): void;
 }
+
+export type ShowMoney = Money['shows'][number] & {
+  tickets?: number;
+};

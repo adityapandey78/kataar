@@ -87,7 +87,7 @@ export const All: StoryObj = {
         ))}
         {found.length === 0 && (
           <div className="icons-group">
-            <Empty title="No icon matches that" line="gap" />
+            <Empty title="No icon matches that" reason="gap" />
           </div>
         )}
       </>

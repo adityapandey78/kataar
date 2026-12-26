@@ -9,13 +9,11 @@ import type { Placement, Stage } from './seat-map.ts';
 import type { ShownVideo } from './video.ts';
 import type { Visit } from './visit.ts';
 
-/** An organizer's own venues, to choose from. */
 export interface VenueList {
   venues: {
     id: string;
     name: string;
     city: string | null;
-    /** Null: nobody said. */
     address: string | null;
     timezone: string;
     capacity: number;
@@ -24,7 +22,6 @@ export interface VenueList {
   }[];
 }
 
-/** One venue with its rows and its map. */
 export interface VenueDetails {
   id: string;
   name: string;
@@ -50,16 +47,15 @@ export interface VenueDetails {
   gates: (Gate & { id: string; sectionIds: string[] })[];
 }
 
-/** Where an event stands with Explore, for its organizer. */
 export interface ExploreStanding {
   state: ExploreState;
   /** Why it is `taken_off`, or its organizer `not_yet` there, as Kataar wrote it. */
   reason: string | null;
 }
 
-/** Tickets of one type that go on sale together. They sell one after the other, and never for less than the one before. */
+/** Batches sell one after the other, and never for less than the one before. */
 export interface TicketBatch {
-  /** Buyers see it: "Early bird". */
+  /** Shown to buyers. */
   name: string;
   /** Of the last one: the price of the ticket type. */
   priceMinor: number;
@@ -71,12 +67,10 @@ export interface TicketBatch {
   quantity: number | null;
 }
 
-/** An event as its organizer set it up: what creating and changing one answers. */
 export interface EventSetup extends EventPeople, Visit {
   id: string;
   /** Null: it stands alone. Otherwise the id of the first date of its series. */
   seriesId: string | null;
-  /** A ticket for all dates of its series. */
   isPass: boolean;
   venueId: string;
   name: string;
@@ -95,14 +89,11 @@ export interface EventSetup extends EventPeople, Visit {
   allAges: boolean;
   /** Empty: nobody said, or there are no words in it. */
   languages: Language[];
-  /** House rules in the organizer's own words. */
   terms: string | null;
   startsAt: Date;
   /** Null: it does not say. Everywhere it counts, the start stands in (`endOf`). */
   endsAt: Date | null;
-  /** A form filled the end in, and nobody has said yet that it is right. */
   endIsGuess: boolean;
-  /** When people may come in. */
   doorsAt: Date | null;
   status: EventStatus;
   holdTtlSeconds: number;
@@ -134,11 +125,9 @@ export interface EventSetup extends EventPeople, Visit {
     /** In the order they sell. Empty: all at one price. */
     batches: TicketBatch[];
   }[];
-  /** Standing sections that sell fewer places than they have. */
   sectionLimits: { sectionId: string; places: number }[];
 }
 
-/** The dates that were added to a series, as drafts. */
 export interface AddedDates {
   seriesId: string;
   added: { id: string; startsAt: Date }[];

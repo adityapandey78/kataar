@@ -2,10 +2,7 @@ import { valuesOf } from '../helpers/values-of.ts';
 import type { ValueOf } from '../types/helpers.ts';
 import { EVENT_CATEGORY, type EventCategory } from './event.ts';
 
-/**
- * What an event can be, by the category it stands in. An organizer picks one of them, and everything else follows from it.
- * The word is also an address and stands in the database, so one that is merged is never renamed. What people read is up to each app.
- */
+/** The word is also an address and stands in the database, so one that is merged is never renamed. */
 export const EVENT_TYPE = {
   FILM_AND_POP: 'film-and-pop',
   INDIE_AND_ROCK: 'indie-and-rock',

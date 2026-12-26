@@ -15,7 +15,6 @@ const SYSTEMS: [RegExp, string][] = [
   [/Linux/, 'Linux'],
 ];
 
-/** Enough of a browser's own description for someone to recognise their device. */
 export const deviceName = (userAgent: string | null | undefined): string => {
   const nameIn = (names: [RegExp, string][]) =>
     names.find(([pattern]) => pattern.test(userAgent ?? ''))?.[1];

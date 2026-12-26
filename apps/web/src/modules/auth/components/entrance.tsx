@@ -1,29 +1,19 @@
 'use client';
 import Link from 'next/link';
-import { type CSSProperties, useEffect, useRef } from 'react';
+import type { CSSProperties } from 'react';
 import { Notice } from '@/common/components/notice';
 import { Queue } from '@/common/components/queue';
 import { SoundSwitch } from '@/common/components/sound-switch';
 import { NOTICE_TONE } from '@/common/constants/looks';
+import { useHeadingFocus } from '@/common/hooks/use-heading-focus';
 import type { EntranceProps } from '@/modules/auth/types/components';
 
 const GLOW = { '--glow': '#7a1240', '--glow-x': '15%' } as CSSProperties;
+const STROKE_COUNT = 32;
 
-/** The frame around every page an organizer sees before the office: front of house, lights still down. */
+/** A page keeps the same one from step to step, because it moves the focus to a new title. */
 export const Entrance = ({ title, progress = 0, error, children, footer }: EntranceProps) => {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const shown = useRef(title);
-  useEffect(() => {
-    if (shown.current === title) {
-      return;
-    }
-    shown.current = title;
-    // The form that had the focus is gone. The heading tells everyone what replaced it, unless a new field took over.
-    if (document.activeElement === document.body) {
-      heading.current?.focus();
-    }
-  }, [title]);
-
+  const headingRef = useHeadingFocus(title);
   if (title === null) {
     return (
       <main className="ambient min-h-dvh" style={GLOW}>
@@ -40,15 +30,15 @@ export const Entrance = ({ title, progress = 0, error, children, footer }: Entra
         <div className="grid gap-10 pt-10 lg:grid-cols-[minmax(0,1fr)_27rem] lg:items-end lg:gap-20 lg:pt-[14vh]">
           <div>
             <h1
-              ref={heading}
+              ref={headingRef}
               tabIndex={-1}
               className="display outline-none text-[clamp(3.25rem,9vw,8rem)]"
             >
               {title}
             </h1>
             <Queue
-              total={32}
-              left={Math.round(32 * (1 - progress))}
+              total={STROKE_COUNT}
+              left={Math.round(STROKE_COUNT * (1 - progress))}
               className="mt-7 max-w-xl lg:mt-10 lg:h-7"
             />
           </div>

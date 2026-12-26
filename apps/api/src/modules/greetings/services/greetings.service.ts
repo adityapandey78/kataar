@@ -51,7 +51,6 @@ import {
 import type { AskGreetingDto, ChangeGreetingDto } from '@/modules/greetings/dto/greeting.dto.js';
 import { VideosService } from '@/modules/media/services/videos.service.js';
 
-/** What an organizer does with the greetings of performers: asks for one, looks at it, and says whether buyers see it. */
 @Injectable()
 export class GreetingsService {
   constructor(
@@ -134,7 +133,6 @@ export class GreetingsService {
     });
   }
 
-  /** The link ends, or the greeting that came through it is gone. */
   async remove(principal: Principal, id: string): Promise<void> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     await this.tenantDb.withTenant(principal.orgId, async (tx) =>
@@ -321,7 +319,6 @@ const selectGreetings = (tx: Tx) =>
     .$dynamic();
 
 const stateOf = (file: GreetingWithFile['file'], shownAt: Date | null): GreetingState => {
-  // Without a file, or after one that was refused, the link still waits
   if (file === null) {
     return GREETING_STATE.ASKED;
   }

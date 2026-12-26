@@ -63,7 +63,6 @@ import { SetupsService } from '@/modules/catalog/services/setups.service.js';
 import type { EventTimes } from '@/modules/catalog/types/domain.js';
 import type { EventColumns, WhichDates } from '@/modules/catalog/types/services.js';
 
-/** Drafts: made, changed, copied to more dates and deleted. `EventSalesService` puts them on sale, and `DetailsService` changes what is only said about an event. */
 @Injectable()
 export class EventsService {
   constructor(
@@ -110,7 +109,7 @@ export class EventsService {
     });
   }
 
-  /** Replaces a draft with what is sent, prices included. `scope` can also change the other drafts of its series: each keeps its day. */
+  /** `scope` can also change the other drafts of its series: each keeps its day. */
   change(
     principal: Principal,
     eventId: string,
@@ -174,7 +173,7 @@ export class EventsService {
     });
   }
 
-  /** Drafts like the event, with its prices and words. They make it a series, if it is none yet. */
+  /** A single event becomes a series. */
   addDates(principal: Principal, eventId: string, dates: EventDateDto[]): Promise<AddedDates> {
     assertCan(principal, PERMISSION.CATALOG_WRITE);
     return this.tenantDb.withTenant(principal.orgId, (tx) =>
@@ -182,7 +181,6 @@ export class EventsService {
     );
   }
 
-  /** What makes a new event a pass for all dates of the series that `dateId` belongs to. */
   private async findPassColumns(tx: Tx, dateId: string | undefined) {
     if (dateId === undefined) {
       return {};
@@ -216,7 +214,6 @@ export class EventsService {
     await this.setups.record(tx, principal, AUDIT_ACTION.EVENT_UPDATED, draft.id);
   }
 
-  /** When another draft of the series takes place, once `event` has got the times in `columns`. */
   private timesOfOtherDraft(
     draft: EventSetup,
     event: EventSetup,
@@ -256,7 +253,6 @@ export class EventsService {
     return { seriesId, added };
   }
 
-  /** The soonest first. */
   private timesOfNewDates(event: EventSetup, dates: EventDateDto[]): EventTimes[] {
     const now = this.clock.now();
     const salesOpenAt = event.salesOpenAt && event.salesOpenAt > now ? event.salesOpenAt : null;
@@ -270,7 +266,6 @@ export class EventsService {
   }
 }
 
-/** Checks the ticket types, limits and batches that were sent against the venue. */
 const checkPrices = async (
   tx: Tx,
   { venueId, ticketTypes: types, sectionLimits }: EventDto,

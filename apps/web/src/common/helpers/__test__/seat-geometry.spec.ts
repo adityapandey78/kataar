@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  hit,
+  findAtPoint,
   nearestSeats,
-  pointIn,
+  pointInSection,
   placeSections,
   seatPosition,
 } from '@/common/helpers/seat-geometry';
@@ -22,12 +22,12 @@ const mapWith = (placement: Placement | null): SeatMap => ({
 describe('seat geometry', () => {
   it('centres the front row on the section, facing up, with rows going down', () => {
     expect(seatPosition({ x: 10, y: 20, rotation: 0 }, rows, 0, 5)).toMatchObject({ x: 10, y: 20 });
-    const seatBehind = pointIn({ x: 10, y: 20, rotation: 0 }, 0, 3);
+    const seatBehind = pointInSection({ x: 10, y: 20, rotation: 0 }, 0, 3);
     expect(seatBehind.y).toBeCloseTo(23);
   });
 
   it('turns clockwise', () => {
-    const behind = pointIn({ x: 0, y: 0, rotation: 90 }, 0, 5);
+    const behind = pointInSection({ x: 0, y: 0, rotation: 90 }, 0, 5);
     expect(behind.x).toBeCloseTo(-5);
     expect(behind.y).toBeCloseTo(0);
   });
@@ -51,7 +51,7 @@ describe('seat geometry', () => {
       const sections = placeSections(mapWith(placement))!;
       rows.forEach((row, r) => {
         for (let seat = 0; seat < row.seats; seat++) {
-          const found = hit(sections, seatPosition(placement, rows, r, seat));
+          const found = findAtPoint(sections, seatPosition(placement, rows, r, seat));
           expect(found?.seat).toEqual({
             index: row.firstIndex + seat,
             row: row.label,
@@ -59,7 +59,7 @@ describe('seat geometry', () => {
           });
         }
       });
-      expect(hit(sections, { x: 500, y: 500 })).toBeNull();
+      expect(findAtPoint(sections, { x: 500, y: 500 })).toBeNull();
     },
   );
 
@@ -71,8 +71,11 @@ describe('seat geometry', () => {
         { id: 'floor', rows: [], placement: { x: 0, y: 0, rotation: 0, width: 10, depth: 6 } },
       ],
     })!;
-    expect(hit(sections, { x: 4, y: 5 })).toMatchObject({ section: { id: 'floor' }, seat: null });
-    expect(hit(sections, { x: 4, y: 7 })).toBeNull();
+    expect(findAtPoint(sections, { x: 4, y: 5 })).toMatchObject({
+      section: { id: 'floor' },
+      seat: null,
+    });
+    expect(findAtPoint(sections, { x: 4, y: 7 })).toBeNull();
     expect(sections[0]?.box).toEqual({ left: -5, top: 0, right: 5, bottom: 6 });
   });
 
@@ -92,7 +95,7 @@ describe('seat geometry', () => {
       [{ x: 3, y: 90 }, 'south'],
       [{ x: 0, y: 0 }, 'south'],
     ] as const) {
-      expect(hit(sections, nearestSeats(sections, point))).toMatchObject({
+      expect(findAtPoint(sections, nearestSeats(sections, point))).toMatchObject({
         section: { id },
         seat: {},
       });

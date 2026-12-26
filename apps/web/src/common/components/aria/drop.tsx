@@ -12,54 +12,57 @@ import { Dialog, DialogTrigger } from 'react-aria-components/Dialog';
 import { I18nProvider } from 'react-aria-components/I18nProvider';
 import { Popover } from 'react-aria-components/Popover';
 import { UNSAFE_PortalProvider } from 'react-aria/PortalProvider';
-import { Beneath } from '@/common/components/field';
+import { FieldHelpText } from '@/common/components/field';
 import { DROP_LOOK } from '@/common/constants/looks';
 import { placeUnder } from '@/common/helpers/drop-place';
-import { answerPress } from '@/common/helpers/early-press';
+import { replayEarlyPress } from '@/common/helpers/early-press';
+import { prefersReducedMotion } from '@/common/helpers/motion';
 import type { ControlProps, DropLabels, PopupProps } from '@/common/types/components';
 import '@/common/components/controls.css';
 
-/** Between a control and what opens at it. */
-const GAP = 6;
-/** Over the control, it also stays clear of the control's name. */
+const GAP_BELOW = 6;
+/** Over the control, the popup also stays clear of the control's name. */
 const GAP_ABOVE = 36;
 
 /** Inside the organizer's pages, whose colours it has. The library would put it at the end of the body. */
-const container = () => document.querySelector<HTMLElement>('.workspace') ?? document.body;
+const findPortalContainer = () =>
+  document.querySelector<HTMLElement>('.workspace') ?? document.body;
 
 /** Around everything built with the library: our language, whatever the device speaks, and our colours. */
-export const Ours = ({ children }: { children: ReactNode }) => (
+export const AriaProviders = ({ children }: { children: ReactNode }) => (
   <I18nProvider locale="en-IN">
-    <UNSAFE_PortalProvider getContainer={container}>{children}</UNSAFE_PortalProvider>
+    <UNSAFE_PortalProvider getContainer={findPortalContainer}>{children}</UNSAFE_PortalProvider>
   </I18nProvider>
 );
 
-/** What opens at a control: under it, and on a phone a sheet from below. It stands in the library's `Select` or `DialogTrigger`, which opens and closes it. */
+/** It stands in the library's `Select` or `DialogTrigger`, which opens and closes it. */
 export const DropPopup = ({
-  button,
+  buttonRef,
   title,
-  atEnd = false,
+  alignEnd = false,
   className = '',
   children,
 }: PopupProps) => {
-  const [place, setPlace] = useState<{ above: boolean; room?: number }>({ above: false });
+  const [place, setPlace] = useState<{ isAbove: boolean; room?: number }>({
+    isAbove: false,
+  });
   // How much room it needs is only known when it is there
-  const shown = useCallback(
+  const placePopup = useCallback(
     (popup: HTMLElement | null) => {
       if (popup) {
-        setPlace(makeRoom(button.current!, popup));
+        setPlace(makeRoom(buttonRef.current!, popup));
       }
     },
-    [button],
+    [buttonRef],
   );
   return (
     <Popover
-      ref={shown}
+      ref={placePopup}
       aria-label={title}
       data-over=""
       className={`drop ${className}`}
-      placement={`${place.above ? 'top' : 'bottom'} ${atEnd ? 'end' : 'start'}`}
-      offset={place.above ? GAP_ABOVE : GAP}
+      placement={`${place.isAbove ? 'top' : 'bottom'} ${alignEnd ? 'end' : 'start'}`}
+      offset={place.isAbove ? GAP_ABOVE : GAP_BELOW}
       shouldFlip={false}
       style={{ '--room': place.room && `${place.room}px` } as CSSProperties}
     >
@@ -71,77 +74,75 @@ export const DropPopup = ({
   );
 };
 
-/** Moves the page if the popup has too little room under its control. A sheet has its own place. */
+/** A sheet has its own place. */
 const makeRoom = (control: HTMLElement, popup: HTMLElement) => {
   const { scrollHeight, clientHeight, scrollTop } = document.documentElement;
-  const { scroll, ...place } = placeUnder(control.getBoundingClientRect(), {
-    need: popup.offsetHeight,
-    window: window.innerHeight,
-    canScroll: scrollHeight - clientHeight - scrollTop,
+  const { scrollBy, isAbove, room } = placeUnder(control.getBoundingClientRect(), {
+    neededHeight: popup.offsetHeight,
+    windowHeight: window.innerHeight,
+    scrollableHeight: scrollHeight - clientHeight - scrollTop,
   });
   // Asked of our styles, because the library's `position` is not the last one yet
   const isSheet = getComputedStyle(popup).getPropertyValue('--is-sheet') !== '';
   if (!isSheet) {
     window.scrollBy({
-      top: scroll,
-      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      top: scrollBy,
+      behavior: prefersReducedMotion() ? 'instant' : 'smooth',
     });
   }
-  return place;
+  return { isAbove, room };
 };
 
-/** A button, and what opens at it that is not a list. The children are given what closes it. */
 export const DropMenu = ({
   title,
-  face,
+  buttonContent,
   children,
-  ...look
+  ...buttonProps
 }: Omit<ButtonProps, 'children'> & {
   title: string;
-  face: ReactNode;
+  buttonContent: ReactNode;
   children(close: () => void): ReactNode;
 }) => {
-  const button = useRef<HTMLButtonElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   return (
-    <Ours>
+    <AriaProviders>
       <DialogTrigger>
-        <Button {...look} ref={button}>
-          {face}
+        <Button {...buttonProps} ref={buttonRef}>
+          {buttonContent}
         </Button>
-        <DropPopup button={button} title={title} atEnd className="menu">
+        <DropPopup buttonRef={buttonRef} title={title} alignEnd className="menu">
           <Dialog aria-label={title}>{({ close }) => children(close)}</Dialog>
         </DropPopup>
       </DialogTrigger>
-    </Ours>
+    </AriaProviders>
   );
 };
 
-/** A button that shows what is chosen. */
 export const DropButton = ({
   id,
-  button,
+  buttonRef,
   look = DROP_LOOK.FIELD,
   icon,
   error,
   hint,
-  shown,
+  valueText,
   placeholder = 'Choose',
-  set,
+  isActive,
   ...rest
 }: ControlProps & Pick<ButtonProps, 'aria-labelledby' | 'isDisabled'>) => {
-  useEffect(() => answerPress(button.current), [button]);
+  useEffect(() => replayEarlyPress(buttonRef.current), [buttonRef]);
   return (
     <Button
       {...rest}
-      ref={button}
+      ref={buttonRef}
       aria-describedby={hint || error ? `${id}-note` : undefined}
-      data-set={set || undefined}
+      data-set={isActive || undefined}
       data-wrong={error ? true : undefined}
       className={look === DROP_LOOK.PILL ? 'pill' : 'field drop-button'}
     >
       {icon}
-      <span id={`${id}-shown`} className={`truncate ${shown === null ? 'text-mute' : ''}`}>
-        {shown ?? placeholder}
+      <span id={`${id}-shown`} className={`truncate ${valueText === null ? 'text-mute' : ''}`}>
+        {valueText ?? placeholder}
       </span>
     </Button>
   );
@@ -150,9 +151,9 @@ export const DropButton = ({
 export const labelClass = ({ hideLabel, look }: Pick<DropLabels, 'hideLabel' | 'look'>) =>
   hideLabel || look === DROP_LOOK.PILL ? 'sr-only' : 'mb-1.5 block font-semibold';
 
-export const DropNote = ({
+export const DropHelpText = ({
   id,
   hint,
   error,
 }: { id: string } & Pick<DropLabels, 'hint' | 'error'>) =>
-  (hint || error) && <Beneath id={`${id}-note`} hint={hint} error={error} />;
+  (hint || error) && <FieldHelpText id={`${id}-note`} hint={hint} error={error} />;

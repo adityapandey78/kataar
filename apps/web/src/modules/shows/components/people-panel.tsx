@@ -1,107 +1,93 @@
 'use client';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
-import { Notice } from '@/common/components/notice';
-import { NothingYet, Panel } from '@/common/components/panel';
-import { NOTICE_TONE } from '@/common/constants/looks';
+import { NothingYet } from '@/common/components/panel';
+import { focusFirstError } from '@/common/helpers/focus';
 import { useAction } from '@/common/hooks/use-action';
-import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
+import { EditablePanel } from '@/modules/shows/components/editable-panel';
+import { InlineForm } from '@/modules/shows/components/inline-form';
 import { PeopleFields } from '@/modules/shows/components/people-fields';
 import { PeopleLines } from '@/modules/shows/components/people-lines';
-import { isEmpty } from '@/modules/shows/helpers/event-form';
-import { peopleErrors, peopleFrom, withPicture } from '@/modules/shows/helpers/people-form';
-import { peopleSaved } from '@/modules/shows/helpers/says';
-import { useInPlace } from '@/modules/shows/hooks/use-in-place';
+import { peopleSaved } from '@/modules/shows/helpers/detail-messages';
+import { hasNoErrors } from '@/modules/shows/helpers/field-errors';
+import {
+  setPersonPicture,
+  toPeopleForm,
+  validatePeople,
+} from '@/modules/shows/helpers/people-form';
 import { usePictureUploads } from '@/modules/shows/hooks/use-picture-upload';
-import type { PeoplePanelProps } from '@/modules/shows/types/components';
-import type { PeopleForm } from '@/modules/shows/types/helpers';
+import type { OpenInlineForm, PeoplePanelProps } from '@/modules/shows/types/components';
 
-/** Who is on stage and who pays for it. A bill changes until the evening itself, so this can be changed at any time. */
-export const PeoplePanel = ({ name, event, mayChange, onSave }: PeoplePanelProps) => {
-  // Null while nobody is changing it
-  const [form, setForm] = useState<PeopleForm | null>(null);
-  const [seen, setSeen] = useState(event);
-  const change = (next: (now: PeopleForm) => PeopleForm) => setForm((now) => now && next(now));
-  const pictures = usePictureUploads((key, picture) =>
-    change((now) => withPicture(now, key, picture)),
-  );
-  const { busy, error, run, clearError } = useAction();
-  /** Nothing is called wrong before somebody wanted to save it. */
-  const [tried, setTried] = useState(false);
-  const { form: fields, opener } = useInPlace(form !== null);
-  const start = () => {
-    setSeen(event);
-    setForm(peopleFrom(event));
-  };
-
-  if (form === null) {
-    const { performers, sponsors } = event;
-    return (
-      <Panel
-        title="On stage"
-        aside={
-          mayChange && (
-            <ChangeButton ref={opener} what="who is on stage and who supports it" onClick={start} />
-          )
-        }
-      >
-        {performers.length + sponsors.length > 0 ? (
-          <div className="border-t border-line pt-4">
-            <PeopleLines {...event} />
-          </div>
-        ) : (
-          <NothingYet title="Nobody named yet">
-            {mayChange && 'People search for names. With them they find this event.'}
-          </NothingYet>
-        )}
-      </Panel>
-    );
-  }
-
-  const stop = () => {
-    for (const { key } of [...form.performers, ...form.sponsors]) {
-      pictures.of(key).stop();
-    }
-    clearError();
-    setTried(false);
-    setForm(null);
-  };
-  const wrong = peopleErrors(form);
+export const PeoplePanel = (props: PeoplePanelProps) => {
+  const { event, mayChange } = props;
+  const hasPeople = event.performers.length + event.sponsors.length > 0;
   return (
-    <Panel title="On stage">
-      <form
-        ref={fields}
-        className="grid gap-6 border-t border-line pt-4"
-        onSubmit={async (submitted) => {
-          submitted.preventDefault();
-          flushSync(() => setTried(true));
-          // The list may be longer than the screen
-          if (!isEmpty(wrong)) {
-            return submitted.currentTarget
-              .querySelector<HTMLElement>('[aria-invalid="true"]')
-              ?.focus();
-          }
-          if (await run(() => onSave(form, seen), peopleSaved(name))) {
-            stop();
-          }
-        }}
-      >
-        <PeopleFields
-          people={form}
-          pictures={pictures}
-          errors={tried ? wrong : {}}
-          onChange={change}
-        />
-        <p className="text-mute">
-          Whoever has a ticket already is not told. Write to them about anything that matters.
-        </p>
-        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
-        <SaveOrCancel
-          busy={busy}
-          disabled={pictures.onTheWay || (tried && !isEmpty(wrong))}
-          onCancel={stop}
-        />
-      </form>
-    </Panel>
+    <EditablePanel
+      title="On stage"
+      what="who is on stage and who supports it"
+      mayChange={mayChange}
+      renderForm={(inlineForm) => <ChangePeopleForm {...props} {...inlineForm} />}
+    >
+      {hasPeople ? (
+        <div className="border-t border-line pt-4">
+          <PeopleLines {...event} />
+        </div>
+      ) : (
+        <NothingYet title="Nobody named yet">
+          {mayChange && 'People search for names. With them they find this event.'}
+        </NothingYet>
+      )}
+    </EditablePanel>
+  );
+};
+
+const ChangePeopleForm = ({
+  name,
+  event,
+  onSave,
+  formRef,
+  closeForm,
+}: PeoplePanelProps & OpenInlineForm) => {
+  // The page asks again meanwhile, and `event` follows
+  const [eventWhenOpened] = useState(event);
+  const [form, setForm] = useState(() => toPeopleForm(event));
+  const [hasTriedToSave, setHasTriedToSave] = useState(false);
+  const pictures = usePictureUploads((key, picture) =>
+    setForm((people) => setPersonPicture(people, key, picture)),
+  );
+  const { busy, error, run } = useAction();
+  const errors = validatePeople(form);
+  const isValid = hasNoErrors(errors);
+
+  const save = async () => {
+    flushSync(() => setHasTriedToSave(true));
+    if (!isValid) {
+      // The list may be longer than the screen
+      return focusFirstError(formRef.current);
+    }
+    if (await run(() => onSave(form, eventWhenOpened), peopleSaved(name))) {
+      closeForm();
+    }
+  };
+  return (
+    <InlineForm
+      formRef={formRef}
+      className="grid gap-6 border-t border-line pt-4"
+      busy={busy}
+      disabled={pictures.onTheWay || (hasTriedToSave && !isValid)}
+      error={error}
+      onSave={() => void save()}
+      onCancel={closeForm}
+    >
+      <PeopleFields
+        people={form}
+        pictures={pictures}
+        errors={hasTriedToSave ? errors : {}}
+        onChange={setForm}
+      />
+      <p className="text-mute">
+        Whoever has a ticket already is not told. Write to them about anything that matters.
+      </p>
+    </InlineForm>
   );
 };

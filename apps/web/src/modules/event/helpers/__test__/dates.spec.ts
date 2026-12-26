@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SeriesDates } from '@/common/types/event';
 import {
-  dateOn,
-  daysToChoose,
-  daysToShow,
-  nextDate,
-  wordsToChoose,
+  pickDateOnDay,
+  groupByDay,
+  selectVisibleDays,
+  findNextDate,
+  askForDate,
 } from '@/modules/event/helpers/dates';
 
 const zone = 'Asia/Kolkata';
@@ -23,7 +23,7 @@ const date = (id: string, local: string, more: Partial<One> = {}): One => ({
 
 describe('the dates of a series', () => {
   it('are days, each with its times', () => {
-    const days = daysToChoose(
+    const days = groupByDay(
       [
         date('a', '2027-01-02T11:00'),
         date('b', '2027-01-02T19:30', { left: 'few' }),
@@ -31,7 +31,7 @@ describe('the dates of a series', () => {
       ],
       zone,
     );
-    expect(days.map(({ day, times, says }) => [day, times.map(({ id }) => id), says])).toEqual([
+    expect(days.map(({ day, times, note }) => [day, times.map(({ id }) => id), note])).toEqual([
       ['2027-01-02', ['a', 'b'], null],
       ['2027-01-03', ['c'], 'Sold out'],
     ]);
@@ -59,17 +59,17 @@ describe('the dates of a series', () => {
     ],
     ['when sales open', [{ salesOpenAt: '2026-12-31T06:30:00.000Z' }], 'Opens 31 Dec'],
   ] as [string, Partial<One>[], string | null][])('say %s', (_case, times, says) => {
-    const [day] = daysToChoose(
+    const [day] = groupByDay(
       times.map((more, i) => date(`t${i}`, `2027-01-02T1${i}:00`, more)),
       zone,
     );
-    expect(day?.says).toBe(says);
+    expect(day?.note).toBe(says);
   });
 
   it('are asked for by their weekday when all fall on one', () => {
     const on = (...days: string[]) =>
-      wordsToChoose(
-        daysToChoose(
+      askForDate(
+        groupByDay(
           days.map((day) => date(day, `${day}T06:00`)),
           zone,
         ),
@@ -80,7 +80,7 @@ describe('the dates of a series', () => {
   });
 
   it('lead to the same time of day when that has places, else to the first that has', () => {
-    const [day] = daysToChoose(
+    const [day] = groupByDay(
       [
         date('morning', '2027-01-09T11:00'),
         date('noon', '2027-01-09T15:00', { left: 'none' }),
@@ -89,44 +89,44 @@ describe('the dates of a series', () => {
       zone,
     );
     const from = (local: string) =>
-      dateOn(day!, new Date(`${local}:00+05:30`).toISOString(), zone).id;
+      pickDateOnDay(day!, new Date(`${local}:00+05:30`).toISOString(), zone).id;
     expect(from('2027-01-02T19:30')).toBe('evening');
     expect(from('2027-01-02T15:00')).toBe('morning');
     expect(from('2027-01-02T08:00')).toBe('morning');
-    const [left] = daysToChoose(
+    const [left] = groupByDay(
       [
         date('off', '2027-01-09T11:00', { status: 'closed', cancelled: true }),
         date('closed', '2027-01-09T19:30', { status: 'closed' }),
       ],
       zone,
     );
-    expect(dateOn(left!, new Date('2027-01-02T11:00:00+05:30').toISOString(), zone).id).toBe(
+    expect(pickDateOnDay(left!, new Date('2027-01-02T11:00:00+05:30').toISOString(), zone).id).toBe(
       'closed',
     );
   });
 
   it('are twelve at first, and all of them when the chosen one is further on', () => {
-    const days = daysToChoose(
+    const days = groupByDay(
       Array.from({ length: 14 }, (_, i) =>
         date(`d${i}`, `2027-01-${String(i + 1).padStart(2, '0')}T19:30`),
       ),
       zone,
     );
-    expect(daysToShow(days, 'd3')).toHaveLength(12);
-    expect(daysToShow(days, 'd13')).toHaveLength(14);
-    expect(daysToShow(days, 'the pass')).toHaveLength(12);
-    expect(daysToShow(days.slice(0, 13), 'd0')).toHaveLength(12);
-    expect(daysToShow(days.slice(0, 12), 'd0')).toHaveLength(12);
+    expect(selectVisibleDays(days, 'd3')).toHaveLength(12);
+    expect(selectVisibleDays(days, 'd13')).toHaveLength(14);
+    expect(selectVisibleDays(days, 'the pass')).toHaveLength(12);
+    expect(selectVisibleDays(days.slice(0, 13), 'd0')).toHaveLength(12);
+    expect(selectVisibleDays(days.slice(0, 12), 'd0')).toHaveLength(12);
   });
 
   it('begin for somebody with the link of the series at the first with places', () => {
     const gone = date('gone', '2027-01-02T19:30', { left: 'none' });
     const closed = date('closed', '2027-01-09T19:30', { status: 'closed' });
-    expect(nextDate([gone, closed, date('open', '2027-01-16T19:30')])?.id).toBe('open');
-    expect(nextDate([gone, closed])?.id).toBe('gone');
+    expect(findNextDate([gone, closed, date('open', '2027-01-16T19:30')])?.id).toBe('open');
+    expect(findNextDate([gone, closed])?.id).toBe('gone');
     const off = date('off', '2026-12-26T19:30', { status: 'closed', cancelled: true });
-    expect(nextDate([off, closed])?.id).toBe('closed');
-    expect(nextDate([off])?.id).toBe('off');
-    expect(nextDate([])).toBeUndefined();
+    expect(findNextDate([off, closed])?.id).toBe('closed');
+    expect(findNextDate([off])?.id).toBe('off');
+    expect(findNextDate([])).toBeUndefined();
   });
 });

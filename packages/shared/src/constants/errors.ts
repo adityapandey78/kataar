@@ -1,4 +1,4 @@
-/** Why the API refuses. A code never changes once it is out: programs of organizers and the website read it. The sentence for people stands where it is thrown. */
+/** A code never changes once it is out: programs of organizers and the website read it. */
 export const BATCH_ERROR = {
   AFTER_SALES: 'batch.after_sales',
   ALREADY_OPEN: 'batch.already_open',

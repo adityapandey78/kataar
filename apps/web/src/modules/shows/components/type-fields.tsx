@@ -1,15 +1,14 @@
 import { MAX_SUGGESTED_TYPE } from '@kataar/shared';
-import { Choice } from '@/common/components/controls';
+import { SearchableSelect } from '@/common/components/controls';
 import { Field } from '@/common/components/field';
 import {
-  choiceLabel,
+  findTypeOptions,
   SOMETHING_ELSE,
   type TypeChoice,
-  typesFor,
+  typeChoiceLabel,
 } from '@/modules/shows/helpers/type-choice';
 import type { TypeFieldsProps } from '@/modules/shows/types/components';
 
-/** What an event is: one of our types, or a word of the organizer's own. */
 export const TypeFields = ({
   form: { type, ownType },
   errors,
@@ -17,16 +16,16 @@ export const TypeFields = ({
   leaveField,
 }: TypeFieldsProps) => (
   <>
-    <Choice
+    <SearchableSelect
       label="What is it?"
       value={type}
-      shown={choiceLabel(type)}
+      valueText={typeChoiceLabel(type)}
       placeholder="Type a word: dandiya, trek"
-      search="Search"
-      nothing=""
+      searchLabel="Search"
+      emptyText=""
       hint="This decides where buyers find it."
       error={errors.type}
-      find={typesFor}
+      findOptions={findTypeOptions}
       onChange={(value) => change({ type: value as TypeChoice })}
     />
     {type === SOMETHING_ELSE && (

@@ -1,4 +1,3 @@
-/** What OpenAPI calls the kinds of a value. */
 export const JSON_TYPE = {
   STRING: 'string',
   INTEGER: 'integer',
@@ -8,5 +7,4 @@ export const JSON_TYPE = {
   NULL: 'null',
 } as const;
 
-/** Where a parameter stands. */
-export const PARAMETER_PLACE = { QUERY: 'query', PATH: 'path' } as const;
+export const PARAMETER_PLACE = { QUERY: 'query' } as const;

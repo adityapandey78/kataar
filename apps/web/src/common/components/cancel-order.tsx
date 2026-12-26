@@ -1,10 +1,10 @@
 import { Return } from '@/common/components/icons';
 import { ConfirmButton } from '@/common/components/text-button';
-import { cancelBody, cancelSays } from '@/common/helpers/order-words';
+import { cancelBody, cancelMessages } from '@/common/helpers/order-text';
 import { cancelOrder } from '@/common/services/sales';
 import type { CancellableOrder } from '@/common/types/helpers';
 
-/** For an order that was not paid through Kataar: sold at the box office, or free. `onDone` runs only once it is certain. */
+/** For an order that was not paid through Kataar. `onDone` runs only once it is certain. */
 export const CancelOrder = ({
   order,
   raised,
@@ -22,9 +22,9 @@ export const CancelOrder = ({
     title={`Cancel order ${order.reference}?`}
     body={cancelBody(order)}
     confirmLabel="Cancel the order"
-    keep="Keep it"
+    cancelLabel="Keep it"
     onConfirm={() => cancelOrder(order.id).then(onDone)}
-    says={cancelSays(order)}
+    messages={cancelMessages(order)}
   >
     Cancel order
   </ConfirmButton>

@@ -32,10 +32,7 @@ export const canReceivePayout = (
   now: Date,
 ): boolean => account.status === PAYOUT_ACCOUNT_STATUS.ACTIVE && !isCoolingDown(account, now);
 
-/**
- * What to pay for the events that are due. An event refunded after its payout owes money back, which the others make up
- * for. Null when too little is left: it waits for the next event.
- */
+/** An event refunded after its payout owes money back, which the others make up for. Null when too little is left: it waits for the next event. */
 export const calculatePayout = (
   shares: EventShare[],
 ): { amountMinor: number; lines: EventShare[] } | null => {

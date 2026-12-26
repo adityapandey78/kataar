@@ -19,7 +19,6 @@ import { categoryOfType } from './event-types.ts';
 const standsIn = ({ type, category }: EventKind, place: EventCategory) =>
   category === place || (type !== null && SECOND_CATEGORY[type] === place);
 
-/** People find it under Outdoor activities. */
 export const isOuting = (event: EventKind): boolean => standsIn(event, EVENT_CATEGORY.OUTDOORS);
 
 export const visitKindOf = (event: EventKind): VisitKind => {
@@ -41,7 +40,6 @@ export const levelsOf = (event: EventKind): readonly Level[] => {
 export const levelOf = (event: EventKind & Pick<Visit, 'level'>): Level | null =>
   levelsOf(event).find((level) => level === event.level) ?? null;
 
-/** For cards: only an outing says it there. */
 export const outingLevelOf = (event: EventKind & Pick<Visit, 'level'>): OutingLevel | null =>
   isOuting(event) ? (OUTING_LEVELS.find((level) => level === event.level) ?? null) : null;
 

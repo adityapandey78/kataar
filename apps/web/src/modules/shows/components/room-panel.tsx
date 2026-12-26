@@ -1,19 +1,18 @@
+import { CapacityBar } from '@/common/components/capacity-bar';
 import { Digits } from '@/common/components/digits';
-import { HouseLine } from '@/common/components/house-line';
 import { NothingYet, Panel } from '@/common/components/panel';
 import { formatCount } from '@/common/helpers/format';
 import type { RoomPanelProps } from '@/modules/shows/types/components';
 
-/** The people at the door. Before the opening it is how many have come, and after it how many still wait. */
 export const RoomPanel = ({ figures, opensAt, now }: RoomPanelProps) => {
   const { joined, waiting, letIn, choosing } = figures;
   // By the clock, so that it turns at the opening and not with the next answer
-  const open = opensAt === null || Date.parse(opensAt) <= now;
+  const isOpen = opensAt === null || Date.parse(opensAt) <= now;
   if (joined === 0) {
     return (
       <Panel title="Waiting room">
         <NothingYet title="Nobody has joined yet">
-          {!open && 'Buyers can join from now on, and all get a random place when sales open.'}
+          {!isOpen && 'Buyers can join from now on, and all get a random place when sales open.'}
         </NothingYet>
       </Panel>
     );
@@ -23,22 +22,21 @@ export const RoomPanel = ({ figures, opensAt, now }: RoomPanelProps) => {
       <div className="border-t border-line pt-6">
         <p className="flex flex-wrap items-end gap-x-4 gap-y-2">
           <span className="display text-[clamp(4rem,19vw,6.5rem)] !leading-[0.8]">
-            <Digits>{formatCount(open ? waiting : joined)}</Digits>
+            <Digits>{formatCount(isOpen ? waiting : joined)}</Digits>
           </span>
-          <span className="text-xl font-bold">{open ? 'waiting' : 'in the draw'}</span>
+          <span className="text-xl font-bold">{isOpen ? 'waiting' : 'in the draw'}</span>
         </p>
-        {/* Tall while they wait, pink while they choose, short once they have been in */}
-        <HouseLine
+        <CapacityBar
           show={{
             capacity: joined,
             sold: waiting,
             held: choosing,
             available: joined - waiting - choosing,
           }}
-          most={90}
+          maxStrokes={90}
           className="mt-6 mb-4 block h-9"
         />
-        {open ? (
+        {isOpen ? (
           <>
             <ul className="figures flex flex-wrap gap-x-7 gap-y-1 font-semibold">
               <li className={choosing > 0 ? 'text-rani' : ''}>

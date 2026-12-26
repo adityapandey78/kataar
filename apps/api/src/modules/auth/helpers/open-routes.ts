@@ -1,7 +1,6 @@
 import { isUUID } from 'class-validator';
 
 export const SEND_CODE_PATH = '/email-otp/send-verification-otp';
-/** What a one-time code may be asked for. */
 export const CODE_FOR_SIGN_IN = 'sign-in';
 export const CHANGE_PASSWORD_PATH = '/change-password';
 export const LEAVE_PATH = '/organization/leave';

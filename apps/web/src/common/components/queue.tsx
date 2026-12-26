@@ -1,7 +1,4 @@
-/**
- * The brand's one motif: a line of people, drawn as strokes, that shortens from the back. Everything that counts down
- * is drawn with it. Decorative, so the same value must also be written as text.
- */
+/** Decorative, so the same value must also be written as text. */
 export const Queue = ({
   total,
   left,

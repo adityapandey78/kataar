@@ -563,7 +563,7 @@ None of them promises a ticket or "no waiting". A quick search found 1, 2 and "W
 
 **The rest of the document** says "line" for people who wait in 2.4.2 (lines 317 to 351, nearly every row), 3.3 (553, 561), 3.7 (687, 688, 710, 711), section 5 (1170, 1171, 1175), section 7 (1332) and section 8 (1374). 2.3 and 2.4 need the pages of this plan. "In line with the stage" (997) is geometry and stays.
 
-**On the screens today** the same words stand in the code of `apps/web/src/modules`:
+**On the screens** the same words stood in the code of `apps/web/src/modules`. Done on 26 December 2026, here and in `docs/product-flows.md`:
 
 | Today | Then | Where |
 |---|---|---|

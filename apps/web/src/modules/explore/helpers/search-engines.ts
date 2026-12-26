@@ -11,132 +11,132 @@ import { CATEGORY_TEXTS } from '@/modules/explore/constants/category-texts';
 import { PRICE } from '@/modules/explore/constants/filters';
 import { exploreHref } from '@/modules/explore/helpers/address';
 import { NO_FILTERS } from '@/modules/explore/helpers/filters';
-import { titleParts, titleText } from '@/modules/explore/helpers/title';
+import { buildTitleParts, joinTitleParts } from '@/modules/explore/helpers/title';
 import type { Counts, Filters } from '@/modules/explore/types/explore';
 
-/** A list with less in it is no answer to a search. It still opens. */
-const FEWEST_FOR_ONE = 5;
-/** Whoever asks for comedy in Pune is glad about three. */
-const FEWEST_FOR_TWO = 3;
+/** "Pune". A list with fewer events is no answer to a search. It still opens. */
+const MIN_EVENTS_FOR_ONE_WORD = 5;
+/** "Comedy in Pune". Whoever asks for that is glad about three. */
+const MIN_EVENTS_FOR_TWO_WORDS = 3;
 
 /**
  * Whether search engines should know this list: "Pune", "Comedy" or "Comedy in Pune", and nothing finer, or they would have millions of lists of the same.
- * `total` is null when nobody could count: an outage must not take a list off every search engine.
+ * `eventCount` is null when nobody could count: an outage must not take a list off every search engine.
  */
-export const isForSearchEngines = (filters: Filters, total: number | null): boolean => {
+export const isForSearchEngines = (filters: Filters, eventCount: number | null): boolean => {
   const href = exploreHref(filters);
   if (href.includes('?')) {
     return false;
   }
-  const words = href.split('/').length - 2;
-  switch (words) {
+  const wordCount = href.split('/').length - 2;
+  switch (wordCount) {
     case 0:
       return true;
     case 1:
-      return total === null || total >= FEWEST_FOR_ONE;
+      return eventCount === null || eventCount >= MIN_EVENTS_FOR_ONE_WORD;
     case 2:
-      return total === null || total >= FEWEST_FOR_TWO;
+      return eventCount === null || eventCount >= MIN_EVENTS_FOR_TWO_WORDS;
     default:
       return false;
   }
 };
 
-/** The addresses of all lists for search engines, for our sitemap: every kind, every city, and every kind in every city. */
 export const listsForSearchEngines = (groups: OnSaleGroup[]): string[] => {
-  const lists = new Map<string, { filters: Filters; events: number }>();
-  for (const { city, category, type, events, outings } of groups) {
-    const second = type && SECOND_CATEGORY[type];
-    const kinds: Partial<Filters>[] = [
-      {},
-      { category },
-      ...(second ? [{ category: second }] : []),
-      ...(type ? [{ type }] : []),
-    ];
-    for (const place of city ? [null, city] : [null]) {
-      for (const kind of kinds) {
-        const filters = { ...NO_FILTERS, ...kind, city: place };
-        const href = exploreHref(filters);
-        lists.set(href, {
-          filters,
-          events: (lists.get(href)?.events ?? 0) + (isListOfOutings(kind) ? outings : events),
-        });
-      }
+  const lists = new Map<string, { filters: Filters; eventCount: number }>();
+  for (const group of groups) {
+    for (const filters of listFiltersOfGroup(group)) {
+      const href = exploreHref(filters);
+      const countBefore = lists.get(href)?.eventCount ?? 0;
+      const groupCount = isListOfOutings(filters) ? group.outings : group.events;
+      lists.set(href, { filters, eventCount: countBefore + groupCount });
     }
   }
-  return [
-    ROUTE.EXPLORE,
-    ...[...lists].flatMap(([href, { filters, events }]) =>
-      href !== ROUTE.EXPLORE && isForSearchEngines(filters, events) ? [href] : [],
-    ),
-  ];
+  const hrefs = [...lists]
+    .filter(([, { filters, eventCount }]) => isForSearchEngines(filters, eventCount))
+    .map(([href]) => href);
+  return [...new Set([ROUTE.EXPLORE, ...hrefs])];
 };
 
-/** What a search engine shows of it, and it cuts off the rest. " | Kataar" comes behind it. */
-const LONGEST_TITLE = 60 - ' | Kataar'.length;
+const listFiltersOfGroup = ({ city, category, type }: OnSaleGroup): Filters[] => {
+  const secondCategory = type && SECOND_CATEGORY[type];
+  const kinds: Partial<Filters>[] = [
+    {},
+    { category },
+    ...(secondCategory ? [{ category: secondCategory }] : []),
+    ...(type ? [{ type }] : []),
+  ];
+  const places = city ? [null, city] : [null];
+  return places.flatMap((place) => kinds.map((kind) => ({ ...NO_FILTERS, ...kind, city: place })));
+};
 
-/** What somebody would search for. The page itself says the same in fewer words. */
+/** A search engine cuts off the rest. " | Kataar" comes behind it. */
+const MAX_TITLE_LENGTH = 60 - ' | Kataar'.length;
+
 export const searchTitle = (
   filters: Filters,
   city: string | null,
   now: number,
-  byMonth = false,
+  isByMonth = false,
 ): string => {
-  const [title, more] = titleAndMore(filters, city, now, byMonth);
-  return title.length + more.length > LONGEST_TITLE ? title : title + more;
+  const { title, extra = '' } = buildSearchTitle(filters, city, now, isByMonth);
+  const wholeTitle = title + extra;
+  return wholeTitle.length > MAX_TITLE_LENGTH ? title : wholeTitle;
 };
 
-const titleAndMore = (
+const buildSearchTitle = (
   filters: Filters,
   city: string | null,
   now: number,
-  byMonth: boolean,
-): [title: string, more: string] => {
+  isByMonth: boolean,
+): { title: string; extra?: string } => {
   const { q, category, type, when, price } = filters;
   const inCity = city ? ` in ${city}` : '';
-  const title = titleText(titleParts(filters, city, now));
+  const pageTitle = joinTitleParts(buildTitleParts(filters, city, now));
   // Not the words: anybody can write a link, and in a chat they would stand under our name
   if (q) {
-    return [`Search${city ? inCity : ' across India'}`, ''];
+    return { title: city ? `Search${inCity}` : 'Search across India' };
   }
   if (price === PRICE.FREE && !category && !type && !when) {
-    return [`Free events${inCity}`, ': what you can go to'];
+    return { title: `Free events${inCity}`, extra: ': what you can go to' };
   }
-  if (byMonth && !when) {
-    return [`Festivals in ${city ?? 'India'} by month`, ''];
+  if (isByMonth && !when) {
+    return { title: `Festivals in ${city ?? 'India'} by month` };
   }
   if (category === EVENT_CATEGORY.OUTDOORS && !when) {
-    return [`Treks, camps and walks ${city ? `near ${city}` : 'across India'}`, ''];
+    return { title: `Treks, camps and walks ${city ? `near ${city}` : 'across India'}` };
   }
   if (when) {
-    return [title, category || type ? '' : ": what's on"];
+    return category || type ? { title: pageTitle } : { title: pageTitle, extra: ": what's on" };
   }
   if (category || type) {
-    return [title, ': dates and tickets'];
+    return { title: pageTitle, extra: ': dates and tickets' };
   }
-  return [city ? title : "What's on across India", ': events and tickets'];
+  return { title: city ? pageTitle : "What's on across India", extra: ': events and tickets' };
 };
 
-const NAMED = 3;
+const MAX_CATEGORIES_NAMED = 3;
 
-/** The two lines under it. They name only what there is. */
-export const searchText = (
+export const searchDescription = (
   { category, type }: Filters,
   city: string | null,
   counts: Counts | null,
 ): string => {
-  const inCity = city
-    ? ` ${isListOfOutings({ category, type }) ? 'near' : 'in'} ${city}`
-    : ' across India';
+  const cityPreposition = isListOfOutings({ category, type }) ? 'near' : 'in';
+  const place = city ? `${cityPreposition} ${city}` : 'across India';
   const kind = (type && TYPE_NAMES[type].many) ?? (category && CATEGORY_TEXTS[category].title);
   if (kind) {
-    return `${kind}${inCity}, soonest first. See dates, prices and what is left, and book on Kataar.`;
+    return `${kind} ${place}, soonest first. See dates, prices and what is left, and book on Kataar.`;
   }
+  return `${describeOffer(counts)} ${place}. See dates, prices and what is left, and book on Kataar.`;
+};
+
+const describeOffer = (counts: Counts | null): string => {
   const names = (counts?.categories ?? [])
-    .filter((count) => count.category !== EVENT_CATEGORY.OTHER)
-    .map((count) => CATEGORIES[count.category].many);
-  const what =
-    names.length > NAMED
-      ? `${[names[0], ...names.slice(1, NAMED).map((name) => name.toLowerCase())].join(', ')} and more`
-      : 'Concerts, comedy, workshops and more';
-  return `${what}${inCity}. See dates, prices and what is left, and book on Kataar.`;
+    .filter(({ category }) => category !== EVENT_CATEGORY.OTHER)
+    .map(({ category }) => CATEGORIES[category].many);
+  if (names.length <= MAX_CATEGORIES_NAMED) {
+    return 'Concerts, comedy, workshops and more';
+  }
+  const [first, ...others] = names.slice(0, MAX_CATEGORIES_NAMED);
+  return `${[first, ...others.map((name) => name.toLowerCase())].join(', ')} and more`;
 };

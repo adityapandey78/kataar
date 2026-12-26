@@ -9,7 +9,6 @@ export interface AuditEntry {
   actor: { type: AuditActorType; id: string | null; name: string | null };
   /** What it was done to. For a sale or a refund the order, named by its reference. */
   target: { type: string; id: string; name: string | null; orderId: string | null } | null;
-  /** What else is known, depending on the action. */
   metadata: Record<string, unknown>;
 }
 

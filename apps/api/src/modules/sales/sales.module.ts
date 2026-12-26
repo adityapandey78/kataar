@@ -13,7 +13,6 @@ import { ShowsService } from '@/modules/sales/services/shows.service.js';
 import { TillService } from '@/modules/sales/services/till.service.js';
 import { ShieldModule } from '@/modules/shield/shield.module.js';
 
-/** What an organizer reads about their shows, orders and money. It changes nothing. */
 @Module({
   imports: [DiscoverModule, ShieldModule],
   controllers: [ShowsController, OrdersController, ReportsController],

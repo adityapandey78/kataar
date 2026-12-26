@@ -1,30 +1,25 @@
 import type { EventPeople, Json } from '@kataar/shared';
 import { Open } from '@/common/components/icons';
 import { Poster } from '@/common/components/poster';
+import { Folded } from '@/modules/event/components/folded';
 
-/** A festival's bill is long, and the tickets come after it. */
-const FIRST = 6;
+const UNFOLDED_NAMES = 6;
 
-/** Who is on stage, in the order of the bill. */
 export const OnStage = ({ performers }: { performers: Json<EventPeople>['performers'] }) => {
   if (performers.length === 0) {
     return null;
   }
-  const rest = performers.slice(FIRST);
+  const rest = performers.slice(UNFOLDED_NAMES);
   return (
     <section aria-labelledby="on-stage" className="mt-14 max-w-[40rem]">
       <h2 id="on-stage" className="text-2xl font-bold tracking-[-0.02em]">
         On stage
       </h2>
-      <Bill performers={performers.slice(0, FIRST)} />
+      <Bill performers={performers.slice(0, UNFOLDED_NAMES)} />
       {rest.length > 0 && (
-        <details className="group mt-6">
-          <summary className="btn w-full list-none" data-size="small">
-            <span className="group-open:hidden">Show all {performers.length} names</span>
-            <span className="hidden group-open:inline">Show fewer names</span>
-          </summary>
+        <Folded showText={`Show all ${performers.length} names`} hideText="Show fewer names">
           <Bill performers={rest} />
-        </details>
+        </Folded>
       )}
     </section>
   );
@@ -44,7 +39,6 @@ const Bill = ({ performers }: { performers: Json<EventPeople>['performers'] }) =
   </ul>
 );
 
-/** Who pays for it. Small, and after everything a buyer came for. */
 export const SupportedBy = ({ sponsors }: { sponsors: Json<EventPeople>['sponsors'] }) => {
   if (sponsors.length === 0) {
     return null;
@@ -62,18 +56,7 @@ export const SupportedBy = ({ sponsors }: { sponsors: Json<EventPeople>['sponsor
             )}
             <div className="min-w-0 text-[0.9375rem] leading-snug break-words">
               {link ? (
-                <a
-                  href={link}
-                  target="_blank"
-                  rel="sponsored noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4"
-                >
-                  <span className="min-w-0">
-                    {name}
-                    <span className="sr-only"> (new tab)</span>
-                  </span>
-                  <Open className="size-4 shrink-0" />
-                </a>
+                <SponsorLink href={link} name={name} />
               ) : (
                 <p className="flex min-h-11 items-center font-semibold">{name}</p>
               )}
@@ -85,3 +68,18 @@ export const SupportedBy = ({ sponsors }: { sponsors: Json<EventPeople>['sponsor
     </section>
   );
 };
+
+const SponsorLink = ({ href, name }: { href: string; name: string }) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="sponsored noopener noreferrer"
+    className="inline-flex min-h-11 items-center gap-2 font-semibold underline underline-offset-4"
+  >
+    <span className="min-w-0">
+      {name}
+      <span className="sr-only"> (new tab)</span>
+    </span>
+    <Open className="size-4 shrink-0" />
+  </a>
+);

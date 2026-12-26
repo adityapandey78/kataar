@@ -18,11 +18,11 @@ belongs to them: the business tools, part 3 of Phase 4.
 - **The house line** is the chart for places, and `DayStrokes` (section 7) the one for days. The listing check (3.3) counts its points with the same strokes. No others. The house line is
   the `Queue` strokes, tall for sold, pink for being paid for, short for free. Counts always stand
   beside it as text. A house with more places than strokes is drawn in proportion. In the organizer app it stands up once, when it arrives.
-- **The line picture** (2.4.2) is made of the same strokes, for buyers who wait. It is no chart: each stroke is a person ahead of them.
+- **The queue picture** (2.4.2) is made of the same strokes, for buyers who wait. It is no chart: each stroke is a person ahead of them.
 - **The category drawing** is their third use: a sound level for music, a ridge for outdoors, above the list of one category on Explore. It moves into its shape once, the way that thing does. It means nothing and says nothing to a screen reader. Never beside a number, and never on an event, an order or in the waiting room.
 - **Words:** the interface says **event** on both sides, because it now covers workshops and matches too. Change "show" to "event" (the noun
   only) wherever a screen still says it. Addresses stay as they are: `/dashboard/shows`.
-- **Words for waiting:** the **waiting room** is the feature, the **line** the order in it, a **turn** the time to choose. Never queue, slot or admission.
+- **Words for waiting:** the **waiting room** is the feature, the **queue** the order in it, a **turn** the time to choose. Kataar means queue. Never line, slot or admission.
 - **No browser controls.** Every select, date, time and question uses the components of section 7.
 - **Times:** event times, and when sales open, in the venue's timezone (`formatDayTime`), everything else in the person's (`formatWhen`).
 - **An event is over** 12 hours after it ends (`SHOW_OVER_AFTER_HOURS` in `packages/shared`), or after it starts if nobody said when it ends. Events run late, and people still need
@@ -46,7 +46,7 @@ belongs to them: the business tools, part 3 of Phase 4.
   When somebody else signs in in another tab, or the session is over, the dashboard finds out as soon as it is looked at again, and shows nothing of the one before.
 - **A long list** goes on by itself twice, a little before its end is on screen. Then "Show more", so that the foot of the page can be reached. If the next page does not come, the reason stands above "Show more", the
   rows stay, and nothing asks again until somebody presses. How many are shown is read out, and after a press the keyboard goes on at the first new entry.
-- **When there is nothing,** the title says so, one sentence says what puts something here, and at most one button leads there. A line of 40 strokes shows why at a glance: all low for nothing yet,
+- **When there is nothing,** the title says so, one sentence says what puts something here, and at most one button leads there. A queue of 40 strokes shows why at a glance: all low for nothing yet,
   a gap in the middle for nothing that matches, all tall for nothing left to do, tall behind a rope for not yours to see. On the first visit to My tickets and in a store without events a blank ticket
   or a blank poster stands there instead.
 - **A poster** is a sheet of 4 to 5. The organizer's own picture is never cut, and nothing is printed over it: one of nearly this shape is the whole sheet, any other lies on the sheet that we draw for the event, and one that is too
@@ -121,8 +121,7 @@ choices are visible without scrolling at 390 x 844.
 | 4 | Organizer choice | "I run events". "Create events, watch the seats sell, and look after your orders." One button |
 | 5 | Last line, small | "New to selling tickets? See what Kataar does for organizers", to `/organizers` |
 
-Nothing else: no "Name your show", no posters that look like events to click, no demo store button. The two choices have equal weight. The
-existing doors (`landing/components/doors.tsx`) may become this page.
+Nothing else: no "Name your show", no posters that look like events to click, no demo store button. The two choices have equal weight.
 
 **Buttons**
 
@@ -271,7 +270,7 @@ does not exist. Every other way to write a list leads to its one address (`docs/
 | State | What is shown |
 |---|---|
 | Loading | On opening: heading, search, filters and the row with every category stand there at once, and eight blank sheets where the posters will be. Nothing can be pressed or typed until the events are there, because the page that brings them would lose it. After a filter: old results stay, dimmed, the count says "Looking", and no blank sheets |
-| Nothing matches | Why, and the way out: "Nothing for "raga" in Pune", "But 3 events in other cities.", "Look in every city". "Nothing under Food in Pune right now", with what else there is. "A quiet Wednesday in Pune", "See any day". When several things stand in the way: "Nothing with these filters", "Tap one to take it away.", and each with a cross. All of them in `apps/web/src/modules/explore/helpers/nothing.ts` |
+| Nothing matches | Why, and the way out: "Nothing for "raga" in Pune", "But 3 events in other cities.", "Look in every city". "Nothing under Food in Pune right now", with what else there is. "A quiet Wednesday in Pune", "See any day". When several things stand in the way: "Nothing with these filters", "Tap one to take it away.", and each with a cross. All of them in `apps/web/src/modules/explore/helpers/empty-result.ts` |
 | A city nobody knows | "What's on somewhere", "We do not know this city yet", "See every city". What the address says is not repeated in the title |
 | No events at all | "Nothing on sale right now", "An empty stage. New events show up here as organizers add them." |
 | Error | The message and "Try again" where the results were. Filters stay as set |
@@ -345,7 +344,7 @@ below it moves when a new moment comes:
 | Title | One line, small and bold |
 | Figure | One number or up to four words, as large as the column allows, always the same height |
 | Under it | What the figure counts |
-| Picture | The line picture, 2.4.2 |
+| Picture | The queue picture, 2.4.2 |
 | Words | What happens next, at most three sentences |
 | Button | Only when there is something to do. On a phone it stays at the bottom of the screen while the block is in view |
 
@@ -385,41 +384,41 @@ On a wide screen the poster stays at the right.
 
 **Question:** where do I stand, how long will it take, and what do I have to do? **Permission:** looking is open to all, joining needs sign-in.
 
-**The line picture.** One idea, carried through every step: you stand in a line, and the show is at the end of it. The strokes are the people ahead, smaller with the distance, and at the
-far end hangs the event's own poster, first the size of a stamp. You are the pink stroke in front. Each time the line in front of you halves, two strokes go and the poster grows
+**The queue picture.** One idea, carried through every step: you stand in a queue, and the show is at the end of it. The strokes are the people ahead, smaller with the distance, and at the
+far end hangs the event's own poster, first the size of a stamp. You are the pink stroke in front. Each time the queue in front of you halves, two strokes go and the poster grows
 by about a seventh, and for the last eight people every stroke is one person. When it is your turn nothing is left in between, and the poster fills the picture.
-It moves only when the line has moved, for about a second, and otherwise stands still.
+It moves only when the queue has moved, for about a second, and otherwise stands still.
 
 | Step | Title | Figure | Under it | Picture | Words | Button |
 |---|---|---|---|---|---|---|
 | `asking`, before the opening | as `outside`, without the button | | | | | |
-| `asking`, after it | Waiting room | One moment | Looking for your place | A line without you | None | None |
-| `outside`, before the opening | Sales open Fri 2 Jan, 12 noon | Countdown as in 2.4.1 | left to join the draw | A crowd in no order, smaller towards the poster, which stands behind them at a third of its size | Everyone who joins by then gets a random place in line. Coming first or refreshing gains nothing. | Join the waiting room |
-| `outside`, after it | Sales are open | Join the line | You go in when it is your turn | A line without you | You start at the end, and when it is your turn you have 10 minutes to choose. Joined on another device already? Join here too: it is the same place. | Join the line |
-| `outside`, sold out | Every ticket is taken right now | Sold out | Tickets can still come back | A line without you, the poster in grey | They come back when someone does not pay, and go to whoever is next in line. If you join, you start at the end. | Join the line |
-| `lobby` | You are in the draw | Countdown | Sales open Fri 2 Jan, 12 noon | You walk into the crowd | Then everyone here gets a random place in line, and this page shows yours. You can close it and come back, on another device too: your account stays in the draw. | None |
-| `drawing` | Sales are open | Drawing places | This takes a moment | The crowd forms a line, and you are in it | Everyone who was here by the opening gets a random place in line. | None |
-| `line` | You are number 48,210 | 31,400 | ahead of you, and at the far end "About 12 minutes" | The line, as long as it is | When it is your turn, this page lets you in by itself, and you have 10 minutes to choose. You can look at something else: the name of this tab tells you when, and your turn waits for you. Tickets keep selling meanwhile. | None |
+| `asking`, after it | Waiting room | One moment | Looking for your place | A queue without you | None | None |
+| `outside`, before the opening | Sales open Fri 2 Jan, 12 noon | Countdown as in 2.4.1 | left to join the draw | A crowd in no order, smaller towards the poster, which stands behind them at a third of its size | Everyone who joins by then gets a random place in the queue. Coming first or refreshing gains nothing. | Join the waiting room |
+| `outside`, after it | Sales are open | Join the queue | You go in when it is your turn | A queue without you | You start at the end, and when it is your turn you have 10 minutes to choose. Joined on another device already? Join here too: it is the same place. | Join the queue |
+| `outside`, sold out | Every ticket is taken right now | Sold out | Tickets can still come back | A queue without you, the poster in grey | They come back when someone does not pay, and go to whoever is next in the queue. If you join, you start at the end. | Join the queue |
+| `lobby` | You are in the draw | Countdown | Sales open Fri 2 Jan, 12 noon | You walk into the crowd | Then everyone here gets a random place in the queue, and this page shows yours. You can close it and come back, on another device too: your account stays in the draw. | None |
+| `drawing` | Sales are open | Drawing places | This takes a moment | The crowd forms a queue, and you are in it | Everyone who was here by the opening gets a random place in the queue. | None |
+| `line` | You are number 48,210 | 31,400 | ahead of you, and at the far end "About 12 minutes" | The queue, as long as it is | When it is your turn, this page lets you in by itself, and you have 10 minutes to choose. You can look at something else: the name of this tab tells you when, and your turn waits for you. Tickets keep selling meanwhile. | None |
 | `line`, nobody ahead | same | You are next | About a minute | You and the poster | same | None |
 | `called` | Your wait is over | Your turn | You are being let in | same | If this takes a moment, everyone inside is still choosing. You are among the next to go in. | None |
 | `inside` | It is your turn | 9:58, pink in the last minute | to choose | The poster fills it | One order, of up to {maxTicketsPerHold} tickets. Once they are held, you get separate time to pay. | In the bar, see below |
 | `inside`, all taken | same | same | same | The poster in grey | Every place is taken right now. When someone does not pay, their places come back here by themselves. | None |
-| `over` | Thank you for waiting | Your turn is over | Want more tickets? Join again | You walk out of the line | A turn ends after 10 minutes, or once you have bought. If you join again, you start at the end of the line. What you bought is in My tickets. | Join again |
-| `over`, with tickets | You have your tickets | You are going | Want more tickets? Join again | The poster fills it | Stalls B4, B5. If you join again, you start at the end of the line. | Show ticket, Join again |
+| `over` | Thank you for waiting | Your turn is over | Want more tickets? Join again | You walk out of the queue | A turn ends after 10 minutes, or once you have bought. If you join again, you start at the end of the queue. What you bought is in My tickets. | Join again |
+| `over`, with tickets | You have your tickets | You are going | Want more tickets? Join again | The poster fills it | Stalls B4, B5. If you join again, you start at the end of the queue. | Show ticket, Join again |
 | any, with the most tickets for one person | You have your tickets | You are going | No need to wait again | The poster fills it | You have 4 tickets for this event, the most for one person. Your entry codes are in My tickets. | My tickets |
-| `sold_out` | Every ticket is taken right now | Sold out | You stay number 48,210 | The line as long as it was, the poster in grey | Tickets come back when someone does not pay. The line then moves on, and this page moves with it. | None |
+| `sold_out` | Every ticket is taken right now | Sold out | You stay number 48,210 | The queue as long as it was, the poster in grey | Tickets come back when someone does not pay. The queue then moves on, and this page moves with it. | None |
 
 - **Signed out:** the button is "Sign in to join" and leads back here. Before the opening the words end with "Sign in to join: it is one place for each account."
 - **How long:** "Working out the wait" until there is something to guess from, then "About a minute", "About 12 minutes", and "More than an hour" above 60. It is always called about.
 - **The room does not answer:** the words become "The waiting room does not answer at the moment. This page keeps trying by itself. If you have joined, your place is kept." The rest stays.
 - **Joining fails:** the message stands between words and button. The button can be pressed again. Whoever already has the most tickets for one person hears it here, once sales are open, and not after the wait.
-- **Too many windows of one account ask at once:** the button stays busy and the page asks again after 10 seconds by itself. A place in the line is never lost over it.
+- **Too many windows of one account ask at once:** the button stays busy and the page asks again after 10 seconds by itself. A place in the queue is never lost over it.
 - **Until their turn** the heading below is "Places and prices", with "Have a look around while you wait. Which places are free shows when it is your turn." A section says how many places it
   has in all, never how many are left. The map shows none as taken, leaves "Taken" out of its legend, and answers a tap with "Choose when it is your turn". No "Updates live" mark.
 - **The bar.** From the first moment of a turn it stays at the bottom, over the seat sheet too: the time left with its strokes, and "Choose your place", which becomes "Hold 2 tickets". In the last
   minute the time turns pink and says "Last minute to choose".
 - **When the turn ends** an open seat sheet closes and what was chosen is let go. Nothing had been held.
-- **Screen readers** hear each step once ("You are number 48,210 in line"), the turn and its last minute at once, and never the counting.
+- **Screen readers** hear each step once ("You are number 48,210 in the queue"), the turn and its last minute at once, and never the counting.
 
 #### 2.4.3 While the event page loads
 
@@ -663,7 +662,7 @@ Escape is "Cancel": nothing is changed, what was typed stays, and the keyboard i
 **Phone:** 1, 2, 2a, 2b, 3, 6, 6a, 4, 5, 7, 8. **Wide:** 2, 2a, 2b, 3, 6, 6a, 4 left; 5, 7, 8 right.
 
 **Opening.** Time left is given to the minute: "In 9 days" from two days up, then "In 5 hours and 12 minutes", "In 12 minutes", "In less than a minute", "Opening now". Then one sentence: "The waiting
-room is on. Everyone who joins before then gets a random place in line." or "There is no waiting room. Once sales open, everyone chooses at the same time." Both end with "Until then, only the box
+room is on. Everyone who joins before then gets a random place in the queue." or "There is no waiting room. Once sales open, everyone chooses at the same time." Both end with "Until then, only the box
 office can sell."
 
 - "Change" opens day, time and the waiting room switch in place, as About does, with "Save" and "Cancel". What is wrong is said at once, with the messages of 3.7, and keeps "Save" off. Switching the
@@ -671,7 +670,7 @@ office can sell."
 - "Open sales now" asks with the modal of section 7. Afterwards the block goes and the label turns to On sale.
 - Once sales have opened, neither the time nor the waiting room can be changed. Sales can be closed.
 
-**Waiting room.** `RoomFigures`, asked for every 3 seconds, since a line moves faster than sales. Counted in people.
+**Waiting room.** `RoomFigures`, asked for every 3 seconds, since a queue moves faster than sales. Counted in people.
 
 | When | Large | Line | Under it |
 |---|---|---|---|
@@ -833,8 +832,8 @@ New venue form:
    "Opening time", with "In the venue's local time. Buyers see a countdown until then."
 6. **"When do online sales end?"**, three choices side by side: "When it starts" (the default for one date), "When it ends" (the default for several days) and "At a set time". The last opens "Last day of sales"
    and "Sales end at". Messages: "Choose the day sales end.", "Choose the time sales end.", "Sales have to end after they open.", "Sales have to end by the time the event ends."
-7. **Switch "Waiting room"**, off at first. "For a rush. Buyers stand in line and are let in a few at a time, each with 10 minutes to choose." Switched on with a set time, also: "Everyone who joins
-   before sales open gets a random place, so nobody has to be the fastest." Without one: "Without a set opening time the line is in order of arrival. Set a time to give everyone the same chance."
+7. **Switch "Waiting room"**, off at first. "For a rush. Buyers queue and are let in a few at a time, each with 10 minutes to choose." Switched on with a set time, also: "Everyone who joins
+   before sales open gets a random place, so nobody has to be the fastest." Without one: "Without a set opening time the queue is in order of arrival. Set a time to give everyone the same chance."
 
 5, 6 and 7 are here and not under Details, because they are about selling, and because the venue and its timezone are known by now.
 
@@ -856,8 +855,8 @@ The rupee amount becomes paise by reading the text, never by multiplying a decim
 
 1. The event as buyers will see it: poster, name, category, date, time, venue, city, about, who is on stage and who supports it.
 2. Tickets: name, sections, places, price, and below it "Buyers pay ₹517.18". Then "{places} places. {amount} if every ticket sells, before Kataar's fee.", of a series "12 dates with 30 places each." and the amount of all of them, and "Up to 10 tickets in one order and 10 per person. Buyers have 8 minutes to pay."
-3. Opening: "Sales open Fri 2 Jan, 12 noon" or "Sales open as soon as it is on sale". Then "With a waiting room. Everyone who joins before then gets a random place in line.", "With a waiting room.
-   Buyers stand in line in the order they come." or "No waiting room. Everyone can choose at the same time."
+3. Opening: "Sales open Fri 2 Jan, 12 noon" or "Sales open as soon as it is on sale". Then "With a waiting room. Everyone who joins before then gets a random place in the queue.", "With a waiting room.
+   Buyers queue in the order they come." or "No waiting room. Everyone can choose at the same time."
 4. "Change" beside each part, back to its step.
 5. The listing check, as on the event's page (block 3a of 3.3). Its buttons lead back to the step. The venue opens in a new tab, so nothing typed is lost, and its address is here as soon as they are back.
 6. Two buttons: **"Put on sale"** (raised, asks with the modal of section 7) and "Save as draft".
@@ -1393,12 +1392,12 @@ The UI agent decides how they move. Each must work with reduced motion and be an
 | Money | Pointing at or focusing a line of the receipt explains it in one sentence | Nobody should have to ask what was taken |
 | Event page | The countdown reaches zero and the page unlocks in place, with the block above the seats as tall as before | People have their finger over the seats at this moment |
 | Waiting room | Joining: a pink stroke walks into the crowd | "I am in" has to be seen, not only read |
-| Waiting room | The draw: the crowd forms a line, once, in about a second | It shows that chance gave the places, and not speed |
-| Waiting room | The poster at the end of the line grows when the line moves. In between nothing moves | It is looked at for 40 minutes: calm, and light on the battery |
+| Waiting room | The draw: the crowd forms a queue, once, in about a second | It shows that chance gave the places, and not speed |
+| Waiting room | The poster at the end of the queue grows when the queue moves. In between nothing moves | It is looked at for 40 minutes: calm, and light on the battery |
 | Waiting room | The turn: the poster fills the picture, and the time takes the place of the number | The show has been reached. Nothing else has to say so |
 | Waiting room | After pressing "Join" the keyboard goes to the title of the new step, since the button is gone. At every other step it stays where it is | Someone reading the map must not be pulled away |
 | Waiting room | The tab's name says when it is their turn | They are in another tab by then |
-| One event | The people at the door count in place, and the line turns from "in the draw" to "waiting" at the opening | The organizer watches this minute |
+| One event | The people at the door count in place, and the queue turns from "in the draw" to "waiting" at the opening | The organizer watches this minute |
 | Explore | A filter change keeps the old results, dimmed, until the new ones are there. The count is announced | The page must not jump or flash |
 | Explore | A card's poster becomes the event page's poster | It is the same object, and Back returns to the same place in the list |
 | Create event | The poster takes the name and category as they are typed | The first sign that this is a real event |
@@ -1506,11 +1505,11 @@ Shared components in `apps/web/src/common/components`, used by both sides. Lists
   confirming it stays open and busy until the answer, and shows an error inside. Focus returns to what opened it, or to the page if that is gone. On a phone it is a
   sheet from below. `ConfirmButton` is the button that opens it. Never two at once, and never for something that can be undone.
 
-**Added for the business tools.** Everything else there is `Panel`, `Rows`, `Row`, `Field`, `Select`, `Tabs`, `Notice`, `ConfirmButton`, `CopyButton`, `LongList`, `Waiting` and `Amount`.
+**Added for the business tools.** Everything else there is `Panel`, `Rows`, `Row`, `Field`, `Select`, `Tabs`, `Notice`, `ConfirmButton`, `CopyButton`, `LongList`, `LoadingOrError` and `Amount`.
 
-- **PaperSlip:** the paper of `ReceiptPaper` with its lines, total and note passed in. `ReceiptPaper` has its four lines built in, and a payout has one per event. `ReceiptPaper` then uses it, so
+- **PaperSlip:** the paper of `SalesReceipt` with its lines, total and note passed in. `SalesReceipt` has its four lines built in, and a payout has one per event. `SalesReceipt` then uses it, so
   there is still one paper.
-- **DayStrokes:** a stroke per day or week, as tall as its tickets, the chosen one in ink and the rest quiet. `HouseLine` counts places in one house and has only three heights. A native
+- **DayStrokes:** a stroke per day or week, as tall as its tickets, the chosen one in ink and the rest quiet. `CapacityBar` counts places in one house and has only three heights. A native
   range input lies over the strokes, so finger, mouse, arrow keys and screen reader all work, and it speaks the day's sentence. A day without sales keeps a dot, so gaps show.
 - **SecretOnce:** the secret in full, wrapped and selectable, "Copy", and "I have saved it", which puts it away. Used by API keys and webhooks. `CopyButton` alone does not say that this is the only
   chance. The secret is never put in the address or in storage.
@@ -1567,7 +1566,7 @@ Search fields keep their own clear cross, not the browser's. The seat sheet on t
 | Team: Cancel invitation | Cancel this invitation? | The link sent to {email} stops working. | Cancel invitation (danger) | Keep it |
 | Settings, organization: Leave | Leave {organization}? | You lose access at once. Only its owner or an admin can invite you back. | Leave (danger) | Stay |
 | Settings, security: Remove passkey | Remove {passkey name}? | You can no longer sign in with it. A code by email still works. Delete it on your device too, or it is still offered there. | Remove (danger) | Keep |
-| Checkout: Let these tickets go | Let these tickets go? | They go back on sale at once, and someone else may take them. After a waiting room also: If your turn is over by then, you start at the end of the line again. | Let them go (danger) | Keep them |
+| Checkout: Let these tickets go | Let these tickets go? | They go back on sale at once, and someone else may take them. After a waiting room also: If your turn is over by then, you start at the end of the queue again. | Let them go (danger) | Keep them |
 | Invitation: Decline | Decline this invitation? | You do not join {organization}. To join later, you need a new invitation. | Decline (danger) | Keep it |
 | Payouts: Change bank account | Send payouts to the account ending {last 4 typed}? | Every owner gets an email about this, and no payout leaves for 24 hours. | Change account | Keep the old one |
 | API keys: Revoke | Revoke {name}? | Whatever uses this key stops working within a few seconds. This cannot be undone. | Revoke (danger) | Keep |
@@ -1589,7 +1588,7 @@ No question for: sending a test or a delivery again, turning a webhook on, signi
 - "Undo" only where the API can put back what was there: a changed role, a map, a removed section, one price for all. It never holds the request back.
 - Money and lost seats are always said on the page too. A typing mistake is said at its field and gets no slip.
 - No slip while the payment window or an entry code is open.
-- The words of each module are in its `helpers/says.ts`.
+- The words of each module are in its `helpers/<module>-messages.ts`.
 
 **Explanations.** A button that is only a picture shows its name to a mouse that rests on it and to the keyboard. A word that needs a sentence has a question mark in a solid circle beside it that is pressed, so it works with a finger: a passkey, a payout, being paid
 for, Kataar's fee, GST on the fee. Both have an arrow that ends at the picture itself, also when the edge of the screen pushes the box aside. A finger never sees the names, so nothing is said only there.
@@ -1609,7 +1608,7 @@ for, Kataar's fee, GST on the fee. Both have an arrow that ends at the picture i
 **P0 that nobody asked for,** because the flow breaks without it: changing a draft (a typo would otherwise be permanent), "Few left" and "Sold out" in Explore, the "Yours"
 row in Explore, "Back to Explore" with its filters, "Change" links on Review.
 
-**Opening and waiting room,** part 2 of Phase 5: 2.4, 3.3 and 3.7. How the line works is in `docs/decisions/phase-5.md`.
+**Opening and waiting room,** part 2 of Phase 5: 2.4, 3.3 and 3.7. How the queue works is in `docs/decisions/phase-5.md`.
 
 **Business tools,** part 3 of Phase 4, in this order: Payouts (3.8), Sales report (3.9), Developers (3.10, 3.11), Activity (3.12).
 

@@ -20,17 +20,15 @@ const PAGES: { href: string; name: string; needs?: Permission }[] = [
 export const SettingsLayout = ({ children }: { children: ReactNode }) => {
   const { can } = useAccount();
   const pathname = usePathname();
+  const tabs = PAGES.filter(({ needs }) => !needs || can(needs)).map(({ href, name }) => ({
+    href,
+    name,
+    current: pathname === href || pathname.startsWith(`${href}/webhooks/`),
+  }));
   return (
     <Page>
       <PageTitle>Settings</PageTitle>
-      <Tabs
-        label="Settings"
-        tabs={PAGES.filter(({ needs }) => !needs || can(needs)).map(({ href, name }) => ({
-          href,
-          name,
-          current: pathname === href || pathname.startsWith(`${href}/webhooks/`),
-        }))}
-      />
+      <Tabs label="Settings" tabs={tabs} />
       <div className="mt-10 grid max-w-[48rem] gap-14 lg:mt-14">{children}</div>
     </Page>
   );

@@ -21,10 +21,7 @@ export class ProgramFailed extends Error {
   }
 }
 
-/**
- * Runs a program with these arguments and gives what it says. Never through a shell, behind everything else that the machine does,
- * and without our settings, which hold secrets.
- */
+/** Never through a shell, behind everything else that the machine does, and without our settings, which hold secrets. */
 export const runProgram = async (
   path: string,
   args: string[],
@@ -78,7 +75,6 @@ export const runProgram = async (
   }
 };
 
-/** What a process holds in memory, in MB. 0 once it is gone. */
 const memoryOf = async (pid: number | undefined): Promise<number> => {
   try {
     if (process.platform === 'linux') {

@@ -24,7 +24,6 @@ import type { TypedWords } from '@/modules/discover/types/repositories.js';
 /** More than this nobody reads while typing, and a phone has no room for it. */
 const MAX_SUGGESTIONS = 9;
 
-/** What somebody may mean who is still typing: a kind of event, a city, an event, somebody on stage or an organizer. */
 @Injectable()
 export class SuggestionsService {
   constructor(
@@ -35,7 +34,7 @@ export class SuggestionsService {
     private readonly storage: MediaStorage,
   ) {}
 
-  /** `chosenCity`: the one that the page is about. One that is typed counts before it. */
+  /** A city that is typed counts before `chosenCity`. */
   async suggest(q: string, chosenCity: string | undefined): Promise<Suggestions> {
     const typed = readTypedWords(q, chosenCity);
     const { words, otherWords, city } = typed;
@@ -51,7 +50,6 @@ export class SuggestionsService {
         ? await this.responseCache.getOrLoad({ suggest: words, city }, () => this.findByName(typed))
         : { events: [], performers: [], stores: [] };
 
-    // The last ones give way when there is too much
     const roomForPerformers = MAX_SUGGESTIONS - kinds.length - cities.length - named.events.length;
     const performers = named.performers.slice(0, roomForPerformers);
     const stores = named.stores.slice(0, roomForPerformers - performers.length);

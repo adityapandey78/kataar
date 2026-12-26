@@ -13,12 +13,9 @@ import { allocateAcrossBuckets } from '@/modules/inventory/domain/ga-buckets.js'
 import { isSeatFree } from '@/modules/inventory/domain/hold-lifecycle.js';
 import type { BucketAllocation, GeneralAdmissionLine } from '@/modules/inventory/types/domain.js';
 
-// Finding and locking what a new hold wants: seats first, in id order, then the sections in id order, and each section's buckets in id order.
+// Seats are locked first, in id order, then the sections in id order, and each section's buckets in id order.
 
-/**
- * Locks the requested seats in seat-id order, skipping any another buyer has locked right now, and checks each is free.
- * Throws `hold.unknown_seat` (422) for seats that are not part of the event and `hold.seats_unavailable` (409) for taken ones.
- */
+/** Skips the seats that another buyer has locked right now. */
 export const lockFreeSeats = async (tx: Tx, eventId: string, seatIds: string[], now: Date) => {
   if (seatIds.length === 0) {
     return [];
@@ -80,7 +77,6 @@ const assertSeatsBelongToEvent = async (
   }
 };
 
-/** The price of each general admission line. Throws `hold.unknown_section` for a section that is not general admission in this event. */
 export const gaPriceLines = async (tx: Tx, eventId: string, lines: GeneralAdmissionLine[]) => {
   if (lines.length === 0) {
     return [];

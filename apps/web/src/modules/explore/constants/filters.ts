@@ -1,6 +1,5 @@
 import { type ValueOf, valuesOf } from '@kataar/shared';
 
-/** Days with a name of their own, as the address says them. */
 export const NAMED_DAY = {
   TODAY: 'today',
   TOMORROW: 'tomorrow',
@@ -20,3 +19,5 @@ export const PRICE = {
 } as const;
 export type Price = ValueOf<typeof PRICE>;
 export const PRICES = valuesOf(PRICE);
+
+export const EVENTS_PER_DAY = 6;

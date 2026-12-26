@@ -19,7 +19,6 @@ export interface TicketTypeSpec {
 export interface EventSettings {
   holdTtlSeconds: number;
   maxTicketsPerHold: number;
-  /** Null: no limit. */
   maxTicketsPerPerson: number | null;
 }
 
@@ -45,7 +44,6 @@ export interface EventTimes {
 
 export type EventEnd = Pick<EventTimes, 'endsAt' | 'startsAt'> & { endIsGuess: boolean };
 
-/** When online sales run. */
 export interface SalesTimes {
   opensAt: Date;
   endsAt: Date;
@@ -109,7 +107,6 @@ export type MovableEvent = Pick<EventTimes, 'startsAt'> & {
   isPass: boolean;
 };
 
-/** What an event may have or not. */
 export interface VersionedDetails extends Pick<EventSetup, 'sectionLimits' | 'video'> {
   people: EventPeople;
   visit: Visit;

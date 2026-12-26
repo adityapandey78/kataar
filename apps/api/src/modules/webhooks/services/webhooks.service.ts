@@ -30,10 +30,8 @@ import { assertCan } from '@/modules/auth/helpers/permissions.js';
 import type { CreateWebhookDto, UpdateWebhookDto } from '@/modules/webhooks/dto/webhook.dto.js';
 import type { Endpoint } from '@/modules/webhooks/types/services.js';
 
-/** What a 404 calls it. */
 const WEBHOOK_ADDRESS = 'Webhook address';
 
-/** The addresses an organization's software listens on. */
 @Injectable()
 export class WebhooksService {
   constructor(

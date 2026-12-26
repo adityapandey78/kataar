@@ -14,7 +14,7 @@ import {
 import { AuditService } from '@/common/audit/audit.service.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { MAIL_KIND, type OwnersMailKind } from '@/common/constants/mails.js';
-import { stillSelling } from '@/common/db/event-times.js';
+import { salesNotEnded } from '@/common/db/event-times.js';
 import { events, venues } from '@/common/db/schema/index.js';
 import { TenantDb } from '@/common/db/tenant-db.service.js';
 import { ConflictError } from '@/common/errors/domain-error.js';
@@ -48,7 +48,7 @@ export class ModerationService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  /** When in doubt. The event keeps its page and its sales. */
+  /** The event keeps its page and its sales. */
   async takeOffExplore(eventId: string, reason: string): Promise<void> {
     await this.applyToSeries(eventId, async (tx, event) => {
       if (event.takenOffBecause === reason) {
@@ -98,7 +98,7 @@ export class ModerationService {
     await this.refreshRooms(eventsOfSeries);
   }
 
-  /** Everything is in order after all. Sales are as they were before: an organizer who had closed them finds them closed. */
+  /** Sales are as they were before: an organizer who had closed them finds them closed. */
   async liftStop(eventId: string): Promise<void> {
     const eventsOfSeries = await this.applyToSeries(eventId, async (tx, event) => {
       if (event.statusBeforeStop === null) {
@@ -116,7 +116,6 @@ export class ModerationService {
     await this.refreshRooms(eventsOfSeries);
   }
 
-  /** The drawn poster again. */
   async takeDownPoster(eventId: string): Promise<void> {
     await this.applyToEvent(eventId, async (tx, { orgId, posterId }) => {
       if (posterId !== null) {
@@ -125,7 +124,7 @@ export class ModerationService {
     });
   }
 
-  /** The same for the picture of somebody on stage, or of a sponsor. `nameOrId`: of the entry, since letters of another script can look the same. */
+  /** `nameOrId`: of the entry, since letters of another script can look the same. */
   async takeDownPersonPicture(eventId: string, nameOrId: string): Promise<void> {
     await this.applyToEvent(eventId, async (tx, { orgId }) => {
       const people = await this.people.findWithPicture(tx, eventId);
@@ -142,7 +141,7 @@ export class ModerationService {
     });
   }
 
-  /** The same for its video. Greetings of performers are taken down one by one (`GreetingsService.takeDown`). */
+  /** Greetings of performers are taken down one by one (`GreetingsService.takeDown`). */
   async takeDownVideo(eventId: string): Promise<void> {
     await this.applyToEvent(eventId, async (tx, { orgId, videoId }) => {
       if (videoId === null) {
@@ -159,7 +158,6 @@ export class ModerationService {
     });
   }
 
-  /** To another type, and so to another category. */
   async changeType(eventId: string, type: EventType): Promise<void> {
     await this.applyToSeries(eventId, async (tx, event) => {
       if (event.type === type) {
@@ -205,7 +203,7 @@ export class ModerationService {
       .where(
         or(
           eq(events.id, event.id),
-          and(isNotNull(events.pickedAt), stillSelling(this.clock.now())),
+          and(isNotNull(events.pickedAt), salesNotEnded(this.clock.now())),
         ),
       );
     const city = normalizeCity(eventAndPicked.find(({ id }) => id === event.id)?.city);
@@ -221,7 +219,6 @@ export class ModerationService {
     }
   }
 
-  /** For what everything with a picture or video loses at once: then the event that was named is enough. */
   private async applyToEvent(
     eventId: string,
     act: (tx: Tx, event: EventRow) => Promise<void>,
@@ -359,7 +356,6 @@ const lockEvents = async (tx: Tx, eventId: string, seriesId: string | null) => {
     .for('update');
 };
 
-/** One name for a city that is written in several ways. */
 const normalizeCity = (city: string | null | undefined): string =>
   cityNamed(city ?? '')?.name ?? (city ?? '').toLowerCase();
 

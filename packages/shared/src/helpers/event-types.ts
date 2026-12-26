@@ -14,6 +14,5 @@ const CATEGORY_OF = new Map(
 
 export const categoryOfType = (type: EventType): EventCategory => CATEGORY_OF.get(type)!;
 
-/** The types that show in this category without being of it. */
 export const alsoShownIn = (category: EventCategory): EventType[] =>
   EVENT_TYPES.filter((type) => SECOND_CATEGORY[type] === category);

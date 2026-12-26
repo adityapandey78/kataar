@@ -1,22 +1,69 @@
 'use client';
 import { useId, useState } from 'react';
+import { MINUTE_MS } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
-import { Panel } from '@/common/components/panel';
 import { ConfirmButton } from '@/common/components/text-button';
-import { NOTICE_TONE } from '@/common/constants/looks';
 import { formatDateTime, formatDayTime, plural } from '@/common/helpers/format';
 import { wallClock } from '@/common/helpers/wall-clock';
 import { useAction } from '@/common/hooks/use-action';
-import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
-import { OpeningTime, RoomSwitch } from '@/modules/shows/components/opening-fields';
-import { isEmpty, openingErrors, openingOf } from '@/modules/shows/helpers/event-form';
-import { roomOffNotice } from '@/modules/shows/helpers/notices';
-import { openingChanged, salesOpened } from '@/modules/shows/helpers/says';
-import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-import type { OpeningForm, OpeningPanelProps } from '@/modules/shows/types/components';
+import { EditablePanel } from '@/modules/shows/components/editable-panel';
+import { InlineForm } from '@/modules/shows/components/inline-form';
+import { OpeningTime, WaitingRoomSwitch } from '@/modules/shows/components/opening-fields';
+import { hasNoErrors } from '@/modules/shows/helpers/field-errors';
+import { toIso } from '@/modules/shows/helpers/form-times';
+import { waitingRoomOffNotice } from '@/modules/shows/helpers/notices';
+import { getOpeningMoment, validateOpening } from '@/modules/shows/helpers/opening-form';
+import { openingChanged, salesOpened } from '@/modules/shows/helpers/show-messages';
+import type {
+  OpeningForm,
+  OpeningPanelProps,
+  OpenInlineForm,
+} from '@/modules/shows/types/components';
 
-/** When the sales of a published event open by themselves. Everything about it can be changed until they have. */
-export const OpeningPanel = ({
+export const OpeningPanel = (props: OpeningPanelProps) => {
+  const { opensAt, timezone, waitingRoom, now, mayChange } = props;
+  return (
+    <EditablePanel
+      title="Opening"
+      what="when sales open"
+      mayChange={mayChange}
+      renderForm={(inlineForm) => <ChangeOpeningForm {...props} {...inlineForm} />}
+    >
+      <div className="border-t border-line pt-5">
+        <p className="display text-[clamp(2.5rem,11vw,4.5rem)]">
+          {formatDateTime(opensAt, timezone)}
+        </p>
+        <p className="figures mt-3 text-lg font-bold">
+          {timeUntilOpening(Date.parse(opensAt) - now)}
+        </p>
+        <p className="mt-1 max-w-xl text-mute">
+          {waitingRoom
+            ? 'The waiting room is on. Everyone who joins before then gets a random place in the queue.'
+            : 'There is no waiting room. Once sales open, everyone chooses at the same time.'}{' '}
+          Until then, only the box office can sell.
+        </p>
+        {mayChange && <OpenSalesNow {...props} />}
+      </div>
+    </EditablePanel>
+  );
+};
+
+const OpenSalesNow = ({ name, opensAt, timezone, waitingRoom, onSave }: OpeningPanelProps) => (
+  <div className="mt-3">
+    <ConfirmButton
+      title="Open sales now?"
+      body={`Buyers were told ${formatDayTime(opensAt, timezone)}, and whoever comes then finds sales open already.${waitingRoom ? ' Those in the waiting room get their places at once.' : ''} This cannot be undone.`}
+      confirmLabel="Open sales"
+      cancelLabel="Keep the time"
+      onConfirm={() => onSave({ salesOpenAt: null, waitingRoom })}
+      messages={salesOpened(name)}
+    >
+      Open sales now
+    </ConfirmButton>
+  </div>
+);
+
+const ChangeOpeningForm = ({
   name,
   opensAt,
   startsAt,
@@ -24,123 +71,73 @@ export const OpeningPanel = ({
   waitingRoom,
   joined,
   now,
-  mayChange,
   hourCycle,
   onSave,
-}: OpeningPanelProps) => {
+  formRef,
+  closeForm,
+}: OpeningPanelProps & OpenInlineForm) => {
   const roomOffId = useId();
-  // Null while nobody is changing it
-  const [form, setForm] = useState<OpeningForm | null>(null);
-  const { busy, error, run, clearError } = useAction();
-  const changing = form !== null;
-  const { form: fields, opener } = useInPlace(changing);
+  const [form, setForm] = useState<OpeningForm>(() => {
+    const { date, time } = wallClock(opensAt, timezone);
+    return { opensLater: true, opensDate: date, opensTime: time, waitingRoom };
+  });
+  const change = (part: Partial<OpeningForm>) => setForm({ ...form, ...part });
+  const { busy, error, run } = useAction();
+  const errors = validateOpening(form, Date.parse(startsAt), timezone, now);
+  const turnsRoomOff = waitingRoom && !form.waitingRoom;
 
-  if (!changing) {
-    const start = () => {
-      const { date: opensDate, time: opensTime } = wallClock(opensAt, timezone);
-      setForm({ opensLater: true, opensDate, opensTime, waitingRoom });
-    };
-    return (
-      <Panel
-        title="Opening"
-        aside={mayChange && <ChangeButton ref={opener} what="when sales open" onClick={start} />}
-      >
-        <div className="border-t border-line pt-5">
-          <p className="display text-[clamp(2.5rem,11vw,4.5rem)]">
-            {formatDateTime(opensAt, timezone)}
-          </p>
-          <p className="figures mt-3 text-lg font-bold">{untilWords(Date.parse(opensAt) - now)}</p>
-          <p className="mt-1 max-w-xl text-mute">
-            {waitingRoom
-              ? 'The waiting room is on. Everyone who joins before then gets a random place in line.'
-              : 'There is no waiting room. Once sales open, everyone chooses at the same time.'}{' '}
-            Until then, only the box office can sell.
-          </p>
-          {mayChange && (
-            <div className="mt-3">
-              <ConfirmButton
-                title="Open sales now?"
-                body={`Buyers were told ${formatDayTime(opensAt, timezone)}, and whoever comes then finds sales open already.${waitingRoom ? ' Those in the waiting room get their places at once.' : ''} This cannot be undone.`}
-                confirmLabel="Open sales"
-                keep="Keep the time"
-                onConfirm={() => onSave({ salesOpenAt: null, waitingRoom })}
-                says={salesOpened(name)}
-              >
-                Open sales now
-              </ConfirmButton>
-            </div>
-          )}
-        </div>
-      </Panel>
+  const save = async () => {
+    const opening = getOpeningMoment(form, timezone);
+    if (opening === null || !hasNoErrors(errors)) {
+      return;
+    }
+    const salesOpenAt = toIso(opening);
+    const isSaved = await run(
+      () => onSave({ salesOpenAt, waitingRoom: form.waitingRoom }),
+      openingChanged(name, formatDayTime(salesOpenAt, timezone)),
     );
-  }
-
-  const stop = () => {
-    clearError();
-    setForm(null);
+    if (isSaved) {
+      closeForm();
+    }
   };
-  const roomOff = waitingRoom && !form.waitingRoom ? roomOffNotice(joined) : null;
-  const errors = openingErrors(form, Date.parse(startsAt), timezone, now);
   return (
-    <Panel title="Opening">
-      <form
-        ref={fields}
-        className="grid gap-6 border-t border-line pt-5"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          const opening = openingOf(form, timezone);
-          if (opening === null || !isEmpty(errors)) {
-            return;
-          }
-          const salesOpenAt = new Date(opening).toISOString();
-          if (
-            await run(
-              () => onSave({ salesOpenAt, waitingRoom: form.waitingRoom }),
-              openingChanged(name, formatDayTime(salesOpenAt, timezone)),
-            )
-          ) {
-            stop();
-          }
-        }}
-      >
-        <div>
-          {/* It starts out right, so whatever is wrong is wrong because of the last change, and is said at once */}
-          <OpeningTime
-            form={form}
-            errors={errors}
-            change={(part) => setForm({ ...form, ...part })}
-            leaveField={() => {}}
-            latest={wallClock(startsAt, timezone).date}
-            hourCycle={hourCycle}
-          />
+    <InlineForm
+      formRef={formRef}
+      className="grid gap-6 border-t border-line pt-5"
+      busy={busy}
+      disabled={!hasNoErrors(errors)}
+      describedBy={turnsRoomOff ? roomOffId : undefined}
+      error={error}
+      onSave={() => void save()}
+      onCancel={closeForm}
+    >
+      <div>
+        {/* It starts out right, so whatever is wrong is wrong because of the last change, and is said at once */}
+        <OpeningTime
+          form={form}
+          errors={errors}
+          change={change}
+          leaveField={() => {}}
+          latest={wallClock(startsAt, timezone).date}
+          hourCycle={hourCycle}
+        />
+      </div>
+      <WaitingRoomSwitch
+        on={form.waitingRoom}
+        opensLater
+        onChange={(on) => change({ waitingRoom: on })}
+      />
+      {turnsRoomOff && (
+        // Read out with the button that does it, and not at once: the number changes every few seconds
+        <div id={roomOffId}>
+          <Notice {...waitingRoomOffNotice(joined)} />
         </div>
-        <RoomSwitch
-          on={form.waitingRoom}
-          opensLater
-          onChange={(on) => setForm({ ...form, waitingRoom: on })}
-        />
-        {roomOff && (
-          // Read out with the button that does it, and not at once: the number changes every few seconds
-          <div id={roomOffId}>
-            <Notice {...roomOff} />
-          </div>
-        )}
-        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
-        <SaveOrCancel
-          busy={busy}
-          disabled={!isEmpty(errors)}
-          describedBy={roomOff ? roomOffId : undefined}
-          onCancel={stop}
-        />
-      </form>
-    </Panel>
+      )}
+    </InlineForm>
   );
 };
 
-const MINUTE_MS = 60_000;
-
-/** To the minute. Nobody in the office needs the seconds. */
-const untilWords = (ms: number): string => {
+const timeUntilOpening = (ms: number): string => {
   if (ms <= 0) {
     return 'Opening now';
   }
@@ -149,11 +146,12 @@ const untilWords = (ms: number): string => {
   }
   const minutes = Math.floor(ms / MINUTE_MS);
   const hours = Math.floor(minutes / 60);
+  const minutesLeft = minutes % 60;
   if (hours >= 48) {
     return `In ${plural(Math.floor(hours / 24), 'day')}`;
   }
   if (hours === 0) {
     return `In ${plural(minutes, 'minute')}`;
   }
-  return `In ${plural(hours, 'hour')}${minutes % 60 > 0 ? ` and ${plural(minutes % 60, 'minute')}` : ''}`;
+  return `In ${plural(hours, 'hour')}${minutesLeft > 0 ? ` and ${plural(minutesLeft, 'minute')}` : ''}`;
 };

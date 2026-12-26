@@ -16,7 +16,6 @@ export const isLostRace = (error: unknown) =>
 const STATEMENT_TIMEOUT = '57014';
 /** The driver gives this one no code. */
 const NO_FREE_CONNECTION = 'timeout exceeded when trying to connect';
-/** No connection became free in time, or a query took too long. */
 const isCrowded = (error: unknown) =>
   someCause(
     error,

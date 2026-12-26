@@ -16,10 +16,7 @@ const REPORT_MS = 2_000;
 /** Until just after the next report, so that one slow moment is not counted for longer than it lasted. */
 const KEPT_SECONDS = 3;
 
-/**
- * Tells the gate how long holds take, which decides how many buyers it lets in. Event by event, and only for buyers it did let in:
- * another organizer's busy sale, or a crowd that is refused at the door, must not change how fast a queue moves.
- */
+/** Event by event, and only for buyers the gate let in: another organizer's busy sale, or a crowd that is refused at the door, must not change how fast a queue moves. */
 @Injectable()
 export class HoldSpeed implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger('HoldSpeed');

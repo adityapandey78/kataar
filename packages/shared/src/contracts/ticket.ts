@@ -19,7 +19,6 @@ export interface TicketView {
     name: string;
     category: EventCategory;
     type: EventType | null;
-    /** A ticket for all dates of its series. */
     isPass: boolean;
     startsAt: Date;
     endsAt: Date | null;
@@ -30,16 +29,14 @@ export interface TicketView {
     address: string | null;
     coordinates: Coordinates | null;
     timezone: string;
-    /** Its organizer has called it off. Its tickets are `cancelled`. */
+    /** The organizer has called the event off, and its tickets are `cancelled`. */
     cancelled: boolean;
   };
   /** Its event was given another date after this order was begun. Null: it takes place when it was bought for. */
   moved: {
-    /** The start it was bought for. */
     from: Date;
     /** Until then its buyer can give the whole order back for all of its money. Null: they paid the organizer and not Kataar, so only the organizer can give it back. */
     returnBy: Date | null;
-    /** All that was paid for the whole order, booking fee included. */
     paidMinor: number;
     currency: string;
   } | null;

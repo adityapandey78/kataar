@@ -1,33 +1,31 @@
-import { HTTP_METHOD } from '@kataar/shared';
-import { forgetPerson } from '@/common/helpers/this-device';
-import { api, ApiError, authPost } from '@/common/services/api';
-import type { Question } from '@/common/types/hooks';
+import { clearPersonalStorage } from '@/common/helpers/personal-storage';
+import { api, authPost, statusOf } from '@/common/services/api';
+import type { QueryDefinition } from '@/common/types/hooks';
 import type { Account } from '@/common/types/services';
 
-/** The key of the one private answer that stands under no person, because it is what says who they are. */
-export const WHO = 'account';
+/** It stands under no person, because it is what says who they are. */
+export const ACCOUNT_QUERY_KEY = 'account';
 
 const fetchAccount = async (): Promise<Account | null> => {
   try {
-    return await api<Account>(HTTP_METHOD.GET, '/v1/account');
+    return await api.get<Account>('/v1/account');
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
+    if (statusOf(error) === 401) {
       return null;
     }
     throw error;
   }
 };
 
-/** Null when nobody is signed in. */
-export const accountQuestion: Question<Account | null> = {
-  key: [WHO],
-  ask: fetchAccount,
-  once: true,
+export const accountQuery: QueryDefinition<Account | null> = {
+  key: [ACCOUNT_QUERY_KEY],
+  fetch: fetchAccount,
+  fetchOnce: true,
 };
 
 export const signInWithPassword = (email: string, password: string) =>
   authPost('/sign-in/email', { email, password });
-export const signOut = () => authPost('/sign-out').then(forgetPerson);
+export const signOut = () => authPost('/sign-out').then(clearPersonalStorage);
 export const switchOrganization = (organizationId: string) =>
   authPost('/organization/set-active', { organizationId });
-export const rename = (name: string) => authPost('/update-user', { name });
+export const renameUser = (name: string) => authPost('/update-user', { name });

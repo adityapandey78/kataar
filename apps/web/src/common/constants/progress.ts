@@ -7,20 +7,16 @@ export const TOAST_TONE = {
 } as const;
 export type ToastTone = ValueOf<typeof TOAST_TONE>;
 
-/** What a button that asks for something is doing. */
 export const ACTION_STATE = {
   IDLE: 'idle',
   WORKING: 'working',
-  /** It worked, and the next page is on its way. */
   LEAVING: 'leaving',
 } as const;
-export type ActionState = ValueOf<typeof ACTION_STATE>;
 
 export const UPLOAD_STEP = {
   SENDING: 'sending',
   CHECKING: 'checking',
 } as const;
-export type UploadStep = ValueOf<typeof UPLOAD_STEP>;
 
 export const PLAYER_STATE = {
   UNTOUCHED: 'untouched',
@@ -44,7 +40,6 @@ export const BATCH_PHASE = {
 } as const;
 export type BatchPhase = ValueOf<typeof BATCH_PHASE>;
 
-/** What a place in the house is. */
 export const PLACE_STATE = {
   SOLD: 'sold',
   HELD: 'held',
@@ -52,6 +47,5 @@ export const PLACE_STATE = {
 } as const;
 export type PlaceState = ValueOf<typeof PLACE_STATE>;
 
-/** The two lists a buyer can put an event on. */
 export const WISH_LIST = { SAVED: 'saved', WAITS: 'waits' } as const;
 export type WishList = ValueOf<typeof WISH_LIST>;

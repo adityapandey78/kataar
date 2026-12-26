@@ -1,52 +1,55 @@
 import type { ReactNode, Ref } from 'react';
 import type { EventCategory } from '@kataar/shared';
+import type { CardShape } from '@/common/constants/looks';
 import type { ListLayout } from '@/modules/explore/constants/page';
-import type { Counts, Filters, Results } from '@/modules/explore/types/explore';
-import type { DayGroup } from '@/modules/explore/types/helpers';
+import type { Counts, Filters, Results, ShelvesAnswer } from '@/modules/explore/types/explore';
+import type {
+  ActiveFilter,
+  DayGroup,
+  FoundEvent,
+  TitlePart,
+} from '@/modules/explore/types/helpers';
 
 export interface ListLinkProps {
   to: Filters;
   isChosen: boolean;
   className: string;
-  onChange(next: Filters): void;
+  onChange(filters: Filters): void;
   children: ReactNode;
 }
 
-export interface DayListProps {
+export interface MonthListProps {
   filters: Filters;
   groups: DayGroup[];
   now: string;
-  without?: string;
+}
+
+export interface DayListProps extends MonthListProps {
+  hiddenEventId?: string;
 }
 
 export interface ResultListProps {
-  view: ListLayout;
+  layout: ListLayout;
   filters: Filters;
   query: string;
-  first: Results;
-  /** This one stands above the list already. */
-  without?: string;
+  firstPage: Results;
+  hiddenEventId?: string;
 }
 
 export interface CategoryDrawingProps {
   category: EventCategory;
-  /** The page that brings the events replaces this one, and only there it moves. */
-  waiting: boolean;
+  /** The page that brings the events replaces this one, and the drawing moves only there. */
+  isWaiting: boolean;
 }
 
-export interface CategoryRowProps {
+export interface ListControlProps {
   filters: Filters;
   counts: Counts | null;
-  onChange(next: Filters): void;
+  onChange(filters: Filters): void;
 }
 
-export interface FilterMenuProps {
-  filters: Filters;
-  /** What there is to choose from. Null while nobody knows. */
-  counts: Counts | null;
-  /** How many events there are now. Null while nobody knows. */
-  total: number | null;
-  onChange(next: Filters): void;
+export interface FilterMenuProps extends ListControlProps {
+  eventCount: number | null;
 }
 
 export interface NothingFoundProps {
@@ -54,35 +57,92 @@ export interface NothingFoundProps {
   city: string | null;
   counts: Counts;
   now: string;
-  onChange(next: Filters): void;
+  onChange(filters: Filters): void;
 }
 
 export interface SearchBoxProps {
   filters: Filters;
-  /** The chosen one, by the name it has in the title. */
   city: string | null;
   onSearch(q: string): void;
   onFollow(href: string): void;
 }
 
-export interface TitleChoiceProps {
-  heading?: Ref<HTMLHeadingElement>;
-  filters: Filters;
-  /** The name we know for the chosen city. */
+export interface TitleChoiceProps extends ListControlProps {
+  headingRef: Ref<HTMLHeadingElement>;
+  /** The chosen city, by the name we know for it. */
   city: string | null;
-  counts: Counts | null;
   now: number;
-  /** Its days are chosen by the month. */
-  byMonth?: boolean;
-  /** With a handful of events only another city is worth a press. */
-  onlyCity?: boolean;
-  /** The page is on its way. The one that replaces it must not do this again. */
-  arriving?: boolean;
-  onChange(next: Filters): void;
+  isByMonth: boolean;
+  canOnlyChangeCity: boolean;
+  /** Its entrance plays now, and not again on the page that replaces this one. */
+  isLoading: boolean;
 }
 
-export interface TypeWordsProps {
+export interface TitleWordProps extends Omit<TitleChoiceProps, 'headingRef' | 'isLoading'> {
+  titlePart: TitlePart;
+}
+
+export interface ListHeaderProps extends ListControlProps {
+  headingRef: Ref<HTMLHeadingElement>;
+  /** The chosen city, by the name we know for it. */
+  city: string | null;
+  now: number;
+  eventCount: number | null;
+  hasFewEvents: boolean;
+  isLoading: boolean;
+  onFollow(href: string): void;
+}
+
+export interface ResultSummaryProps {
+  countText: string | null;
+  hasFewEvents: boolean;
+  isLoading: boolean;
+  isSearching: boolean;
   filters: Filters;
-  counts: Counts | null;
-  onChange(next: Filters): void;
+  chips: ActiveFilter[];
+  onChange(filters: Filters): void;
+}
+
+export interface FoundEventsProps {
+  filters: Filters;
+  query: string;
+  results: Results;
+  hasFewEvents: boolean;
+  hasShelvesAbove: boolean;
+  onChange(filters: Filters): void;
+}
+
+export interface WeekendShelfProps {
+  filters: Filters;
+  weekend: NonNullable<ShelvesAnswer['weekend']>;
+  now: string;
+}
+
+export interface DaySectionProps {
+  filters: Filters;
+  group: DayGroup;
+  events: FoundEvent[];
+  now: string;
+}
+
+export interface LoadedPagesProps extends Pick<
+  ResultListProps,
+  'layout' | 'filters' | 'hiddenEventId'
+> {
+  pages: Results[];
+  hasDayLimit: boolean;
+  now: string;
+}
+
+export interface EventGridProps {
+  pages: Results[];
+  now: string;
+  className: string;
+  shape: CardShape;
+}
+
+export interface BlankCardsProps {
+  cards: readonly (readonly [title: string, venue: string])[];
+  className: string;
+  shape: CardShape;
 }

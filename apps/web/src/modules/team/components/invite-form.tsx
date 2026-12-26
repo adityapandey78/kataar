@@ -10,24 +10,22 @@ import { Panel } from '@/common/components/panel';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { ROLES } from '@/common/constants/roles';
 import { useAction } from '@/common/hooks/use-action';
-import { explainTeam, invited } from '@/modules/team/helpers/says';
+import { explainTeamError, invitationSent } from '@/modules/team/helpers/team-messages';
 import type { InviteFormProps } from '@/modules/team/types/components';
 
-/** Whoever is invited most. */
-const USUAL: OrgRole = ORG_ROLE.EVENT_MANAGER;
+const USUAL_ROLE: OrgRole = ORG_ROLE.EVENT_MANAGER;
 
-export const InviteForm = ({ choices, disabled, onInvite }: InviteFormProps) => {
+export const InviteForm = ({ roleChoices, disabled, onInvite }: InviteFormProps) => {
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState<OrgRole>(USUAL);
-  const { busy, error, run } = useAction((failure) => explainTeam(failure, email));
+  const [role, setRole] = useState<OrgRole>(USUAL_ROLE);
+  const { busy, error, run } = useAction((failure) => explainTeamError(failure, email));
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void run(() => onInvite(email, role), invited(email)).then((sent) => {
-      if (!sent) {
-        return;
+    void run(() => onInvite(email, role), invitationSent(email)).then((isSent) => {
+      if (isSent) {
+        setEmail('');
+        setRole(USUAL_ROLE);
       }
-      setEmail('');
-      setRole(USUAL);
     });
   };
   return (
@@ -48,7 +46,7 @@ export const InviteForm = ({ choices, disabled, onInvite }: InviteFormProps) => 
         <Select
           label="Role"
           value={role}
-          options={choices.map((value) => ({
+          options={roleChoices.map((value) => ({
             value,
             label: ROLES[value].name,
             note: ROLES[value].summary,

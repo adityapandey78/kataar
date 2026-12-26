@@ -2,14 +2,14 @@ import { expect, type Page, test } from '@playwright/test';
 import type { Json, ShowDates } from '@kataar/shared';
 import { API_URL } from '@e2e/addresses';
 import {
-  choose,
+  chooseOption,
   chooseDay,
-  holdBack,
+  holdBackRequests,
   openDashboard,
   openEventSignedIn,
   openSeats,
   type Show,
-  showOnSale,
+  createShowOnSale,
   signInFromHere,
   signInWithCode,
 } from '@e2e/support';
@@ -23,8 +23,8 @@ const TUESDAYS = [
 ];
 const [, SECOND, THIRD] = TUESDAYS;
 
-const weekly = (more: Parameters<typeof showOnSale>[0] = {}) =>
-  showOnSale({
+const weekly = (more: Parameters<typeof createShowOnSale>[0] = {}) =>
+  createShowOnSale({
     free: true,
     name: 'Fort Trek',
     category: 'outdoors',
@@ -45,10 +45,8 @@ const floorOf = async ({ organizer, eventId }: Show) => {
   };
   return sections.find(({ name }) => name === 'Floor')!.id;
 };
-/** One more place on the floor. */
 const onFloor = (page: Page) =>
   page.getByRole('group', { name: 'Tickets for Floor' }).getByRole('button', { name: 'One more' });
-/** The organizer keeps places of the floor for themselves. */
 const keep = async (show: Show, eventId: string, quantity: number) => {
   const sectionId = await floorOf(show);
   for (let left = quantity; left > 0; left -= 10) {
@@ -81,7 +79,6 @@ test('a weekly event is one card, and its page sells the date that somebody choo
   const [, second] = await datesOf(show);
   await expect(page.getByText('Tue 22 Jan 2030')).toBeVisible();
   await page.waitForURL(`/${show.slug}/events/${second!.id}`);
-  // What was picked goes along, to the other date and through signing in
   await page.getByRole('button', { name: /^Hold 2 tickets/ }).click();
   await page.waitForURL(/\/sign-in\?/);
   await signInWithCode(page);
@@ -154,7 +151,10 @@ test('the date that was pressed last is the one that comes, however long the one
   const show = await weekly();
   const [, second] = await datesOf(show);
   await page.goto(show.path);
-  const release = await holdBack(page, `${API_URL}/v1/store/${show.slug}/events/${second!.id}`);
+  const release = await holdBackRequests(
+    page,
+    `${API_URL}/v1/store/${show.slug}/events/${second!.id}`,
+  );
   const late = page.waitForResponse((answer) => answer.url().endsWith(`/events/${second!.id}`));
   await dateTicket(page, '22').click({ force: true });
   await dateTicket(page, '29').click({ force: true });
@@ -250,29 +250,27 @@ test('an organizer types a weekly event once, takes a date out, and puts all of 
   page,
   browser,
 }) => {
-  const show = await showOnSale();
+  const show = await createShowOnSale();
   await openDashboard(page, show, '/shows/new');
   const goOn = page.getByRole('button', { name: 'Continue' });
   await page.getByRole('textbox', { name: 'Event name' }).fill('Monsoon Trek');
-  await choose(page, 'What is it?', 'Trek', 'trek');
+  await chooseOption(page, 'What is it?', 'Trek', 'trek');
   await page.getByRole('radio', { name: 'Several dates, a ticket for each' }).check();
   await goOn.click();
   await expect(page.getByText('Choose the first date.')).toBeVisible();
   await chooseDay(page, 'First date', 1, { nextMonth: true });
   await chooseDay(page, 'Last date', 22);
-  await choose(page, 'Start time', '6:00 am');
+  await chooseOption(page, 'Start time', '6:00 am');
   const dates = page.getByRole('region', { name: 'The dates' });
   await expect(dates.getByRole('status')).toContainText('4 dates');
   await expect(dates.getByRole('button', { name: /^Take out/ })).toHaveCount(4);
 
-  // One is a holiday. Undo brings it back, and the keyboard stays among the dates
   await dates.getByRole('button', { name: /^Take out \w+ 8 / }).press('Enter');
   await expect(dates.getByRole('status')).toContainText('3 dates');
   await expect(dates.getByRole('button', { name: /^Take out \w+ 15 / })).toBeFocused();
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
   await expect(dates.getByRole('status')).toContainText('4 dates');
   await dates.getByRole('button', { name: /^Take out \w+ 8 / }).click();
-  // And one more stands beside the pattern
   await dates.getByRole('button', { name: 'Add one more date' }).click();
   await chooseDay(page, 'Date', 22, { nextMonth: true });
   await expect(page.getByText('That date is there already.')).toBeVisible();
@@ -283,7 +281,6 @@ test('an organizer types a weekly event once, takes a date out, and puts all of 
 
   await page.getByRole('radio', { name: /Rang Bhavan/ }).check();
   await goOn.click();
-  // Each date ends at a time of its own
   await expect(
     page.getByRole('group', { name: 'When do online sales end?' }).getByRole('radio'),
   ).toHaveCount(2);
@@ -363,7 +360,7 @@ test('a change is made for one date or for all, and leaving the question changes
 
 test('whoever saves before the other dates have come is asked all the same', async ({ page }) => {
   const show = await weekly();
-  const comes = await holdBack(page, /\/v1\/events\/[^/]+\/dates$/);
+  const comes = await holdBackRequests(page, /\/v1\/events\/[^/]+\/dates$/);
   await openDashboard(page, show, `/shows/${show.eventId}`);
   const about = page.getByRole('region', { name: 'About' });
   await about.getByRole('button', { name: /^(Change|Add)/ }).click();
@@ -421,7 +418,7 @@ test('an organizer adds a season pass, with the places that the dates leave over
     0,
   );
   // The dates do not say when they end, so the pass cannot know it
-  await choose(page, 'Ends at', '11:00 pm');
+  await chooseOption(page, 'Ends at', '11:00 pm');
   const goOn = page.getByRole('button', { name: 'Continue' });
   await goOn.click();
   await expect(page.getByRole('radio', { name: /Rang Bhavan/ })).toBeChecked();
@@ -437,7 +434,6 @@ test('an organizer adds a season pass, with the places that the dates leave over
   expect(passes).toMatchObject([
     { name: 'Season pass: Fort Trek', status: 'on_sale', capacity: 40, explore: { state: 'off' } },
   ]);
-  // It stands on the page of every date
   await page.goto(show.path);
   await expect(page.getByRole('link', { name: /Season pass: Fort Trek/ })).toBeVisible();
 });

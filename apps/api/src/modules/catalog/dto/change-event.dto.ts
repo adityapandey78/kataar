@@ -63,7 +63,6 @@ export class PublishEventDto {
 }
 
 export class ChangeDescriptionDto {
-  /** Null takes it away. */
   @ValidateIf((body: ChangeDescriptionDto) => body.description !== null)
   @Trim()
   @IsString()
@@ -79,12 +78,10 @@ export class ChangePosterDto {
 }
 
 export class ChangeVideoDto {
-  /** Null takes it off. */
   @ValidateIf((body: ChangeVideoDto) => body.videoId !== null)
   @IsUUID('all')
   videoId!: string | null;
 
-  /** What is said in it. Null: nothing, or nobody wrote it down. */
   @ValidateIf((body: ChangeVideoDto) => body.words !== null)
   @Trim()
   @IsString()
@@ -118,7 +115,6 @@ export class ChangeRulesDto {
   @Max(MAX_AGE)
   minAge!: number | null;
 
-  /** Somebody has said that everybody may come. */
   @IsOptional()
   @IsBoolean()
   allAges?: boolean;

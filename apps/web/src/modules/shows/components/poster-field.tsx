@@ -7,7 +7,6 @@ import { UPLOAD_STEP } from '@/common/constants/progress';
 import { isSmall, SHARP_FROM } from '@/common/helpers/poster-fit';
 import type { PosterFieldProps } from '@/modules/shows/types/components';
 
-/** The poster as it is, and the way to an own one. */
 export const PosterField = ({
   label = 'Poster, optional',
   hint = 'JPEG, PNG or WebP, up to 10 MB. Upright, 4 to 5, looks best. Without one we draw a poster for you.',
@@ -15,38 +14,36 @@ export const PosterField = ({
   name,
   picture,
   upload,
-  onTakeAway,
-}: PosterFieldProps) => {
-  return (
-    <FileField
-      label={label}
-      choose={picture ? 'Choose another picture' : 'Choose a picture'}
-      types={PICTURE_TYPES}
-      hint={
-        picture && isSmall(picture)
-          ? `This picture is small, so buyers see it at its own size. From ${SHARP_FROM} pixels on the short side it can fill the poster.`
-          : hint
-      }
-      upload={upload}
-      doing={{
-        [UPLOAD_STEP.SENDING]: 'Sending your picture',
-        [UPLOAD_STEP.CHECKING]: 'Checking your picture',
-      }}
-      aside={
-        picture && (
-          <TextButton
-            onClick={() => {
-              upload.stop();
-              onTakeAway();
-            }}
-          >
-            <Trash />
-            Take the picture away
-          </TextButton>
-        )
-      }
-    >
-      <Poster seed={seed} name={name} picture={picture} className="aspect-[4/5] w-20 shrink-0" />
-    </FileField>
-  );
-};
+  onRemove,
+}: PosterFieldProps) => (
+  <FileField
+    label={label}
+    chooseLabel={picture ? 'Choose another picture' : 'Choose a picture'}
+    types={PICTURE_TYPES}
+    hint={
+      picture && isSmall(picture)
+        ? `This picture is small, so buyers see it at its own size. From ${SHARP_FROM} pixels on the short side it can fill the poster.`
+        : hint
+    }
+    upload={upload}
+    progressText={{
+      [UPLOAD_STEP.SENDING]: 'Sending your picture',
+      [UPLOAD_STEP.CHECKING]: 'Checking your picture',
+    }}
+    aside={
+      picture && (
+        <TextButton
+          onClick={() => {
+            upload.stop();
+            onRemove();
+          }}
+        >
+          <Trash />
+          Take the picture away
+        </TextButton>
+      )
+    }
+  >
+    <Poster seed={seed} name={name} picture={picture} className="aspect-[4/5] w-20 shrink-0" />
+  </FileField>
+);

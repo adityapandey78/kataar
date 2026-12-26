@@ -5,7 +5,7 @@ import { refusalOf } from '@/operator/helpers/refusal.js';
 import { OperatorModule } from '@/operator/operator.module.js';
 import { OperatorService } from '@/operator/services/operator.service.js';
 
-// What somebody at Kataar decides about organizers and events: `pnpm operator`. Its own process, so that no route leads to it.
+// Its own process, so that no route leads to it.
 const command = readCommand(process.argv.slice(2));
 if (!command) {
   process.stdout.write(HELP);

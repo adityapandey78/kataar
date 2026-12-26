@@ -11,7 +11,6 @@ export const wordsOf = (text: string): string[] =>
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean);
 
-/** Everything a type is called, each in its words. */
 export const phrasesOf = (type: EventType): string[][] =>
   [TYPE_NAMES[type].many, TYPE_NAMES[type].one, ...TYPE_WORDS[type].words.split(', ')].map(wordsOf);
 

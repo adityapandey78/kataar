@@ -10,7 +10,7 @@ import {
 } from '@kataar/shared';
 import { tenantIsolation, tenantOrgId } from '@/common/db/schema/rls.js';
 
-/** A picture or a video somebody sent. The file as it was sent is in the storage under this id. */
+/** The file as it was sent is in the storage under this id. */
 export const mediaFiles = pgTable(
   'media_files',
   {
@@ -22,11 +22,9 @@ export const mediaFiles = pgTable(
     status: text('status', { enum: MEDIA_FILE_STATUSES })
       .notNull()
       .default(MEDIA_FILE_STATUS.WAITING),
-    /** Each kind has its own. */
     problem: text('problem', { enum: [...PICTURE_PROBLEMS, ...VIDEO_PROBLEMS] }),
     width: integer('width'),
     height: integer('height'),
-    /** Of a video. */
     seconds: integer('seconds'),
     /**
      * What the folder of the finished files is called, for everybody to read. Null: like this id. A video has a name of its own,

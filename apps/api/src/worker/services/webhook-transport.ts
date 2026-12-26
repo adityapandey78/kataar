@@ -38,12 +38,11 @@ const publicLookup: LookupFunction = (hostname, options, callback) => {
   });
 };
 
-/** Posts to addresses that strangers chose: https only, never into our own network, no redirects, ten seconds at most. */
+/** Strangers chose these addresses: https only, never into our own network, no redirects, ten seconds at most. */
 @Injectable()
 export class WebhookTransport {
   private readonly agent = new Agent({ keepAlive: true, lookup: publicLookup } as AgentOptions);
 
-  /** The status of the answer, or null when there was none. */
   post(url: string, headers: Record<string, string>, body: string): Promise<number | null> {
     if (addressProblem(url)) {
       return Promise.resolve(null);

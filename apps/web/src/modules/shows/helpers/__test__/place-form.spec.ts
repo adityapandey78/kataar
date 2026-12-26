@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  farGates,
-  gateRemoved,
-  newGate,
+  findDistantGates,
+  removeGate,
+  createGate,
   parsePoint,
-  placeErrors,
-  placeFormOf,
+  validatePlace,
+  toPlaceForm,
   toPlaceBody,
 } from '@/modules/shows/helpers/place-form';
 import type { PlaceForm } from '@/modules/shows/types/helpers';
@@ -26,7 +26,7 @@ const venue = {
     { id: 'g1', name: 'Gate 1', coordinates: null, note: null, sectionIds: [] },
   ],
 };
-const form = placeFormOf(venue);
+const form = toPlaceForm(venue);
 const gate = (change: Partial<PlaceForm['gates'][number]>): PlaceForm => ({
   ...form,
   gates: [{ ...form.gates[0]!, ...change }],
@@ -60,38 +60,38 @@ describe('the way there', () => {
   });
 
   it('may be empty', () => {
-    const empty: PlaceForm = { address: ' ', point: '', gates: [], gateOf: {} };
-    expect(placeErrors(empty)).toEqual({});
+    const empty: PlaceForm = { address: ' ', point: '', gates: [], gateBySection: {} };
+    expect(validatePlace(empty)).toEqual({});
     expect(toPlaceBody(empty)).toEqual({ address: null, coordinates: null, gates: [] });
   });
 
   it('says what is wrong, by field', () => {
-    expect(placeErrors({ ...form, point: 'somewhere' })).toHaveProperty('point');
-    expect(placeErrors(gate({ name: ' ' }))).toHaveProperty('gate:0');
-    expect(placeErrors(gate({ point: '200, 10' }))).toHaveProperty('gatePoint:0');
+    expect(validatePlace({ ...form, point: 'somewhere' })).toHaveProperty('point');
+    expect(validatePlace(gate({ name: ' ' }))).toHaveProperty('gate:0');
+    expect(validatePlace(gate({ point: '200, 10' }))).toHaveProperty('gatePoint:0');
     expect(
-      placeErrors({ ...form, gates: [form.gates[0]!, { ...form.gates[1]!, name: 'gate 4 ' }] }),
+      validatePlace({ ...form, gates: [form.gates[0]!, { ...form.gates[1]!, name: 'gate 4 ' }] }),
     ).toEqual({ 'gate:1': 'Two gates are called gate 4.' });
   });
 
   it('asks about a gate more than 5 km away, as when two numbers change places', () => {
-    expect(farGates(form)).toEqual({});
-    expect(farGates(gate({ point: '12.97883, 77.65' }))).toEqual({ 0: 5 });
-    expect(farGates(gate({ point: '77.6001, 12.9795' }))[0]).toBeGreaterThan(5_000);
-    expect(farGates({ ...gate({ point: '77.6001, 12.9795' }), point: '' })).toEqual({});
+    expect(findDistantGates(form)).toEqual({});
+    expect(findDistantGates(gate({ point: '12.97883, 77.65' }))).toEqual({ 0: 5 });
+    expect(findDistantGates(gate({ point: '77.6001, 12.9795' }))[0]).toBeGreaterThan(5_000);
+    expect(findDistantGates({ ...gate({ point: '77.6001, 12.9795' }), point: '' })).toEqual({});
   });
 
   it('gives the sections of a removed gate back to every gate', () => {
-    const without = gateRemoved(form, 0);
+    const without = removeGate(form, 0);
     expect(without.gates.map(({ name }) => name)).toEqual(['Gate 1']);
     expect(toPlaceBody(without).gates).toEqual([
       { name: 'Gate 1', coordinates: null, note: null, sectionIds: [] },
     ]);
     // Nor may a gate that is added later inherit them, though it takes the key of the last one
     const alone = gate({});
-    const none = gateRemoved(alone, 0);
+    const none = removeGate(alone, 0);
     expect(
-      toPlaceBody({ ...none, gates: [{ ...newGate(none.gates), name: 'Gate 9' }] }).gates,
+      toPlaceBody({ ...none, gates: [{ ...createGate(none.gates), name: 'Gate 9' }] }).gates,
     ).toEqual([{ name: 'Gate 9', coordinates: null, note: null, sectionIds: [] }]);
   });
 });

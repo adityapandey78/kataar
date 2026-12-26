@@ -10,7 +10,6 @@ export class AuditQueryDto extends PeriodPageDto {
   })
   actor?: string;
 
-  /** Left out: everything. */
   @IsOptional()
   @IsIn([...AUDIT_KINDS, NOT_SALES])
   kind?: AuditFilter;

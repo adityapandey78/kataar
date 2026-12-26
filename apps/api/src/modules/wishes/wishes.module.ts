@@ -7,7 +7,6 @@ import { SavedEventsService } from '@/modules/wishes/services/saved-events.servi
 import { TicketWaitsService } from '@/modules/wishes/services/ticket-waits.service.js';
 import { WishesService } from '@/modules/wishes/services/wishes.service.js';
 
-/** What a person keeps for later: events they have saved, and sold out ones they wait for. */
 @Module({
   imports: [DiscoverModule, ShieldModule],
   controllers: [StopWaitingController, WishesController],

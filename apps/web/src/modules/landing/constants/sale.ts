@@ -14,7 +14,6 @@ export const EXAMPLE_SALE_STAGE = {
 } as const;
 export type ExampleSaleStage = ValueOf<typeof EXAMPLE_SALE_STAGE>;
 
-/** What just happened, when it needs saying. */
 export const EXAMPLE_SALE_NEWS = {
   TIME_RAN_OUT: 'lapsed',
   SOMEBODY_WAS_FASTER: 'beaten',
@@ -30,7 +29,6 @@ export const EXAMPLE_SALE_ACTION = {
   START_AGAIN: 'again',
   RIVAL_BUYS: 'rival',
 } as const;
-export type ExampleSaleActionType = ValueOf<typeof EXAMPLE_SALE_ACTION>;
 
 export const VISITOR_SIDE = {
   BUYER: 'buyer',

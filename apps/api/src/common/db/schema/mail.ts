@@ -26,7 +26,6 @@ export const mailQueue = pgTable(
     /** Instead of a user, for somebody who left only an address at the box office: one of their orders. */
     bookingId: uuid('booking_id').references(() => bookings.id, { onDelete: 'cascade' }),
     reportId: uuid('report_id').references(() => eventReports.id, { onDelete: 'cascade' }),
-    /** Which of its moves a mail about a new date tells of. */
     moveId: uuid('move_id').references(() => eventMoves.id, { onDelete: 'cascade' }),
     dueAt: timestamp('due_at', { withTimezone: true }).notNull(),
     tries: integer('tries').notNull().default(0),

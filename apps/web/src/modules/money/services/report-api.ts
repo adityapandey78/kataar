@@ -1,30 +1,29 @@
-import { HTTP_METHOD } from '@kataar/shared';
-import { api, apiUrl, refusal } from '@/common/services/api';
-import { query } from '@/common/services/sales';
-import type { Period, Report } from '@/modules/money/types/services';
+import { MINUTE_MS } from '@kataar/shared';
+import { toQueryString } from '@/common/helpers/query-string';
+import { api } from '@/common/services/api';
+import type { ReportQuestion, Report } from '@/modules/money/types/services';
 
 /** The answer remembers what was asked, so old figures never stand under new dates. */
-export const reportQuestion = (asked: Period) => ({
+export const reportQuery = (asked: ReportQuestion) => ({
   key: ['report', asked],
-  ask: async () => ({
+  fetch: async () => ({
     asked,
-    report: await api<Report>(HTTP_METHOD.GET, `/v1/reports/sales?${query({ ...asked })}`),
+    report: await api.get<Report>(`/v1/reports/sales?${toQueryString({ ...asked })}`),
   }),
 });
 
 /** Whole before it is saved, so a file that breaks off is an error and not half a list. */
-export const downloadOrders = async (asked: Period): Promise<void> => {
-  const response = await fetch(`${apiUrl}/v1/reports/orders.csv?${query({ ...asked })}`, {
-    credentials: 'include',
+export const downloadOrders = async (asked: ReportQuestion): Promise<void> => {
+  const file = await api.get<Blob>(`/v1/reports/orders.csv?${toQueryString({ ...asked })}`, {
+    responseType: 'blob',
+    // A long list may take its time
+    timeout: 0,
   });
-  if (!response.ok) {
-    throw refusal(response.status, await response.json().catch(() => null), false);
-  }
-  const url = URL.createObjectURL(await response.blob());
+  const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
   link.download = `orders-${asked.from}-to-${asked.to}.csv`;
   link.click();
   // Some browsers read it only after the click is over
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  setTimeout(() => URL.revokeObjectURL(url), MINUTE_MS);
 };

@@ -7,76 +7,77 @@ import {
   type Json,
   type PriceChange,
 } from '@kataar/shared';
-import { batchLines } from '@/common/helpers/batch-words';
+import { batchLines } from '@/common/helpers/batch-text';
 import { formatCount, formatDayTime, formatPrice, plural } from '@/common/helpers/format';
-import type { Told } from '@/common/types/components';
+import type { NoticeContent } from '@/common/types/components';
 import type { EventDetails } from '@/common/types/event';
 import type { Batch, BatchList, Quote, Selection } from '@/modules/event/types/helpers';
 
-/** The batches of each ticket type that has some. */
-const byType = (batches: Batch[]) => Map.groupBy(batches, ({ ticketTypeId }) => ticketTypeId);
+const groupByTicketType = (batches: Batch[]) =>
+  Map.groupBy(batches, ({ ticketTypeId }) => ticketTypeId);
 
 /**
  * The event with the prices of this moment. Batches end and open by the clock, and sell out while the page stands open, so it works that out itself
- * and asks nobody. `full` are the batches without a ticket left, or null while the page has not heard of that. While it hears of nothing (not `isLive`), the event may
+ * and asks nobody. `fullBatches` have no ticket left, and are null while the page has not heard of that. While it hears of nothing (not `isLive`), the event may
  * have been asked for since, so a batch is gone when either says so.
  */
-export const atThisMoment = (
+export const withCurrentBatches = (
   event: EventDetails,
   now: number,
-  full: readonly string[] | null,
+  fullBatches: readonly string[] | null,
   isLive = true,
 ): EventDetails => {
   if (event.batches.length === 0) {
     return event;
   }
   const at = new Date(now);
-  const batches = full
+  const batches = fullBatches
     ? event.batches.map((batch) => ({
         ...batch,
-        soldOut: full.includes(batch.id) || (!isLive && batch.soldOut),
+        soldOut: fullBatches.includes(batch.id) || (!isLive && batch.soldOut),
       }))
     : event.batches;
-  const types = byType(batches);
-  const sells = event.sections.map(({ ticketTypeId }) =>
-    currentBatch(types.get(ticketTypeId) ?? [], at),
+  const batchesByType = groupByTicketType(batches);
+  const batchesOnSale = event.sections.map(({ ticketTypeId }) =>
+    currentBatch(batchesByType.get(ticketTypeId) ?? [], at),
   );
-  const openings = sells.flatMap((batch) =>
+  const nextOpenings = batchesOnSale.flatMap((batch) =>
     batch && !isBatchOpen(batch, at) ? batch.opensAt! : [],
   );
-  const isClosed =
-    openings.length === sells.length && !(event.salesOpenAt && Date.parse(event.salesOpenAt) > now);
+  const isBeforeSales = event.salesOpenAt !== null && Date.parse(event.salesOpenAt) > now;
+  const isNothingOpen = nextOpenings.length === batchesOnSale.length;
   return {
     ...event,
     batches,
     sections: event.sections.map((section) =>
-      withCurrentPrice(section, types.get(section.ticketTypeId) ?? [], at),
+      withCurrentPrice(section, batchesByType.get(section.ticketTypeId) ?? [], at),
     ),
-    nextTicketsAt: isClosed ? openings.toSorted((a, b) => Date.parse(a) - Date.parse(b))[0]! : null,
+    nextTicketsAt: isNothingOpen && !isBeforeSales ? findEarliest(nextOpenings) : null,
   };
 };
 
-/** When the prices change next by the clock. */
-export const nextChange = (
+const findEarliest = (times: string[]): string =>
+  times.toSorted((a, b) => Date.parse(a) - Date.parse(b))[0]!;
+
+export const findNextPriceChange = (
   { batches, salesOpenAt }: Pick<EventDetails, 'batches' | 'salesOpenAt'>,
   now: number,
 ): number | null => {
   if (batches.length === 0) {
     return null;
   }
-  const ahead = [
+  const upcomingTimes = [
     salesOpenAt,
     ...batches.flatMap(({ opensAt, endsAt }) => [opensAt, endsAt]),
   ].flatMap((time) => (time && Date.parse(time) > now ? Date.parse(time) : []));
-  return ahead.length === 0 ? null : Math.min(...ahead);
+  return upcomingTimes.length === 0 ? null : Math.min(...upcomingTimes);
 };
 
-/** For each ticket type with batches, what each of them costs and when. */
-export const batchLists = (
+export const toBatchLists = (
   { batches, sections, venue, salesOpenAt }: EventDetails,
   now: number,
 ): BatchList[] =>
-  [...byType(batches)].flatMap(([ticketTypeId, own]) => {
+  [...groupByTicketType(batches)].flatMap(([ticketTypeId, ownBatches]) => {
     const section = sections.find((candidate) => candidate.ticketTypeId === ticketTypeId);
     return section
       ? [
@@ -84,7 +85,7 @@ export const batchLists = (
             ticketTypeId,
             ticketType: section.ticketType,
             lines: batchLines(
-              own,
+              ownBatches,
               { currency: section.currency, timezone: venue.timezone, salesOpenAt },
               now,
             ),
@@ -93,21 +94,19 @@ export const batchLists = (
       : [];
   });
 
-/** What opens at `opensAt`: the sales, or the next batch after a time in which nothing was on sale. */
 const isFirstOpening = (
   { batches, salesOpenAt }: Pick<EventDetails, 'batches' | 'salesOpenAt'>,
   opensAt: string,
 ) =>
   batches.length === 0 || (salesOpenAt !== null && Date.parse(salesOpenAt) === Date.parse(opensAt));
 
-export const opensInWords = (
+export const formatOpening = (
   event: Pick<EventDetails, 'batches' | 'salesOpenAt' | 'venue'>,
   opensAt: string,
 ): string =>
   `${isFirstOpening(event, opensAt) ? 'Sales open' : 'Next tickets'} ${formatDayTime(opensAt, event.venue.timezone)}`;
 
-/** "The next 500 tickets open then." Nothing for the first opening, which its title says all of. */
-export const nextTicketsWords = (
+export const describeNextTickets = (
   event: Pick<EventDetails, 'batches' | 'salesOpenAt'>,
   opensAt: string,
   now: number,
@@ -115,50 +114,56 @@ export const nextTicketsWords = (
   if (isFirstOpening(event, opensAt)) {
     return '';
   }
-  const next = [...byType(event.batches).values()]
-    .flatMap((own) => currentBatch(own, new Date(now)) ?? [])
+  const openingBatches = [...groupByTicketType(event.batches).values()]
+    .flatMap((ownBatches) => currentBatch(ownBatches, new Date(now)) ?? [])
     .filter((batch) => batch.opensAt && Date.parse(batch.opensAt) === Date.parse(opensAt));
   const count =
-    next.length > 0 && next.every(({ quantity }) => quantity !== null)
-      ? next.reduce((sum, { quantity }) => sum + quantity!, 0)
+    openingBatches.length > 0 && openingBatches.every(({ quantity }) => quantity !== null)
+      ? openingBatches.reduce((sum, { quantity }) => sum + quantity!, 0)
       : null;
   return `The next ${count === null ? 'tickets' : plural(count, 'ticket')} open then. `;
 };
 
 /** The higher of what stands on the page and what the API has said. */
-export const totalNow = (quote: Quote | null, selection: Selection, totalMinor: number): number =>
-  quote?.selection === selection ? Math.max(quote.totalMinor, totalMinor) : totalMinor;
+export const getCurrentTotal = (
+  quote: Quote | null,
+  selection: Selection,
+  totalMinor: number,
+): number => (quote?.selection === selection ? Math.max(quote.totalMinor, totalMinor) : totalMinor);
 
-/** What the tickets cost now, for somebody who has seen less. `seen` are the batches whose price stood on their page. */
-export const dearerInWords = (
+/** What the tickets cost now, for somebody who has seen less. `seenBatchIds` are those whose price stood on their page. */
+export const priceIncreaseNotice = (
   { totalMinor, currency, over }: Pick<Json<PriceChange>, 'totalMinor' | 'currency' | 'over'>,
-  { count, wasMinor, seen }: { count: number; wasMinor: number; seen: ReadonlySet<string> },
-): Told => {
-  const [why] = over.filter(({ id }) => seen.has(id));
-  const text = `${plural(count, 'ticket')} ${count === 1 ? 'is' : 'are'} ${formatPrice(totalMinor, currency)} now, not ${formatPrice(wasMinor, currency)}. Nothing is held yet.`;
-  switch (why?.because) {
+  {
+    count,
+    previousTotalMinor,
+    seenBatchIds,
+  }: { count: number; previousTotalMinor: number; seenBatchIds: ReadonlySet<string> },
+): NoticeContent => {
+  const endedBatch = over.find(({ id }) => seenBatchIds.has(id));
+  const text = `${plural(count, 'ticket')} ${count === 1 ? 'is' : 'are'} ${formatPrice(totalMinor, currency)} now, not ${formatPrice(previousTotalMinor, currency)}. Nothing is held yet.`;
+  switch (endedBatch?.because) {
     case BATCH_OVER_REASON.SOLD_OUT:
-      return { title: `${why.name} has just sold out`, text };
+      return { title: `${endedBatch.name} has just sold out`, text };
     case BATCH_OVER_REASON.ENDED:
-      return { title: `${why.name} has just ended`, text };
+      return { title: `${endedBatch.name} has just ended`, text };
     case BATCH_OVER_REASON.TOO_FEW:
       return {
-        title: `${why.name} has only ${formatCount(why.left)} left for one order`,
-        text: `${text} Choose ${why.left === 1 ? 'one' : `${formatCount(why.left)} or fewer`} for the old price.`,
+        title: `${endedBatch.name} has only ${formatCount(endedBatch.left)} left for one order`,
+        text: `${text} Choose ${endedBatch.left === 1 ? 'one' : `${formatCount(endedBatch.left)} or fewer`} for the old price.`,
       };
     case undefined:
       return { title: 'The price has changed', text };
   }
 };
 
-/** The same for a page that sees it happen, while something is picked on it. `seen` are the batches whose price stood there before. */
-export const overSince = (
+export const findEndedBatches = (
   { batches }: Pick<EventDetails, 'batches'>,
-  seen: ReadonlySet<string>,
+  seenBatchIds: ReadonlySet<string>,
   now: number,
 ): PriceChange['over'] =>
   batches
-    .filter((batch) => seen.has(batch.id) && isBatchOver(batch, new Date(now)))
+    .filter((batch) => seenBatchIds.has(batch.id) && isBatchOver(batch, new Date(now)))
     .map(({ id, name, soldOut }) => ({
       id,
       name,
@@ -166,11 +171,12 @@ export const overSince = (
       left: 0,
     }));
 
-/** The batches whose prices the page shows: of each ticket type the one that sells now or opens next. */
-export const batchesShown = (
+export const getShownBatchIds = (
   { batches }: Pick<EventDetails, 'batches'>,
   now: number,
 ): ReadonlySet<string> =>
   new Set(
-    [...byType(batches).values()].flatMap((own) => currentBatch(own, new Date(now))?.id ?? []),
+    [...groupByTicketType(batches).values()].flatMap(
+      (ownBatches) => currentBatch(ownBatches, new Date(now))?.id ?? [],
+    ),
   );

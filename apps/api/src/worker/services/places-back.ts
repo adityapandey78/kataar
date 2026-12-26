@@ -62,7 +62,6 @@ export class PlacesBack {
     });
   }
 
-  /** `signal` ends it between two organizations or events. */
   async checkWaitedEvents(signal?: AbortSignal): Promise<void> {
     const waitedEvents = await this.findWaitedEvents();
     const stillWatched = new Map<string, Watch>();
@@ -102,7 +101,6 @@ export class PlacesBack {
     );
   }
 
-  /** Tells people once its places have rested. Until then it answers what to keep watching. */
   private async checkEvent(
     event: { orgId: string; eventId: string },
     { free, hasQueue }: Vacancy,
@@ -119,12 +117,11 @@ export class PlacesBack {
     return null;
   }
 
-  /** The others do not wait for one that fails. */
   private logFailure(what: string, error: unknown): void {
     this.logger.error(`${what} is counted again later: ${describeError(error)}`);
   }
 
-  /** Those of one organization that people could buy for, in one call. Whoever waited for one that is over or cancelled is let go. */
+  /** Whoever waited for one that is over or cancelled is let go. */
   private countVacancies(orgId: string, eventIds: string[]): Promise<Map<string, Vacancy>> {
     return this.tenantDb.asKataar(orgId, async (tx) => {
       const now = this.clock.now();

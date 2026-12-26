@@ -21,7 +21,6 @@ import { GreetingLinksService } from '@/modules/greetings/services/greeting-link
 import { GreetingsService } from '@/modules/greetings/services/greetings.service.js';
 import { NewVideoDto } from '@/modules/media/dto/new-video.dto.js';
 
-/** The organizer's side. */
 @Controller('v1')
 @UseGuards(PrincipalGuard)
 export class GreetingsController {
@@ -62,7 +61,7 @@ export class GreetingsController {
   }
 }
 
-/** The performer's side: no account, only the link. */
+/** No account, only the link. */
 @Controller('v1/greeting-links/:token')
 export class GreetingLinksController {
   constructor(private readonly links: GreetingLinksService) {}

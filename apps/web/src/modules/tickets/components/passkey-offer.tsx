@@ -1,38 +1,36 @@
 'use client';
-import { useSyncExternalStore } from 'react';
 import { Button } from '@/common/components/button';
 import { Key } from '@/common/components/icons';
 import { BUTTON_SIZE } from '@/common/constants/looks';
-import { PASSKEY_ADDED } from '@/common/helpers/account-says';
+import { PASSKEY_ADDED } from '@/common/helpers/account-messages';
 import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
-import { useAnswer } from '@/common/hooks/use-answer';
-import { authClient, orThrow, useViewer } from '@/common/services/auth-client';
-import { passkeysQuestion } from '@/common/services/passkeys';
+import { useApiQuery } from '@/common/hooks/use-api-query';
+import { usePasskeySupport } from '@/common/hooks/use-passkey-support';
+import { authClient, throwOnAuthError, useViewer } from '@/common/services/auth-client';
+import { passkeysQuery } from '@/common/services/passkeys';
 
-const neverChanges = () => () => undefined;
-
-/** For someone signed in without one. An offer only: if asking fails, nothing is offered. */
+/** Only an offer: when asking for theirs fails, nothing is offered. */
 export const PasskeyOffer = ({ className = '' }: { className?: string }) => {
   const { viewer } = useViewer();
-  // False while rendering on the server, which cannot know
-  const supported = useSyncExternalStore(
-    neverChanges,
-    () => 'PublicKeyCredential' in window,
-    () => false,
-  );
-  const { data: passkeys, reload } = useAnswer(
-    viewer && supported ? passkeysQuestion(viewer.email) : null,
+  const hasPasskeySupport = usePasskeySupport();
+  const { data: passkeys, reload } = useApiQuery(
+    viewer && hasPasskeySupport ? passkeysQuery(viewer.email) : null,
   );
   const { busy, error, run } = useAction(explainAuth);
   if (passkeys?.length !== 0) {
     return null;
   }
-  // A cancelled prompt leaves the offer in place
-  const add = () =>
-    void run(() => orThrow(authClient.passkey.addPasskey()), PASSKEY_ADDED).then((added) =>
-      added ? reload() : undefined,
+  const addPasskey = async () => {
+    const isAdded = await run(
+      () => throwOnAuthError(authClient.passkey.addPasskey()),
+      PASSKEY_ADDED,
     );
+    // Otherwise, as after a cancelled prompt, the offer stays
+    if (isAdded) {
+      await reload();
+    }
+  };
   return (
     <aside
       className={`flex flex-wrap items-center justify-between gap-x-10 gap-y-4 border-y border-line py-5 ${className}`}
@@ -48,7 +46,7 @@ export const PasskeyOffer = ({ className = '' }: { className?: string }) => {
           </span>
         )}
       </p>
-      <Button size={BUTTON_SIZE.SMALL} busy={busy} onClick={add}>
+      <Button size={BUTTON_SIZE.SMALL} busy={busy} onClick={() => void addPasskey()}>
         <Key />
         Add a passkey
       </Button>

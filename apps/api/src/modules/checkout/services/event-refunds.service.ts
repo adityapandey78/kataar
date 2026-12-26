@@ -90,7 +90,6 @@ export class EventRefundsService {
     return refused;
   }
 
-  /** Cancelled since then, in whichever organization. */
   async loadCancelledSince(since: Date): Promise<CancelledEvent[]> {
     const cancelled = await this.tenantDb.asPublic((tx) =>
       tx
@@ -123,7 +122,7 @@ export class EventRefundsService {
     );
   }
 
-  /** One pass over all orders. False when one of them could not be written. */
+  /** False when one of them could not be written. */
   private async refundEachOrder(event: CancelledEvent): Promise<boolean> {
     let areAllDone = true;
     let after: string | null = null;

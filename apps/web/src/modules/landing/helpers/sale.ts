@@ -1,5 +1,5 @@
 import { randomFrom } from '@/common/helpers/poster-seed';
-import { HOLD_SECONDS, HOUSE, MOST_SEATS } from '@/modules/landing/constants/example-house';
+import { HOLD_SECONDS, HOUSE, MAX_SEATS } from '@/modules/landing/constants/example-house';
 import {
   EXAMPLE_SALE_ACTION,
   EXAMPLE_SALE_NEWS,
@@ -7,95 +7,105 @@ import {
   EXAMPLE_SEAT,
   type ExampleSeat,
 } from '@/modules/landing/constants/sale';
-import type { Sale, SaleAction } from '@/modules/landing/types/helpers';
+import type { ExampleSale, ExampleSaleAction } from '@/modules/landing/types/helpers';
 
-export const openSale = (): Sale => {
+const SHARE_TAKEN_AT_OPENING = 0.3;
+
+export const openSale = (): ExampleSale => {
   const random = randomFrom('opening night');
   return {
     seats: Array.from({ length: HOUSE.seatCount }, () =>
-      random() < 0.3 ? EXAMPLE_SEAT.TAKEN : EXAMPLE_SEAT.FREE,
+      random() < SHARE_TAKEN_AT_OPENING ? EXAMPLE_SEAT.TAKEN : EXAMPLE_SEAT.FREE,
     ),
     stage: EXAMPLE_SALE_STAGE.CHOOSING,
     secondsLeft: HOLD_SECONDS,
-    returned: [],
+    returnedSeats: [],
     news: null,
   };
 };
 
-export const seatsThat = ({ seats }: Sale, state: ExampleSeat) =>
-  seats.flatMap((seat, i) => (seat === state ? [i] : []));
+export const findSeats = ({ seats }: ExampleSale, state: ExampleSeat): number[] =>
+  seats.flatMap((seat, index) => (seat === state ? [index] : []));
 
-const give = (sale: Sale, from: ExampleSeat, to: ExampleSeat) =>
-  sale.seats.map((seat) => (seat === from ? to : seat));
-
-export const sell = (sale: Sale, action: SaleAction): Sale => {
+export const updateSale = (sale: ExampleSale, action: ExampleSaleAction): ExampleSale => {
   switch (action.type) {
-    case EXAMPLE_SALE_ACTION.TOGGLE_SEAT: {
-      const { seats, stage } = sale;
-      const mine = seats[action.seat] === EXAMPLE_SEAT.YOURS;
-      if (stage !== EXAMPLE_SALE_STAGE.CHOOSING || seats[action.seat] === EXAMPLE_SEAT.TAKEN) {
-        return sale;
-      }
-      if (!mine && seatsThat(sale, EXAMPLE_SEAT.YOURS).length === MOST_SEATS) {
-        return sale;
-      }
-      return {
-        ...sale,
-        seats: seats.with(action.seat, mine ? EXAMPLE_SEAT.FREE : EXAMPLE_SEAT.YOURS),
-        news: null,
-      };
-    }
+    case EXAMPLE_SALE_ACTION.TOGGLE_SEAT:
+      return toggleSeat(sale, action.seat);
     case EXAMPLE_SALE_ACTION.HOLD:
-      return seatsThat(sale, EXAMPLE_SEAT.YOURS).length > 0 &&
-        sale.stage === EXAMPLE_SALE_STAGE.CHOOSING
-        ? { ...sale, stage: EXAMPLE_SALE_STAGE.HELD, secondsLeft: HOLD_SECONDS, news: null }
-        : sale;
+      return holdPickedSeats(sale);
     case EXAMPLE_SALE_ACTION.PAY:
       return sale.stage === EXAMPLE_SALE_STAGE.HELD
         ? { ...sale, stage: EXAMPLE_SALE_STAGE.PAID }
         : sale;
     case EXAMPLE_SALE_ACTION.RELEASE:
-      return sale.stage === EXAMPLE_SALE_STAGE.HELD
-        ? {
-            ...sale,
-            stage: EXAMPLE_SALE_STAGE.CHOOSING,
-            seats: give(sale, EXAMPLE_SEAT.YOURS, EXAMPLE_SEAT.FREE),
-          }
-        : sale;
-    case EXAMPLE_SALE_ACTION.SECOND_PASSED: {
-      if (sale.stage !== EXAMPLE_SALE_STAGE.HELD) {
-        return sale;
-      }
-      if (sale.secondsLeft > 1) {
-        return { ...sale, secondsLeft: sale.secondsLeft - 1 };
-      }
-      return {
-        ...sale,
-        stage: EXAMPLE_SALE_STAGE.CHOOSING,
-        seats: give(sale, EXAMPLE_SEAT.YOURS, EXAMPLE_SEAT.FREE),
-        returned: seatsThat(sale, EXAMPLE_SEAT.YOURS),
-        news: EXAMPLE_SALE_NEWS.TIME_RAN_OUT,
-      };
-    }
-    case EXAMPLE_SALE_ACTION.RIVAL_BUYS: {
-      // The next buyer takes what just came back. A seat that is only picked, not held, can still be lost.
-      const free = seatsThat(sale, EXAMPLE_SEAT.FREE);
-      const picked =
-        sale.stage === EXAMPLE_SALE_STAGE.CHOOSING ? seatsThat(sale, EXAMPLE_SEAT.YOURS) : [];
-      const back = sale.returned.filter((seat) => sale.seats[seat] === EXAMPLE_SEAT.FREE);
-      const wanted = back.length > 0 ? back : [...free, ...picked];
-      const seat = wanted[Math.floor(action.random * wanted.length)];
-      if (seat === undefined) {
-        return sale;
-      }
-      return {
-        ...sale,
-        seats: sale.seats.with(seat, EXAMPLE_SEAT.TAKEN),
-        returned: back.filter((other) => other !== seat),
-        news: picked.includes(seat) ? EXAMPLE_SALE_NEWS.SOMEBODY_WAS_FASTER : sale.news,
-      };
-    }
+      return sale.stage === EXAMPLE_SALE_STAGE.HELD ? putSeatsBack(sale) : sale;
+    case EXAMPLE_SALE_ACTION.SECOND_PASSED:
+      return countDown(sale);
+    case EXAMPLE_SALE_ACTION.RIVAL_BUYS:
+      return sellToRival(sale, action.random);
     case EXAMPLE_SALE_ACTION.START_AGAIN:
       return openSale();
   }
+};
+
+const toggleSeat = (sale: ExampleSale, index: number): ExampleSale => {
+  const seat = sale.seats[index];
+  if (sale.stage !== EXAMPLE_SALE_STAGE.CHOOSING || seat === EXAMPLE_SEAT.TAKEN) {
+    return sale;
+  }
+  const isPicked = seat === EXAMPLE_SEAT.YOURS;
+  if (!isPicked && findSeats(sale, EXAMPLE_SEAT.YOURS).length === MAX_SEATS) {
+    return sale;
+  }
+  return {
+    ...sale,
+    seats: sale.seats.with(index, isPicked ? EXAMPLE_SEAT.FREE : EXAMPLE_SEAT.YOURS),
+    news: null,
+  };
+};
+
+const holdPickedSeats = (sale: ExampleSale): ExampleSale => {
+  const hasPicked = findSeats(sale, EXAMPLE_SEAT.YOURS).length > 0;
+  if (!hasPicked || sale.stage !== EXAMPLE_SALE_STAGE.CHOOSING) {
+    return sale;
+  }
+  return { ...sale, stage: EXAMPLE_SALE_STAGE.HELD, secondsLeft: HOLD_SECONDS, news: null };
+};
+
+const putSeatsBack = (sale: ExampleSale): ExampleSale => ({
+  ...sale,
+  stage: EXAMPLE_SALE_STAGE.CHOOSING,
+  seats: sale.seats.map((seat) => (seat === EXAMPLE_SEAT.YOURS ? EXAMPLE_SEAT.FREE : seat)),
+});
+
+const countDown = (sale: ExampleSale): ExampleSale => {
+  if (sale.stage !== EXAMPLE_SALE_STAGE.HELD) {
+    return sale;
+  }
+  if (sale.secondsLeft > 1) {
+    return { ...sale, secondsLeft: sale.secondsLeft - 1 };
+  }
+  return {
+    ...putSeatsBack(sale),
+    returnedSeats: findSeats(sale, EXAMPLE_SEAT.YOURS),
+    news: EXAMPLE_SALE_NEWS.TIME_RAN_OUT,
+  };
+};
+
+const sellToRival = (sale: ExampleSale, random: number): ExampleSale => {
+  const freeSeats = findSeats(sale, EXAMPLE_SEAT.FREE);
+  const pickedSeats =
+    sale.stage === EXAMPLE_SALE_STAGE.CHOOSING ? findSeats(sale, EXAMPLE_SEAT.YOURS) : [];
+  const returnedSeats = sale.returnedSeats.filter((seat) => freeSeats.includes(seat));
+  const wantedSeats = returnedSeats.length > 0 ? returnedSeats : [...freeSeats, ...pickedSeats];
+  const boughtSeat = wantedSeats[Math.floor(random * wantedSeats.length)];
+  if (boughtSeat === undefined) {
+    return sale;
+  }
+  return {
+    ...sale,
+    seats: sale.seats.with(boughtSeat, EXAMPLE_SEAT.TAKEN),
+    returnedSeats: returnedSeats.filter((seat) => seat !== boughtSeat),
+    news: pickedSeats.includes(boughtSeat) ? EXAMPLE_SALE_NEWS.SOMEBODY_WAS_FASTER : sale.news,
+  };
 };

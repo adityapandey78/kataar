@@ -2,18 +2,17 @@
 
 import { type RefObject, useEffect, useRef, useState } from 'react';
 
-/** Whether an element is on screen, so that what moves can rest when nobody sees it. */
-export const useVisible = <T extends Element>(): [RefObject<T | null>, boolean] => {
-  const target = useRef<T>(null);
-  const [visible, setVisible] = useState(false);
+export const useVisible = <T extends Element>(): [ref: RefObject<T | null>, isVisible: boolean] => {
+  const ref = useRef<T>(null);
+  const [isVisible, setIsVisible] = useState(false);
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry!.isIntersecting), {
+    const observer = new IntersectionObserver(([entry]) => setIsVisible(entry!.isIntersecting), {
       threshold: 0.15,
     });
-    if (target.current) {
-      observer.observe(target.current);
+    if (ref.current) {
+      observer.observe(ref.current);
     }
     return () => observer.disconnect();
   }, []);
-  return [target, visible];
+  return [ref, isVisible];
 };
