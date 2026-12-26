@@ -1,4 +1,9 @@
 /** A code never changes once it is out: programs of organizers and the website read it. */
+export const ACCOUNT_ERROR = {
+  /** Nobody can sign in or out, or change an account, for a moment. */
+  UNAVAILABLE: 'auth.unavailable',
+} as const;
+
 export const BATCH_ERROR = {
   AFTER_SALES: 'batch.after_sales',
   ALREADY_OPEN: 'batch.already_open',

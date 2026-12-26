@@ -4,11 +4,13 @@ import type { Type } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
+import type { Redis } from 'ioredis';
 import { Client as Database, Pool } from 'pg';
 import { expect, inject, vi } from 'vitest';
 import type { OrgRole } from '@kataar/shared';
 import { AppModule } from '@/app.module.js';
 import { configureApp, createHttpAdapter } from '@/app.setup.js';
+import { VALKEY } from '@/common/cache/valkey.module.js';
 import { CLOCK } from '@/common/clock/clock.js';
 import { MailService } from '@/common/mail/mail.service.js';
 import type { Clock } from '@/common/types/clock.js';
@@ -148,6 +150,28 @@ export const createTestApp = async (
   const http = app.getHttpAdapter().getInstance();
   await http.ready();
   return { app, http, mail, clock, connectionName: workflowSchema };
+};
+
+/**
+ * As in an outage, this API's client has no connection and waits for the next try. That is far away, so whoever asks Valkey without
+ * looking first runs into the end of the test. What was in Valkey is still there afterwards.
+ */
+export const whileValkeyIsAway = async <Answer>(
+  { app }: TestApp,
+  meanwhile: () => Promise<Answer>,
+): Promise<Answer> => {
+  const valkey = app.get<Redis>(VALKEY);
+  const { retryStrategy } = valkey.options;
+  valkey.options.retryStrategy = () => 600_000;
+  valkey.disconnect(true);
+  await vi.waitFor(() => expect(valkey.status).toBe('reconnecting'));
+  try {
+    return await meanwhile();
+  } finally {
+    valkey.options.retryStrategy = retryStrategy;
+    valkey.disconnect();
+    await valkey.connect();
+  }
 };
 
 /**

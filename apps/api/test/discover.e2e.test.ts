@@ -12,6 +12,7 @@ import {
   type Organizer,
   ownerQuery,
   type TestApp,
+  whileValkeyIsAway,
 } from '@test/support.js';
 
 type Found = Json<Discovery>;
@@ -835,21 +836,13 @@ describe('discovering events (e2e)', () => {
   it('goes on without a wait while Valkey cannot be reached: a list, and every page of a store', async () => {
     const place = 'Daman-discover';
     await show(first, 'Forgotten Boat', place, 0);
-    const valkey = t.app.get<Redis>(VALKEY);
-    const { port } = valkey.options;
-    valkey.options.port = 1; // nothing listens there, so the client keeps trying to reconnect, as in an outage
-    valkey.disconnect(true);
-    try {
+    await whileValkeyIsAway(t, async () => {
       expect((await discover({ city: place })).events).toMatchObject([
         { name: 'Forgotten Boat', left: 'many' },
       ]);
       expect((await anyone.request('GET', `/v1/store/${first.slug}`)).statusCode).toBe(200);
-    } finally {
-      valkey.options.port = port;
-      valkey.disconnect();
-      await valkey.connect();
-    }
-    // One wait for the client to give up takes 13 to 15 seconds
+    });
+    // Whoever waits for Valkey waits for longer than this
   }, 10_000);
 
   it('never shows a draft, or an event that nobody can buy any more', async () => {

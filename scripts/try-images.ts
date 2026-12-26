@@ -29,6 +29,9 @@ const LOOK_AROUND = `
     return answer.text();
   };
   await ask('http://gate:4200/readyz');
+  // The API works without Valkey, and says so here only
+  const { checks } = JSON.parse(await ask('http://api:4100/readyz'));
+  if (!checks.valkey) console.log('api: does not reach Valkey');
   const page = await ask('http://web:3100/explore');
   const files = page.match(/\\/_next\\/static\\/[^"\\\\]+\\.(?:css|js)/g) ?? [];
   if (files.length === 0) console.log('web: a page without scripts and styles');

@@ -4,6 +4,7 @@ export const SEND_CODE_PATH = '/email-otp/send-verification-otp';
 export const CODE_FOR_SIGN_IN = 'sign-in';
 export const CHANGE_PASSWORD_PATH = '/change-password';
 export const LEAVE_PATH = '/organization/leave';
+export const GET_SESSION_PATH = '/get-session';
 
 /**
  * The auth library's routes that are reachable over HTTP. Everything else it offers, now or after an upgrade, answers
@@ -14,7 +15,7 @@ export const OPEN_ROUTES: ReadonlySet<string> = new Set([
   '/sign-in/email',
   '/sign-in/email-otp',
   '/sign-out',
-  '/get-session',
+  GET_SESSION_PATH,
   '/request-password-reset',
   '/reset-password',
   SEND_CODE_PATH,
