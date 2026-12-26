@@ -2,48 +2,51 @@ import { EVENT_ERROR } from '@kataar/shared';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { MOOD } from '@/common/constants/moods';
 import { people } from '@/common/helpers/format';
-import { ApiError, isUnanswered } from '@/common/services/api';
+import { ApiError, isOutcomeUnknown } from '@/common/services/api';
 import { NEXT_STEP, SAVE_OUTCOME } from '@/modules/shows/constants/save-outcome';
-import type { News, NewsNotice, Toned } from '@/modules/shows/types/helpers';
+import type { SaveOutcome, SaveOutcomeNotice, NoticeWithTone } from '@/modules/shows/types/helpers';
 
-/** What saving an event led to. `opens` is when sales open by themselves, unless they are open. */
-export const newsNotice = (news: News, opens: string | null): NewsNotice => {
-  switch (news.kind) {
+/** `opening` is when sales open by themselves, unless they are open. */
+export const saveOutcomeNotice = (
+  outcome: SaveOutcome,
+  opening: string | null,
+): SaveOutcomeNotice => {
+  switch (outcome.kind) {
     case SAVE_OUTCOME.DRAFT:
       return {
-        mark: MOOD.NOD,
+        icon: MOOD.NOD,
         title: 'Saved as a draft',
         text: 'Buyers cannot see it. When everything is right, put it on sale from here.',
       };
     case SAVE_OUTCOME.CHANGED:
       return {
-        mark: MOOD.NOD,
+        icon: MOOD.NOD,
         title: 'Your changes are saved',
         text: 'It is still a draft, so buyers cannot see it. When everything is right, put it on sale from here.',
       };
     case SAVE_OUTCOME.ON_SALE:
       return {
-        mark: MOOD.JOY,
-        way: NEXT_STEP.COPY_LINK,
-        ...(opens === null
+        icon: MOOD.JOY,
+        action: NEXT_STEP.COPY_LINK,
+        ...(opening === null
           ? { title: 'It is on sale', text: 'Buyers can see it and buy now. Send them the link.' }
           : {
               title: 'Buyers can see it now',
-              text: `Sales open by themselves on ${opens}. Send the link before then.`,
+              text: `Sales open by themselves on ${opening}. Send the link before then.`,
             }),
       };
     case SAVE_OUTCOME.NOT_ON_SALE:
       return {
         tone: NOTICE_TONE.FAILED,
-        mark: MOOD.OOPS,
+        icon: MOOD.OOPS,
         title: 'Saved, but not on sale',
-        ...whyNotOnSale(news.error),
+        ...notOnSaleReason(outcome.error),
       };
   }
 };
 
-const whyNotOnSale = (error: unknown): Pick<NewsNotice, 'text' | 'way'> => {
-  if (!(error instanceof ApiError) || isUnanswered(error)) {
+const notOnSaleReason = (error: unknown): Pick<SaveOutcomeNotice, 'text' | 'action'> => {
+  if (!(error instanceof ApiError) || isOutcomeUnknown(error)) {
     return {
       text: 'No answer came from Kataar. Check your connection, then press Put on sale again.',
     };
@@ -52,7 +55,7 @@ const whyNotOnSale = (error: unknown): Pick<NewsNotice, 'text' | 'way'> => {
     case EVENT_ERROR.STARTS_IN_PAST:
       return {
         text: 'The start time has passed. Choose a later one, then put it on sale. Everything you typed is saved.',
-        way: NEXT_STEP.CHANGE_DATE,
+        action: NEXT_STEP.CHANGE_DATE,
       };
     case EVENT_ERROR.CHANGED:
       return {
@@ -62,22 +65,22 @@ const whyNotOnSale = (error: unknown): Pick<NewsNotice, 'text' | 'way'> => {
       // Not every reason the API gives ends with a full stop
       return {
         text: `${error.message.replace(/\.?$/, '.')} Buyers cannot see the event yet. Everything you typed is saved.`,
-        way: NEXT_STEP.CHECK_EVENT,
+        action: NEXT_STEP.CHECK_EVENT,
       };
   }
 };
 
-/** Before the waiting room of an event is switched off. `joined` is null while nobody knows how many have. */
-export const roomOffNotice = (joined: number | null): Toned => {
-  if (joined === 0) {
+/** Before the waiting room of an event is switched off. `joinedCount` is null while nobody knows it. */
+export const waitingRoomOffNotice = (joinedCount: number | null): NoticeWithTone => {
+  if (joinedCount === 0) {
     return { text: 'Nobody has joined yet, so nobody loses a place.' };
   }
   return {
     tone: NOTICE_TONE.CAREFUL,
     title:
-      joined === null
+      joinedCount === null
         ? 'People may have joined already'
-        : `${people(joined)} ${joined === 1 ? 'has' : 'have'} joined already`,
+        : `${people(joinedCount)} ${joinedCount === 1 ? 'has' : 'have'} joined already`,
     text: 'They lose their place in the draw when you save. Everyone can choose at the same time once sales open. To keep the places, switch the waiting room on again.',
   };
 };

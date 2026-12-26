@@ -1,15 +1,30 @@
-/** A name in a sentence, which may lead somewhere. */
-export interface Named {
+import type { ActivityEntry } from '@/modules/settings/types/services';
+
+export interface LinkedName {
   name: string;
   href?: string;
 }
 
-export type Sentence = (string | Named)[];
+export type Sentence = (string | LinkedName)[];
 
-/** Something to read. In amber when someone should look into it. */
-export interface Said {
+/** What nobody wrote down reads as an empty text or 0. */
+export interface ActivityFacts {
+  target: LinkedName;
+  details: ActivityEntry['metadata'];
+  isAboutSelf: boolean;
+  text(key: string): string;
+  count(key: string): number;
+  named(key: string): LinkedName;
+  role(key: string): string;
+  /** Of `amountMinor`, unless another key is given. */
+  money(key?: string): string;
+}
+
+export type SentenceWriter = (facts: ActivityFacts) => Sentence;
+
+export interface StatusText {
   text: string;
-  alert: boolean;
+  needsAttention: boolean;
 }
 
 export interface WebhookErrors {

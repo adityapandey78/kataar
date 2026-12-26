@@ -13,38 +13,37 @@ import { Back, Trash } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import { PosterField } from '@/modules/shows/components/poster-field';
 import { PEOPLE_LIST } from '@/modules/shows/constants/form';
+import { personRemoved } from '@/modules/shows/helpers/form-undo-messages';
 import {
   changePerson,
+  createPerson,
   movePerson,
-  newPerson,
-  putPersonBack,
-  withoutPerson,
+  removePerson,
+  restorePerson,
 } from '@/modules/shows/helpers/people-form';
-import { personRemoved } from '@/modules/shows/helpers/says';
 import { useUndoOffer } from '@/modules/shows/hooks/use-undo-offer';
-import type { PeopleFieldsProps, PersonProps } from '@/modules/shows/types/components';
+import type { PeopleFieldsProps, PersonFieldsProps } from '@/modules/shows/types/components';
 import type { PeopleKind, PersonForm } from '@/modules/shows/types/helpers';
 
-const LISTS = {
+const LIST_TEXTS = {
   performers: {
     title: 'Who is on stage?',
     hint: 'Optional. One name in each field, spelled as fans would search for it. The first one stands first.',
-    one: 'performer',
+    personWord: 'performer',
     roleLabel: 'What they do, optional',
     roleHint: 'Such as sitar, or host.',
-    most: MAX_PERFORMERS,
+    max: MAX_PERFORMERS,
   },
   sponsors: {
     title: 'Who supports it?',
     hint: 'Optional. Sponsors stand at the end of the page, small.',
-    one: 'sponsor',
+    personWord: 'sponsor',
     roleLabel: 'What they are, optional',
     roleHint: 'Such as tea partner.',
-    most: MAX_SPONSORS,
+    max: MAX_SPONSORS,
   },
 } as const;
 
-/** Who is on stage, in the order of the bill, and who pays for it. */
 export const PeopleFields = (props: PeopleFieldsProps) => {
   const { performers, sponsors } = props.people;
   return (
@@ -72,30 +71,37 @@ const PeopleList = ({
   onChange,
   leaveField,
 }: PeopleFieldsProps & { kind: PeopleKind }) => {
-  const { title, hint, one, most } = LISTS[kind];
+  const { title, hint, personWord, max } = LIST_TEXTS[kind];
   const list = people[kind];
-  const entries = useRef<HTMLUListElement>(null);
-  const add = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const addButtonRef = useRef<HTMLButtonElement>(null);
   const offerUndo = useUndoOffer();
-  /** Only for whoever cannot see it. */
-  const [moved, setMoved] = useState('');
+  const [moveAnnouncement, setMoveAnnouncement] = useState('');
+  const labelOf = ({ name }: PersonForm, index: number) =>
+    name.trim() || `${personWord} ${index + 1}`;
 
-  const move = (person: PersonForm, place: number, by: -1 | 1) => {
-    const to = place + by;
-    if (to < 0 || to >= list.length) {
+  const add = () => {
+    flushSync(() =>
+      onChange((current) => ({ ...current, [kind]: [...current[kind], createPerson()] })),
+    );
+    listRef.current?.querySelector<HTMLElement>(':scope > li:last-child input')?.focus();
+  };
+  const move = (person: PersonForm, index: number, by: -1 | 1) => {
+    const newIndex = index + by;
+    if (newIndex < 0 || newIndex >= list.length) {
       return;
     }
-    onChange((now) => movePerson(now, kind, person.key, by));
-    setMoved(`${calledOr(person, `${one} ${place + 1}`)}: ${to + 1} of ${list.length}`);
+    onChange((current) => movePerson(current, kind, person.key, by));
+    setMoveAnnouncement(`${labelOf(person, index)}: ${newIndex + 1} of ${list.length}`);
   };
-  const remove = (person: PersonForm, place: number) => {
+  const remove = (person: PersonForm, index: number) => {
     pictures.of(person.key).stop();
-    flushSync(() => onChange((now) => withoutPerson(now, kind, person.key)));
+    flushSync(() => onChange((current) => removePerson(current, kind, person.key)));
     // The button pressed went away with its entry
-    add.current?.focus();
+    addButtonRef.current?.focus();
     offerUndo(
-      personRemoved(one, person.name, place + 1, () =>
-        onChange((now) => putPersonBack(now, kind, person, place)),
+      personRemoved(personWord, person.name, index + 1, () =>
+        onChange((current) => restorePerson(current, kind, person, index)),
       ),
     );
   };
@@ -103,63 +109,47 @@ const PeopleList = ({
     <fieldset className="min-w-0">
       <legend className="font-semibold">{title}</legend>
       <p className="text-[0.9375rem] leading-snug text-mute">{hint}</p>
-      <ul ref={entries} className="mt-4 grid gap-6 empty:hidden">
-        {list.map((person, place) => (
-          <Person
+      <ul ref={listRef} className="mt-4 grid gap-6 empty:hidden">
+        {list.map((person, index) => (
+          <PersonFields
             key={person.key}
             kind={kind}
             person={person}
-            called={calledOr(person, `${one} ${place + 1}`)}
-            place={place}
-            isLast={place === list.length - 1}
+            personLabel={labelOf(person, index)}
+            index={index}
+            isLast={index === list.length - 1}
             upload={pictures.of(person.key)}
             errors={errors}
-            onChange={(part) => onChange((now) => changePerson(now, kind, person.key, part))}
-            onMove={(by) => move(person, place, by)}
-            onRemove={() => remove(person, place)}
+            onChange={(part) =>
+              onChange((current) => changePerson(current, kind, person.key, part))
+            }
+            onMove={(by) => move(person, index, by)}
+            onRemove={() => remove(person, index)}
             leaveField={leaveField}
           />
         ))}
       </ul>
-      <output className="sr-only">{moved}</output>
-      {list.length < most ? (
-        <TextButton
-          ref={add}
-          onClick={() => {
-            flushSync(() => onChange((now) => ({ ...now, [kind]: [...now[kind], newPerson()] })));
-            entries.current?.querySelector<HTMLElement>(':scope > li:last-child input')?.focus();
-          }}
-        >
-          Add a {one}
+      <output className="sr-only">{moveAnnouncement}</output>
+      {list.length < max ? (
+        <TextButton ref={addButtonRef} onClick={add}>
+          Add a {personWord}
         </TextButton>
       ) : (
-        <p className="mt-3 text-mute">{most} at most.</p>
+        <p className="mt-3 text-mute">{max} at most.</p>
       )}
     </fieldset>
   );
 };
 
-const calledOr = ({ name }: PersonForm, number: string) => name.trim() || number;
-
-const Person = ({
-  kind,
-  person: { key, name, role, link, picture },
-  called,
-  place,
-  isLast,
-  upload,
-  errors,
-  onChange,
-  onMove,
-  onRemove,
-  leaveField,
-}: PersonProps) => {
-  const { one, roleLabel, roleHint } = LISTS[kind];
+const PersonFields = (props: PersonFieldsProps) => {
+  const { kind, person, personLabel, index, upload, errors, onChange, leaveField } = props;
+  const { key, name, role, link, picture } = person;
+  const { personWord, roleLabel, roleHint } = LIST_TEXTS[kind];
   return (
     <li>
-      <fieldset aria-label={called} className="min-w-0 border-l-4 border-line pl-4 sm:pl-6">
+      <fieldset aria-label={personLabel} className="min-w-0 border-l-4 border-line pl-4 sm:pl-6">
         <p className="figures mb-1 font-bold first-letter:uppercase">
-          {one} {place + 1}
+          {personWord} {index + 1}
         </p>
         <div className="grid items-start gap-4 sm:grid-cols-2">
           <Field
@@ -203,51 +193,61 @@ const Person = ({
             seed={key}
             picture={picture}
             upload={upload}
-            onTakeAway={() => onChange({ picture: null })}
+            onRemove={() => onChange({ picture: null })}
           />
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-4">
-          {/* Not switched off at the ends: the keyboard would lose its place there */}
-          <Move
-            label={`Move ${called} up`}
-            off={place === 0}
-            turn="rotate-90"
-            onClick={() => onMove(-1)}
-          />
-          <Move
-            label={`Move ${called} down`}
-            off={isLast}
-            turn="-rotate-90"
-            onClick={() => onMove(1)}
-          />
-          <TextButton aria-label={`Remove ${called}`} onClick={onRemove}>
-            <Trash />
-            Remove
-          </TextButton>
-        </div>
+        <PersonButtons {...props} />
       </fieldset>
     </li>
   );
 };
 
-const Move = ({
+const PersonButtons = ({
+  personLabel,
+  index,
+  isLast,
+  onMove,
+  onRemove,
+}: Pick<PersonFieldsProps, 'personLabel' | 'index' | 'isLast' | 'onMove' | 'onRemove'>) => (
+  <div className="mt-2 flex flex-wrap items-center gap-x-4">
+    <MoveButton
+      label={`Move ${personLabel} up`}
+      isAtEnd={index === 0}
+      iconClass="rotate-90"
+      onClick={() => onMove(-1)}
+    />
+    <MoveButton
+      label={`Move ${personLabel} down`}
+      isAtEnd={isLast}
+      iconClass="-rotate-90"
+      onClick={() => onMove(1)}
+    />
+    <TextButton aria-label={`Remove ${personLabel}`} onClick={onRemove}>
+      <Trash />
+      Remove
+    </TextButton>
+  </div>
+);
+
+/** Not switched off at the ends: the keyboard would lose its place there. */
+const MoveButton = ({
   label,
-  off,
-  turn,
+  isAtEnd,
+  iconClass,
   onClick,
 }: {
   label: string;
-  off: boolean;
-  turn: string;
+  isAtEnd: boolean;
+  iconClass: string;
   onClick(): void;
 }) => (
   <TextButton
     aria-label={label}
     data-name=""
-    aria-disabled={off || undefined}
-    className={`min-w-11 justify-center ${off ? 'text-faint' : ''}`}
+    aria-disabled={isAtEnd || undefined}
+    className={`min-w-11 justify-center ${isAtEnd ? 'text-faint' : ''}`}
     onClick={onClick}
   >
-    <Back className={turn} />
+    <Back className={iconClass} />
   </TextButton>
 );

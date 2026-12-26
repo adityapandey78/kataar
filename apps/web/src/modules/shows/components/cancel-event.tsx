@@ -4,50 +4,51 @@ import { PERMISSION } from '@kataar/shared';
 import { Cross, Return } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { Panel, Row, Rows } from '@/common/components/panel';
-import { ActionLink, ConfirmButton, focusLost, TextButton } from '@/common/components/text-button';
-import { LoadError, Waiting } from '@/common/components/waiting';
+import { ActionLink, ConfirmButton, TextButton } from '@/common/components/text-button';
+import { LoadError, LoadingOrError } from '@/common/components/waiting';
+import { CURRENCY } from '@/common/constants/currency';
 import { NOTICE_TONE } from '@/common/constants/looks';
+import { ORDER_FILTER } from '@/common/constants/order-filter';
 import { ROUTE } from '@/common/constants/routes';
+import { isFocusLost } from '@/common/helpers/focus';
 import { formatCount, formatMoney, plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { REFRESH_MS, useAnswer } from '@/common/hooks/use-answer';
+import { REFRESH_MS, useApiQuery } from '@/common/hooks/use-api-query';
 import type { Show } from '@/common/types/services';
 import {
-  askToCancel,
-  howFar,
-  isOneDate,
-  passGoesFirst,
-  tryAgainWords,
-} from '@/modules/shows/helpers/cancel-words';
-import { eventCancelled, refundsTriedAgain } from '@/modules/shows/helpers/says';
-import { cancellationQuestion, cancelShow, retryRefunds } from '@/modules/shows/services/shows-api';
+  cancelPassFirstText,
+  cancelQuestion,
+  isDateOfSeries,
+  refundProgressText,
+  retryRefundsLabel,
+} from '@/modules/shows/helpers/cancel-text';
+import { eventCancelled, refundsTriedAgain } from '@/modules/shows/helpers/show-messages';
+import { cancellationQuery, cancelShow, retryRefunds } from '@/modules/shows/services/shows-api';
 import type { Cancellation } from '@/modules/shows/types/services';
 
-/** While money is on its way back. */
-const UNDERWAY_MS = 3_000;
+const REFUND_PROGRESS_REFRESH_MS = 3_000;
 
-/** The way to call an event off, at the end of its page, for those who may both end it and send money back. */
 export const CancelEvent = ({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> }) => {
   const { can } = useAccount();
   return (
     can(PERMISSION.CATALOG_WRITE) &&
-    can(PERMISSION.ORDER_REFUND) && <Asked show={show} onChanged={onChanged} />
+    can(PERMISSION.ORDER_REFUND) && <CancelPanel show={show} onChanged={onChanged} />
   );
 };
 
-const Asked = ({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> }) => {
-  const { data, error, reload } = useAnswer(cancellationQuestion(show.id));
-  const what = isOneDate(show) ? 'this date' : 'this event';
+const CancelPanel = ({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> }) => {
+  const { data, error, reload } = useApiQuery(cancellationQuery(show.id));
+  const what = isDateOfSeries(show) ? 'this date' : 'this event';
   const passFirst = data?.passFirst ?? null;
   // The question went away because the pass goes first, so whoever had it open goes on from the way there
-  const toPass = useRef<HTMLAnchorElement>(null);
-  const couldAsk = useRef(false);
+  const passLinkRef = useRef<HTMLAnchorElement>(null);
+  const couldCancel = useRef(false);
   useEffect(() => {
-    if (passFirst && couldAsk.current && focusLost()) {
-      toPass.current?.focus();
+    if (passFirst && couldCancel.current && isFocusLost()) {
+      passLinkRef.current?.focus();
     }
-    couldAsk.current = data !== undefined && !passFirst;
+    couldCancel.current = data !== undefined && !passFirst;
   }, [data, passFirst]);
   const cancel = () =>
     cancelShow(show.id).then(onChanged, (refused: unknown) => {
@@ -64,19 +65,19 @@ const Asked = ({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> 
           <ConfirmButton
             danger
             icon={<Cross />}
-            {...askToCancel(show, data)}
-            keep="Keep it"
+            {...cancelQuestion(show, data)}
+            cancelLabel="Keep it"
             onAsk={reload}
             onConfirm={cancel}
-            says={eventCancelled(show.name)}
+            messages={eventCancelled(show.name)}
           >
             {`Cancel ${what}`}
           </ConfirmButton>
         )}
         {data && passFirst && (
           <>
-            <p className="mt-3 max-w-xl">{passGoesFirst(data.passHolders)}</p>
-            <ActionLink ref={toPass} href={`${ROUTE.EVENTS}/${passFirst}`}>
+            <p className="mt-3 max-w-xl">{cancelPassFirstText(data.passHolders)}</p>
+            <ActionLink ref={passLinkRef} href={`${ROUTE.EVENTS}/${passFirst}`}>
               Open the pass
             </ActionLink>
           </>
@@ -86,33 +87,33 @@ const Asked = ({ show, onChanged }: { show: Show; onChanged(): Promise<unknown> 
   );
 };
 
-/** What has become of the money of an event that is cancelled. Only for those who may see orders. */
 export const RefundsUnderway = ({ eventId }: { eventId: string }) => {
   const { can } = useAccount();
-  return can(PERMISSION.ORDER_READ) && <Progress eventId={eventId} />;
+  return can(PERMISSION.ORDER_READ) && <RefundPanels eventId={eventId} />;
 };
 
-const Progress = ({ eventId }: { eventId: string }) => {
+const RefundPanels = ({ eventId }: { eventId: string }) => {
   const { can } = useAccount();
   const [triedAgain, setTriedAgain] = useState(false);
   // What the page remembers is what the question before the cancelling knew, and that says that nobody gets anything
-  const { data, error, reload } = useAnswer(cancellationQuestion(eventId), {
-    fresh: true,
-    every: (known) => (triedAgain || (known?.refunds.underway ?? 0) > 0 ? UNDERWAY_MS : REFRESH_MS),
+  const { data, error, reload } = useApiQuery(cancellationQuery(eventId), {
+    skipCache: true,
+    refetchInterval: (known) =>
+      triedAgain || (known?.refunds.underway ?? 0) > 0 ? REFUND_PROGRESS_REFRESH_MS : REFRESH_MS,
   });
   const { busy, error: failure, run } = useAction();
   // The button goes away with the last refused one, and whoever pressed it hears how far it is now
-  const howFarItIs = useRef<HTMLParagraphElement>(null);
+  const progressRef = useRef<HTMLParagraphElement>(null);
   const isNoneRefused = data?.refunds.refused === 0;
   useEffect(() => {
-    if (triedAgain && isNoneRefused && focusLost()) {
-      howFarItIs.current?.focus();
+    if (triedAgain && isNoneRefused && isFocusLost()) {
+      progressRef.current?.focus();
     }
   }, [triedAgain, isNoneRefused]);
   if (!data) {
     return (
       <Panel title="Refunds">
-        <Waiting what="the refunds" error={error} onRetry={reload} />
+        <LoadingOrError what="the refunds" error={error} onRetry={reload} />
       </Panel>
     );
   }
@@ -130,8 +131,8 @@ const Progress = ({ eventId }: { eventId: string }) => {
         }
       >
         <div className="border-t border-line pt-4">
-          <p ref={howFarItIs} tabIndex={-1} className="max-w-xl text-lg leading-snug">
-            {howFar(refunds)}
+          <p ref={progressRef} tabIndex={-1} className="max-w-xl text-lg leading-snug">
+            {refundProgressText(refunds)}
           </p>
           {refunds.refused > 0 && (
             <div className="flex flex-wrap gap-x-8">
@@ -143,11 +144,11 @@ const Progress = ({ eventId }: { eventId: string }) => {
                   }
                 >
                   <Return />
-                  {tryAgainWords(refunds.refused)}
+                  {retryRefundsLabel(refunds.refused)}
                 </TextButton>
               )}
               <ActionLink
-                href={`${ROUTE.ORDERS}?${new URLSearchParams({ eventId, status: 'refused' })}`}
+                href={`${ROUTE.ORDERS}?${new URLSearchParams({ eventId, status: ORDER_FILTER.REFUND_REFUSED })}`}
               >
                 Open the refused ones
               </ActionLink>
@@ -156,20 +157,19 @@ const Progress = ({ eventId }: { eventId: string }) => {
           {failure && <Notice tone={NOTICE_TONE.FAILED}>{failure}</Notice>}
         </div>
       </Panel>
-      {outside.count > 0 && <Outside eventId={eventId} outside={outside} />}
+      {outside.count > 0 && <RefundsOutsideKataar eventId={eventId} outside={outside} />}
     </div>
   );
 };
 
-/** Cash and the like: nobody but the organizer can give it back. */
-const Outside = ({
+const RefundsOutsideKataar = ({
   eventId,
   outside: { count, totalMinor, currency, orders },
 }: {
   eventId: string;
   outside: Cancellation['outside'];
 }) => {
-  const money = (minor: number) => formatMoney(minor, currency ?? 'INR');
+  const money = (minor: number) => formatMoney(minor, currency ?? CURRENCY);
   return (
     <Panel title="You give this back yourself" aside={money(totalMinor)}>
       <p className="mb-3 max-w-xl text-mute">
@@ -192,7 +192,7 @@ const Outside = ({
       </Rows>
       {count > orders.length && (
         <ActionLink
-          href={`${ROUTE.ORDERS}?${new URLSearchParams({ eventId, status: 'cancelled' })}`}
+          href={`${ROUTE.ORDERS}?${new URLSearchParams({ eventId, status: ORDER_FILTER.CANCELLED })}`}
         >
           All {formatCount(count)} orders
         </ActionLink>

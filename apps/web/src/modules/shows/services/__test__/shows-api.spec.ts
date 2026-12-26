@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { peopleFrom } from '@/modules/shows/helpers/people-form';
+import { toPeopleForm } from '@/modules/shows/helpers/people-form';
 import {
   changeOpening,
   changePeople,
   moveShow,
   publishShow,
-  putMapBack,
-  sayAllAges,
-  sayEnd,
+  saveAllAges,
+  saveEnd,
 } from '@/modules/shows/services/shows-api';
+import { putMapBack } from '@/modules/shows/services/venues-api';
 
 /** Refuses the change, and shows the event as `status` to whoever looks. */
 const refusing = (code: string, status = 'on_sale') =>
@@ -92,13 +92,13 @@ describe('an answer given with one press, on a page that may be an hour old', ()
 
   it('says the end of the event that was looked at', async () => {
     const sent = eventNow();
-    await sayEnd('e1', event, event.endsAt);
+    await saveEnd('e1', event, event.endsAt);
     expect(sent()).toEqual([{ endsAt: event.endsAt }]);
   });
 
   it('confirms no end of an event that has been moved meanwhile', async () => {
     const sent = eventNow({ startsAt: '2030-01-02T11:30:00.000Z' });
-    await expect(sayEnd('e1', event, event.endsAt)).rejects.toMatchObject({
+    await expect(saveEnd('e1', event, event.endsAt)).rejects.toMatchObject({
       code: 'event.changed',
     });
     expect(sent()).toEqual([]);
@@ -133,7 +133,7 @@ describe('an answer given with one press, on a page that may be an hour old', ()
 
   it('keeps the languages and terms that somebody has written meanwhile', async () => {
     const sent = eventNow();
-    await sayAllAges('e1');
+    await saveAllAges('e1');
     expect(sent()).toEqual([
       { minAge: null, allAges: true, languages: ['hi'], terms: 'No re-entry' },
     ]);
@@ -147,7 +147,7 @@ describe('an answer given with one press, on a page that may be an hour old', ()
 
     it('replaces the lists that were looked at, and nothing that comes between', async () => {
       const sent = eventNow({ ...named('Meera'), version: 'v7' });
-      await changePeople('e1', named('Meera'), peopleFrom(named('Tara')));
+      await changePeople('e1', named('Meera'), toPeopleForm(named('Tara')));
       expect(sent()).toEqual([
         {
           performers: [{ id: 'Tara', name: 'Tara', role: null, pictureId: null }],
@@ -160,7 +160,7 @@ describe('an answer given with one press, on a page that may be an hour old', ()
     it('does not undo what somebody else has saved meanwhile', async () => {
       const sent = eventNow({ ...named('Meera', 'Arjun Rao'), version: 'v8' });
       await expect(
-        changePeople('e1', named('Meera'), peopleFrom(named('Tara'))),
+        changePeople('e1', named('Meera'), toPeopleForm(named('Tara'))),
       ).rejects.toMatchObject({
         code: 'event.changed',
         message: expect.stringMatching(/^Somebody has changed this event meanwhile\./),
@@ -170,20 +170,20 @@ describe('an answer given with one press, on a page that may be an hour old', ()
 
     it('is done when the first try has saved it and only its answer was lost', async () => {
       const sent = eventNow({ ...named('Tara'), version: 'v8' });
-      await changePeople('e1', named('Meera'), peopleFrom(named('Tara')));
+      await changePeople('e1', named('Meera'), toPeopleForm(named('Tara')));
       expect(sent()).toEqual([]);
     });
 
     it('is still said to all coming dates when this one names them already', async () => {
       const sent = eventNow({ ...named('Tara'), version: 'v8' });
-      await changePeople('e1', named('Tara'), peopleFrom(named('Tara')), 'coming');
+      await changePeople('e1', named('Tara'), toPeopleForm(named('Tara')), 'coming');
       expect(sent()).toMatchObject([{ version: 'v8' }]);
     });
   });
 
   it('takes back no age that somebody has given meanwhile', async () => {
     const sent = eventNow({ minAge: 18 });
-    await expect(sayAllAges('e1')).rejects.toMatchObject({ code: 'event.changed' });
+    await expect(saveAllAges('e1')).rejects.toMatchObject({ code: 'event.changed' });
     expect(sent()).toEqual([]);
   });
 });

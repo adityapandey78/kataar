@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { AUDIT_ACTIONS, AUDIT_KINDS } from '@kataar/shared';
-import { activityPath, readActivity } from '@/modules/settings/helpers/activity-filters';
-import { dayHeading, whatWasDone, whoDid } from '@/modules/settings/helpers/activity-words';
-import type { Entry } from '@/modules/settings/types/services';
+import { activityPath, parseActivityFilters } from '@/modules/settings/helpers/activity-filters';
+import {
+  formatDayHeading,
+  activitySentence,
+  getActorName,
+} from '@/modules/settings/helpers/activity-text';
+import type { ActivityEntry } from '@/modules/settings/types/services';
 
 const ID = '0197b7a2-0000-7000-8000-00009f2c41ab';
-const entry = (action: string, part: Partial<Entry> = {}): Entry => ({
+const entry = (action: string, part: Partial<ActivityEntry> = {}): ActivityEntry => ({
   id: ID,
   createdAt: '2027-01-10T04:00:00.000Z',
   action,
@@ -14,8 +18,8 @@ const entry = (action: string, part: Partial<Entry> = {}): Entry => ({
   metadata: {},
   ...part,
 });
-const text = (of: Entry) =>
-  whatWasDone(of)
+const text = (activity: ActivityEntry) =>
+  activitySentence(activity)
     .map((part) => (typeof part === 'string' ? part : part.name))
     .join('');
 const target = (type: string, name: string | null, orderId: string | null = null) => ({
@@ -181,8 +185,8 @@ describe('the activity in words', () => {
       'gave back order 1A2B3C4D, because the event was moved',
     ],
     [entry('something.new'), 'something.new'],
-  ])('%#: %s', (of, said) => {
-    expect(text(of)).toBe(said);
+  ])('%#: %s', (activity, sentence) => {
+    expect(text(activity)).toBe(sentence);
   });
 
   it('has a sentence for every action there is', () => {
@@ -193,25 +197,29 @@ describe('the activity in words', () => {
 
   it('leads to what has a page', () => {
     expect(
-      whatWasDone(entry('booking.refunded', { target: target('booking', '1A2B3C4D', 'h1') }))[1],
+      activitySentence(
+        entry('booking.refunded', { target: target('booking', '1A2B3C4D', 'h1') }),
+      )[1],
     ).toMatchObject({ href: '/dashboard/orders/h1' });
   });
 
   it('names who did it', () => {
-    expect(whoDid(entry('x', { actor: { type: 'api_key', id: 'k', name: 'Till' } }))).toBe(
+    expect(getActorName(entry('x', { actor: { type: 'api_key', id: 'k', name: 'Till' } }))).toBe(
       'API key Till',
     );
-    expect(whoDid(entry('x', { actor: { type: 'system', id: null, name: null } }))).toBe('Kataar');
-    expect(whoDid(entry('x', { actor: { type: 'user', id: ID, name: null } }))).toBe(
+    expect(getActorName(entry('x', { actor: { type: 'system', id: null, name: null } }))).toBe(
+      'Kataar',
+    );
+    expect(getActorName(entry('x', { actor: { type: 'user', id: ID, name: null } }))).toBe(
       'person 9F2C41AB',
     );
   });
 
   it("names the days in the reader's own timezone", () => {
     const now = Date.parse('2027-01-10T20:00:00Z');
-    expect(dayHeading('2027-01-10T04:00:00Z', 'UTC', now)).toBe('Today');
-    expect(dayHeading('2027-01-10T04:00:00Z', 'Asia/Kolkata', now)).toBe('Yesterday');
-    expect(dayHeading('2026-12-31T04:00:00Z', 'UTC', now)).toBe('Thu 31 Dec 2026');
+    expect(formatDayHeading('2027-01-10T04:00:00Z', 'UTC', now)).toBe('Today');
+    expect(formatDayHeading('2027-01-10T04:00:00Z', 'Asia/Kolkata', now)).toBe('Yesterday');
+    expect(formatDayHeading('2026-12-31T04:00:00Z', 'UTC', now)).toBe('Thu 31 Dec 2026');
   });
 
   it('keeps its filters in the address', () => {
@@ -222,10 +230,10 @@ describe('the activity in words', () => {
       'from=2027-01-10&to=2027-01-12&actor=u1',
       ...AUDIT_KINDS.map((kind) => `kind=${kind}`),
     ]) {
-      expect(activityPath(readActivity(new URLSearchParams(address)))).toBe(
+      expect(activityPath(parseActivityFilters(new URLSearchParams(address)))).toBe(
         `/dashboard/settings/activity${address && `?${address}`}`,
       );
     }
-    expect(readActivity(new URLSearchParams('kind=gossip')).kind).toBe('not_sales');
+    expect(parseActivityFilters(new URLSearchParams('kind=gossip')).kind).toBe('not_sales');
   });
 });

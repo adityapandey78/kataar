@@ -4,7 +4,6 @@ import { Field, TextArea } from '@/common/components/field';
 import { languageName } from '@/common/helpers/languages';
 import type { RulesFieldsProps } from '@/modules/shows/types/components';
 
-/** What somebody would be sorry to learn only at the gate. */
 export const RulesFields = ({
   form: { minAge, allAges, languages, terms },
   errors,
@@ -37,7 +36,7 @@ export const RulesFields = ({
       }
       options={LANGUAGES}
       chosen={languages}
-      most={MAX_LANGUAGES}
+      max={MAX_LANGUAGES}
       name={languageName}
       onChange={(chosen) => change({ languages: chosen })}
     />

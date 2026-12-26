@@ -1,15 +1,14 @@
 'use client';
-import { type CSSProperties, useState } from 'react';
-import { Strokes } from '@/common/components/strokes';
+import { type CSSProperties, type PointerEvent, useState } from 'react';
+import { BlankText } from '@/common/components/blank-text';
 import { MOUSE } from '@/common/constants/keyboard';
-import { bestOf } from '@/modules/money/helpers/strokes';
+import { findBestStroke } from '@/modules/money/helpers/daily-sales';
 import type { Stroke } from '@/modules/money/types/helpers';
 import '@/modules/money/money.css';
 
-/** The queue motif as a chart: a stroke per day, as tall as its tickets. One is chosen and named in full above them. */
 export const DayStrokes = ({ strokes }: { strokes: Stroke[] }) => {
-  const [chosen, choose] = useState(() => bestOf(strokes));
-  const most = Math.max(1, ...strokes.map(({ tickets }) => tickets));
+  const [chosen, setChosen] = useState(() => findBestStroke(strokes));
+  const mostTickets = Math.max(1, ...strokes.map(({ tickets }) => tickets));
   const sentence = strokes[chosen]?.sentence;
   return (
     <div>
@@ -22,7 +21,7 @@ export const DayStrokes = ({ strokes }: { strokes: Stroke[] }) => {
             data-chosen={i === chosen || undefined}
             data-none={tickets === 0 || undefined}
           >
-            <i style={{ height: `${(tickets / most) * 100}%` }} />
+            <i style={{ height: `${(tickets / mostTickets) * 100}%` }} />
           </span>
         ))}
         {/* Over the strokes and unseen: finger, mouse, keyboard and screen reader get what they know */}
@@ -33,21 +32,11 @@ export const DayStrokes = ({ strokes }: { strokes: Stroke[] }) => {
           min={0}
           max={strokes.length - 1}
           value={chosen}
-          onChange={(event) => choose(Number(event.target.value))}
-          onPointerMove={({ pointerType, currentTarget, clientX }) => {
-            if (pointerType !== MOUSE) {
-              return;
+          onChange={(event) => setChosen(Number(event.target.value))}
+          onPointerMove={(event) => {
+            if (event.pointerType === MOUSE) {
+              setChosen(strokeUnderPointer(event, strokes.length));
             }
-            const { left, width } = currentTarget.getBoundingClientRect();
-            choose(
-              Math.max(
-                0,
-                Math.min(
-                  strokes.length - 1,
-                  Math.floor(((clientX - left) / width) * strokes.length),
-                ),
-              ),
-            );
           }}
         />
       </div>
@@ -55,11 +44,19 @@ export const DayStrokes = ({ strokes }: { strokes: Stroke[] }) => {
   );
 };
 
-/** A month of days with nothing in them yet. */
-export const DayStrokesBlank = () => (
+const strokeUnderPointer = (
+  { currentTarget, clientX }: PointerEvent<HTMLInputElement>,
+  strokeCount: number,
+): number => {
+  const { left, width } = currentTarget.getBoundingClientRect();
+  const stroke = Math.floor(((clientX - left) / width) * strokeCount);
+  return Math.max(0, Math.min(strokeCount - 1, stroke));
+};
+
+export const BlankDayStrokes = () => (
   <div>
     <p className="min-h-[3em] text-lg font-semibold sm:min-h-0">
-      <Strokes w="26ch" />
+      <BlankText width="26ch" />
     </p>
     <div className="day-strokes">
       {Array.from({ length: 30 }, (_, day) => (

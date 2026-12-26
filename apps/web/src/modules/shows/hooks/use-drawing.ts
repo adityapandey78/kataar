@@ -1,34 +1,33 @@
 'use client';
 import { useState } from 'react';
 import type { MapDrawing } from '@/modules/shows/types/helpers';
-import type { Step } from '@/modules/shows/types/hooks';
+import type { DrawingStep } from '@/modules/shows/types/hooks';
 
 /** More than anyone takes back. */
-const KEPT_STEPS = 100;
+const MAX_UNDO_STEPS = 100;
 
-/** The map while it is drawn, with a way back. */
 export const useDrawing = (initial: MapDrawing) => {
-  const [steps, setSteps] = useState<Step[]>([{ drawing: initial, what: 'start' }]);
-  /** While something is dragged. It becomes a step when it is let go. */
-  const [dragged, setDragged] = useState<MapDrawing | null>(null);
-  const last = steps.at(-1)!;
+  const [steps, setSteps] = useState<DrawingStep[]>([{ drawing: initial, what: 'start' }]);
+  const [draggedDrawing, setDraggedDrawing] = useState<MapDrawing | null>(null);
+  const lastStep = steps.at(-1)!;
+
+  const change = (drawing: MapDrawing, what: string) => {
+    setDraggedDrawing(null);
+    setSteps((before) => {
+      const continuesLastStep = before.length > 1 && before.at(-1)!.what === what;
+      const stepsToKeep = continuesLastStep ? before.slice(0, -1) : before.slice(-MAX_UNDO_STEPS);
+      return [...stepsToKeep, { drawing, what }];
+    });
+  };
   return {
-    drawing: dragged ?? last.drawing,
-    /** Without what is being dragged. */
-    settled: last.drawing,
+    drawing: draggedDrawing ?? lastStep.drawing,
+    settledDrawing: lastStep.drawing,
     canUndo: steps.length > 1,
-    change(drawing: MapDrawing, what: string) {
-      setDragged(null);
-      setSteps((before) => [
-        ...(before.length > 1 && before.at(-1)!.what === what
-          ? before.slice(0, -1)
-          : before.slice(-KEPT_STEPS)),
-        { drawing, what },
-      ]);
-    },
-    drag: setDragged,
+    change,
+    drag: setDraggedDrawing,
     /** What comes next is a step of its own, so that Undo can stop here. */
-    keep: () => setSteps((before) => [...before.slice(0, -1), { ...before.at(-1)!, what: 'kept' }]),
+    closeStep: () =>
+      setSteps((before) => [...before.slice(0, -1), { ...before.at(-1)!, what: 'kept' }]),
     undo: () => setSteps((before) => (before.length > 1 ? before.slice(0, -1) : before)),
     startAgain: (drawing: MapDrawing) => setSteps([{ drawing, what: 'start' }]),
   };

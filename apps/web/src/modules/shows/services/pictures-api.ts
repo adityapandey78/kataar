@@ -12,9 +12,8 @@ import {
 import { api, ApiError } from '@/common/services/api';
 import { sendFile } from '@/common/services/send-file';
 import type { Progress } from '@/common/types/services';
-import { refusedWords } from '@/modules/shows/helpers/picture-file';
+import { refusedPictureText } from '@/modules/shows/helpers/picture-file';
 
-/** Sends a picture and waits until it was checked. */
 export const sendPicture = (
   file: File,
   signal: AbortSignal,
@@ -23,24 +22,24 @@ export const sendPicture = (
   sendFile(
     file,
     {
-      expect: () =>
+      createUpload: () =>
         api<Json<NewPicture>>(HTTP_METHOD.POST, '/v1/pictures', {
           type: file.type,
           bytes: file.size,
         }),
       sendForMs: UPLOAD_SECONDS.picture * 1_000,
-      sent: (id) => api<Json<PictureFile>>(HTTP_METHOD.POST, `/v1/pictures/${id}/sent`),
-      look: (id) => api<Json<PictureFile>>(HTTP_METHOD.GET, `/v1/pictures/${id}`),
-      resultOf: ({ status, problem, picture }) => {
+      confirmSent: (id) => api<Json<PictureFile>>(HTTP_METHOD.POST, `/v1/pictures/${id}/sent`),
+      checkStatus: (id) => api<Json<PictureFile>>(HTTP_METHOD.GET, `/v1/pictures/${id}`),
+      toResult: ({ status, problem, picture }) => {
         if (status === MEDIA_FILE_STATUS.REFUSED) {
-          throw new ApiError(422, PICTURE_ERROR.REFUSED, refusedWords(problem));
+          throw new ApiError(422, PICTURE_ERROR.REFUSED, refusedPictureText(problem));
         }
         return picture;
       },
-      lookEveryMs: 1_000,
-      lookForMs: 90_000,
-      words: {
-        lost: refusedWords(PICTURE_PROBLEM.MISSING),
+      pollIntervalMs: 1_000,
+      pollTimeoutMs: 90_000,
+      messages: {
+        lost: refusedPictureText(PICTURE_PROBLEM.MISSING),
         slow: 'Checking this picture takes longer than it should. Go on without it, and add it later on the page of the event.',
       },
     },

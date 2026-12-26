@@ -15,15 +15,15 @@ import { LongList } from '@/common/components/long-list';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { Rows } from '@/common/components/panel';
-import { ShowRow, ShowRowsBlank } from '@/common/components/show-row';
+import { ShowRow, BlankShowRows } from '@/common/components/show-row';
 import { Tabs } from '@/common/components/tabs';
 import { ActionLink } from '@/common/components/text-button';
-import { Waiting } from '@/common/components/waiting';
+import { LoadingOrError } from '@/common/components/waiting';
 import { EMPTY_REASON } from '@/common/constants/looks';
 import { ROUTE } from '@/common/constants/routes';
 import { useAccount } from '@/common/hooks/use-account';
-import { useList } from '@/common/hooks/use-list';
-import { allShowsQuestion } from '@/common/services/sales';
+import { useApiList } from '@/common/hooks/use-api-list';
+import { allShowsQuery } from '@/common/services/sales';
 
 const LISTS: Readonly<
   Record<
@@ -32,7 +32,7 @@ const LISTS: Readonly<
       name: string;
       empty: {
         title: string;
-        line: typeof EMPTY_REASON.NOTHING_YET | typeof EMPTY_REASON.ALL_DONE;
+        reason: typeof EMPTY_REASON.NOTHING_YET | typeof EMPTY_REASON.ALL_DONE;
         children: string;
       };
     }
@@ -42,7 +42,7 @@ const LISTS: Readonly<
     name: 'Coming up',
     empty: {
       title: 'Nothing coming up',
-      line: EMPTY_REASON.NOTHING_YET,
+      reason: EMPTY_REASON.NOTHING_YET,
       children: 'Events that are on sale stand here until they are over.',
     },
   },
@@ -50,7 +50,7 @@ const LISTS: Readonly<
     name: 'Drafts',
     empty: {
       title: 'No drafts',
-      line: EMPTY_REASON.ALL_DONE,
+      reason: EMPTY_REASON.ALL_DONE,
       children: 'An event you save without putting it on sale waits here.',
     },
   },
@@ -58,7 +58,7 @@ const LISTS: Readonly<
     name: 'Over',
     empty: {
       title: 'Nothing is over yet',
-      line: EMPTY_REASON.NOTHING_YET,
+      reason: EMPTY_REASON.NOTHING_YET,
       children: `Events move here ${SHOW_OVER_AFTER_HOURS} hours after they end.`,
     },
   },
@@ -66,8 +66,8 @@ const LISTS: Readonly<
 
 export const ShowsPage = () => {
   const { can } = useAccount();
-  const asked = useSearchParams().get('when');
-  const when = SHOW_LISTS.find((list) => list === asked) ?? SHOW_LIST.UPCOMING;
+  const requestedList = useSearchParams().get('when');
+  const when = SHOW_LISTS.find((list) => list === requestedList) ?? SHOW_LIST.UPCOMING;
   return (
     <Page>
       <PageTitle>Events</PageTitle>
@@ -98,7 +98,7 @@ export const ShowsPage = () => {
 
 const ShowList = ({ when }: { when: ShowListName }) => {
   const { can } = useAccount();
-  const list = useList(allShowsQuestion(when, { group: GROUP_EVENTS_BY.SERIES }));
+  const list = useApiList(allShowsQuery(when, { group: GROUP_EVENTS_BY.SERIES }));
   const { pages, error, reload } = list;
   const [first] = pages;
   const shows = pages.flatMap((page) => page.shows);
@@ -106,9 +106,9 @@ const ShowList = ({ when }: { when: ShowListName }) => {
     <>
       {(error || !first) && (
         <div className={error ? 'my-6' : ''}>
-          <Waiting what="your events" error={error} onRetry={reload} lead>
-            <ShowRowsBlank rows={5} />
-          </Waiting>
+          <LoadingOrError what="your events" error={error} onRetry={reload} isMain>
+            <BlankShowRows rows={5} />
+          </LoadingOrError>
         </div>
       )}
       {first && shows.length === 0 && (

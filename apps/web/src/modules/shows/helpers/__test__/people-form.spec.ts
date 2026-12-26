@@ -2,21 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { type EventPeople, type Json, MAX_PERFORMERS, MAX_SPONSORS } from '@kataar/shared';
 import {
   movePerson,
-  newPerson,
-  NOBODY,
-  peopleBody,
-  peopleErrors,
-  peopleFrom,
-  putPersonBack,
-  samePeople,
-  withoutPerson,
-  withPicture,
+  createPerson,
+  NO_PEOPLE,
+  toPeopleBody,
+  validatePeople,
+  toPeopleForm,
+  restorePerson,
+  arePeopleEqual,
+  removePerson,
+  setPersonPicture,
 } from '@/modules/shows/helpers/people-form';
 import type { PeopleForm, PersonForm } from '@/modules/shows/types/helpers';
 
 const PICTURE = { id: 'p1', width: 600, height: 800, sizes: [], shareUrl: '' };
 const person = (name: string, more: Partial<PersonForm> = {}): PersonForm => ({
-  ...newPerson(),
+  ...createPerson(),
   key: name,
   name,
   ...more,
@@ -45,7 +45,7 @@ describe("what is sent of an event's people", () => {
   };
 
   it('is what was saved, with the ids, when nobody changes anything', () => {
-    expect(peopleBody(peopleFrom(saved))).toEqual({
+    expect(toPeopleBody(toPeopleForm(saved))).toEqual({
       performers: [
         { id: 'a', name: 'Arjun Rao', role: 'Sitar', pictureId: 'p1' },
         { id: 'm', name: 'Meera', role: null, pictureId: null },
@@ -64,9 +64,9 @@ describe("what is sent of an event's people", () => {
 
   it('has no id for somebody new, no spaces around the words, and nothing of a field that stayed empty', () => {
     expect(
-      peopleBody(
+      toPeopleBody(
         people(
-          [person(' Tara ', { role: ' ' }), newPerson()],
+          [person(' Tara ', { role: ' ' }), createPerson()],
           [person('Tea', { link: ' chai.example/tea ' })],
         ),
       ),
@@ -85,14 +85,16 @@ describe("what is sent of an event's people", () => {
   });
 });
 
-describe('peopleErrors', () => {
+describe('what is wrong with the people of an event', () => {
   it('finds nothing wrong with nobody, with an empty field, and with one name in both lists', () => {
-    expect(peopleErrors(NOBODY)).toEqual({});
-    expect(peopleErrors(people([newPerson(), person('Meera')], [person('Meera')]))).toEqual({});
+    expect(validatePeople(NO_PEOPLE)).toEqual({});
+    expect(validatePeople(people([createPerson(), person('Meera')], [person('Meera')]))).toEqual(
+      {},
+    );
   });
 
   it('says it under the second field with the same name, under one without a name, and under a link that leads nowhere', () => {
-    const wrong = peopleErrors(
+    const errors = validatePeople(
       people(
         [
           person('Meera'),
@@ -102,7 +104,7 @@ describe('peopleErrors', () => {
         ['http://chai.example', 'chai', 'me@chai.example'].map((link) => person(link, { link })),
       ),
     );
-    expect(wrong).toEqual({
+    expect(errors).toEqual({
       'person:again': 'Two fields say the same name.',
       'person:nameless': 'Type the name, or remove it.',
       'link:http://chai.example': expect.stringContaining('https://'),
@@ -118,10 +120,12 @@ describe('more names than fit, which only "Undo" can bring', () => {
 
   it('are wrong from the first one that is too much, and empty fields do not count', () => {
     expect(
-      peopleErrors(people([...many('P', MAX_PERFORMERS), newPerson()], many('S', MAX_SPONSORS))),
+      validatePeople(
+        people([...many('P', MAX_PERFORMERS), createPerson()], many('S', MAX_SPONSORS)),
+      ),
     ).toEqual({});
     expect(
-      peopleErrors(people(many('P', MAX_PERFORMERS + 2), many('S', MAX_SPONSORS + 1))),
+      validatePeople(people(many('P', MAX_PERFORMERS + 2), many('S', MAX_SPONSORS + 1))),
     ).toEqual({
       [`person:P ${MAX_PERFORMERS + 1}`]: 'Only 30 names fit. Remove one.',
       [`person:P ${MAX_PERFORMERS + 2}`]: 'Only 30 names fit. Remove one.',
@@ -130,7 +134,7 @@ describe('more names than fit, which only "Undo" can bring', () => {
   });
 });
 
-describe('samePeople', () => {
+describe('whether two lists of people are the same', () => {
   const bill = people(
     [person('Meera', { id: 'm', role: 'Sitar' }), person('Tara')],
     [person('Tea', { link: 'https://chai.example' })],
@@ -138,10 +142,10 @@ describe('samePeople', () => {
 
   it('does not mind ids, spaces and empty fields', () => {
     const typed = people(
-      [person(' Meera', { role: 'Sitar ' }), person('Tara', { id: 't' }), newPerson()],
+      [person(' Meera', { role: 'Sitar ' }), person('Tara', { id: 't' }), createPerson()],
       [person('Tea', { link: 'chai.example' })],
     );
-    expect(samePeople(bill, typed)).toBe(true);
+    expect(arePeopleEqual(bill, typed)).toBe(true);
   });
 
   it.each([
@@ -153,7 +157,7 @@ describe('samePeople', () => {
     ],
     ['another link', people(bill.performers, [person('Tea')])],
     ['one fewer', people(bill.performers.slice(1), bill.sponsors)],
-  ])('minds %s', (_what, other) => expect(samePeople(bill, other)).toBe(false));
+  ])('minds %s', (_what, other) => expect(arePeopleEqual(bill, other)).toBe(false));
 });
 
 describe('the order of the bill', () => {
@@ -167,7 +171,7 @@ describe('the order of the bill', () => {
   });
 
   it('is the same again after somebody was removed and put back, whatever was typed since', () => {
-    const without = withoutPerson(bill, 'performers', 'B');
+    const without = removePerson(bill, 'performers', 'B');
     expect(names(without)).toEqual(['A', 'C']);
     const typed = {
       ...without,
@@ -175,7 +179,7 @@ describe('the order of the bill', () => {
         one.name === 'C' ? { ...one, name: 'Cara' } : one,
       ),
     };
-    expect(names(putPersonBack(typed, 'performers', bill.performers[1]!, 1))).toEqual([
+    expect(names(restorePerson(typed, 'performers', bill.performers[1]!, 1))).toEqual([
       'A',
       'B',
       'Cara',
@@ -183,7 +187,7 @@ describe('the order of the bill', () => {
   });
 
   it('has a picture for the one it was sent for, wherever they stand by now, and for nobody once they are gone', () => {
-    const { performers, sponsors } = withPicture(
+    const { performers, sponsors } = setPersonPicture(
       movePerson(people(bill.performers, [person('S')]), 'performers', 'C', -1),
       'C',
       PICTURE,
@@ -194,6 +198,6 @@ describe('the order of the bill', () => {
       null,
       null,
     ]);
-    expect(withPicture(bill, 'gone', PICTURE)).toEqual(bill);
+    expect(setPersonPicture(bill, 'gone', PICTURE)).toEqual(bill);
   });
 });

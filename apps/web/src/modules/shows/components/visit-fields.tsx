@@ -8,14 +8,20 @@ import {
   settingOf,
   WEATHER_PLANS,
 } from '@kataar/shared';
-import { RadioChips } from '@/common/components/check-chips';
-import { Beneath, Field, TextArea } from '@/common/components/field';
+import { OptionCards, RadioChips } from '@/common/components/check-chips';
+import { FieldHelpText, Field, TextArea } from '@/common/components/field';
 import { LEVEL_WORDS, SETTING_NAMES, WEATHER_WORDS } from '@/common/constants/visit';
 import { YES_NO } from '@/modules/shows/constants/form';
-import { questionsFor, THINGS, venueWords } from '@/modules/shows/helpers/visit-form';
-import type { OptionProps, VisitFieldsProps } from '@/modules/shows/types/components';
+import {
+  getVenueTexts,
+  getVisitQuestions,
+  VISIT_LIST_FIELDS,
+} from '@/modules/shows/helpers/visit-form';
+import type { OptionQuestionProps, VisitFieldsProps } from '@/modules/shows/types/components';
 
-const THING_WORDS: Readonly<Record<(typeof THINGS)[number], { label: string; hint: string }>> = {
+const LIST_TEXTS: Readonly<
+  Record<(typeof VISIT_LIST_FIELDS)[number], { label: string; hint: string }>
+> = {
   included: { label: 'What is included?', hint: 'Separate with commas: bus, breakfast, guide.' },
   notIncluded: {
     label: 'What is not included?',
@@ -27,48 +33,48 @@ const THING_WORDS: Readonly<Record<(typeof THINGS)[number], { label: string; hin
   },
 };
 
-/** What somebody has to know who takes part or drops in. For everything else only where it is held, and whether it is for children. */
 export const VisitFields = ({ event, form, errors, change, leaveField }: VisitFieldsProps) => {
-  const asked = questionsFor(event);
+  const questions = getVisitQuestions(event);
+  const isActivity = isOuting(event);
   return (
     <>
-      {asked.levels.length > 0 && (
-        <OptionCards
-          legend={isOuting(event) ? 'How hard is it?' : 'Who is it for?'}
+      {questions.levels.length > 0 && (
+        <OptionQuestion
+          legend={isActivity ? 'How hard is it?' : 'Who is it for?'}
           hint={
-            isOuting(event)
+            isActivity
               ? 'In doubt, choose the harder one. Nobody should find out halfway up that it is too much.'
               : undefined
           }
-          options={asked.levels}
+          options={questions.levels}
           value={form.level}
-          words={LEVEL_WORDS}
+          texts={LEVEL_WORDS}
           onChange={(level) => change({ level })}
         />
       )}
-      {asked.things &&
-        THINGS.map((field) => (
+      {questions.things &&
+        VISIT_LIST_FIELDS.map((field) => (
           <TextArea
             key={field}
             rows={2}
-            {...THING_WORDS[field]}
+            {...LIST_TEXTS[field]}
             value={form[field]}
             error={errors[field]}
             onChange={(typed) => change({ [field]: typed.target.value })}
             onBlur={() => leaveField?.(field)}
           />
         ))}
-      {asked.weather && (
-        <OptionCards
+      {questions.weather && (
+        <OptionQuestion
           legend="What if the weather is bad?"
           hint="People ask this first. Answer it once here."
           options={WEATHER_PLANS}
           value={form.weather}
-          words={WEATHER_WORDS}
+          texts={WEATHER_WORDS}
           onChange={(weather) => change({ weather })}
         />
       )}
-      {asked.openingHours && (
+      {questions.openingHours && (
         <Field
           label="Opening hours"
           autoComplete="off"
@@ -104,50 +110,28 @@ export const VisitFields = ({ event, form, errors, change, leaveField }: VisitFi
 };
 
 export const VenueHint = ({ event }: { event: EventKind }) => {
-  const { hint } = venueWords(event);
+  const { hint } = getVenueTexts(event);
   return hint && <p className="-mt-3 text-lg text-mute">{hint}</p>;
 };
 
-/** One of a few, each with the sentence that buyers will read. */
-const OptionCards = <Value extends string>({
+const OptionQuestion = <Value extends string>({
   legend,
   hint,
   options,
   value,
-  words,
+  texts,
   onChange,
-}: OptionProps<Value>) => {
-  const id = useId();
+}: OptionQuestionProps<Value>) => {
+  const hintId = useId();
   return (
-    <fieldset className="min-w-0" aria-describedby={hint ? `${id}-hint` : undefined}>
+    <fieldset className="min-w-0" aria-describedby={hint ? hintId : undefined}>
       <legend className="mb-2.5 font-semibold">{legend}</legend>
-      <div className="grid gap-2">
-        {options.map((option) => (
-          <label key={option} htmlFor={`${id}-${option}`} className="option-card">
-            <input
-              id={`${id}-${option}`}
-              type="radio"
-              name={id}
-              aria-labelledby={`${id}-${option}-name`}
-              aria-describedby={`${id}-${option}-means`}
-              checked={value === option}
-              onChange={() => onChange(option)}
-            />
-            <span className="min-w-0">
-              <strong id={`${id}-${option}-name`} className="block">
-                {words[option].name}
-              </strong>
-              <span
-                id={`${id}-${option}-means`}
-                className="block text-[0.9375rem] leading-snug text-mute"
-              >
-                {words[option].means}
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
-      {hint && <Beneath id={`${id}-hint`} hint={hint} />}
+      <OptionCards
+        options={options.map((option) => ({ value: option, ...texts[option] }))}
+        value={value}
+        onChange={onChange}
+      />
+      {hint && <FieldHelpText id={hintId} hint={hint} />}
     </fieldset>
   );
 };

@@ -1,76 +1,58 @@
 'use client';
 import { useState } from 'react';
-import { Notice } from '@/common/components/notice';
-import { Panel } from '@/common/components/panel';
-import { NOTICE_TONE } from '@/common/constants/looks';
-import { useAction } from '@/common/hooks/use-action';
-import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
+import { EditablePanel } from '@/modules/shows/components/editable-panel';
+import { SavingForm } from '@/modules/shows/components/inline-form';
 import { VisitFields } from '@/modules/shows/components/visit-fields';
-import { VisitSaid } from '@/modules/shows/components/visit-said';
-import { isEmpty } from '@/modules/shows/helpers/event-form';
-import { visitSaved } from '@/modules/shows/helpers/says';
-import { visitBody, visitErrors, visitFormOf } from '@/modules/shows/helpers/visit-form';
-import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-import type { VisitPanelProps } from '@/modules/shows/types/components';
-import type { VisitForm } from '@/modules/shows/types/helpers';
+import { VisitSummary } from '@/modules/shows/components/visit-summary';
+import { visitSaved } from '@/modules/shows/helpers/detail-messages';
+import { hasNoErrors } from '@/modules/shows/helpers/field-errors';
+import { toVisitBody, toVisitForm, validateVisit } from '@/modules/shows/helpers/visit-form';
+import type { OpenInlineForm, VisitPanelProps } from '@/modules/shows/types/components';
 
-/** How hard it is, what to bring, when it is open. All of it can be put right while it sells. */
-export const VisitPanel = ({ name, event, mayChange, asked, onSave }: VisitPanelProps) => {
-  // Null while nobody is changing it
-  const [form, setForm] = useState<VisitForm | null>(null);
-  const { busy, error, run, clearError } = useAction();
-  const open = () => setForm(visitFormOf(event));
-  const { form: fields, opener } = useInPlace(form !== null, { asked, open });
-
-  if (form === null) {
-    return (
-      <Panel
-        title="For your visitors"
-        aside={
-          mayChange && (
-            <ChangeButton ref={opener} what="what your visitors have to know" onClick={open} />
-          )
-        }
-      >
-        <div className="border-t border-line pt-4">
-          <VisitSaid event={event} />
-        </div>
-      </Panel>
-    );
-  }
-
-  const stop = () => {
-    clearError();
-    setForm(null);
-  };
-  const wrong = visitErrors(form, event);
+export const VisitPanel = (props: VisitPanelProps) => {
+  const { event, mayChange, openRequestCount } = props;
   return (
-    <Panel title="For your visitors">
-      <form
-        ref={fields}
-        className="grid gap-6 border-t border-line pt-4"
-        onSubmit={async (submitted) => {
-          submitted.preventDefault();
-          if (!isEmpty(wrong)) {
-            return;
-          }
-          if (await run(() => onSave(visitBody(form, event)), visitSaved(name))) {
-            stop();
-          }
-        }}
-      >
-        <VisitFields
-          event={event}
-          form={form}
-          errors={wrong}
-          change={(part) => setForm({ ...form, ...part })}
-        />
-        <p className="text-mute">
-          Whoever has a ticket already is not told. Write to them about anything that matters.
-        </p>
-        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
-        <SaveOrCancel busy={busy} disabled={!isEmpty(wrong)} onCancel={stop} />
-      </form>
-    </Panel>
+    <EditablePanel
+      title="For your visitors"
+      what="what your visitors have to know"
+      mayChange={mayChange}
+      openRequestCount={openRequestCount}
+      renderForm={(inlineForm) => <ChangeVisitForm {...props} {...inlineForm} />}
+    >
+      <div className="border-t border-line pt-4">
+        <VisitSummary event={event} />
+      </div>
+    </EditablePanel>
+  );
+};
+
+const ChangeVisitForm = ({
+  name,
+  event,
+  onSave,
+  formRef,
+  closeForm,
+}: VisitPanelProps & OpenInlineForm) => {
+  const [form, setForm] = useState(() => toVisitForm(event));
+  const errors = validateVisit(form, event);
+  return (
+    <SavingForm
+      formRef={formRef}
+      className="grid gap-6 border-t border-line pt-4"
+      disabled={!hasNoErrors(errors)}
+      messages={visitSaved(name)}
+      save={() => onSave(toVisitBody(form, event))}
+      closeForm={closeForm}
+    >
+      <VisitFields
+        event={event}
+        form={form}
+        errors={errors}
+        change={(part) => setForm({ ...form, ...part })}
+      />
+      <p className="text-mute">
+        Whoever has a ticket already is not told. Write to them about anything that matters.
+      </p>
+    </SavingForm>
   );
 };

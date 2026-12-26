@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMPTY_VISIT,
-  NOTHING_SAID,
-  visitBody,
-  visitErrors,
-  visitFormOf,
+  NO_VISIT_ANSWERS,
+  toVisitBody,
+  validateVisit,
+  toVisitForm,
 } from '@/modules/shows/helpers/visit-form';
 import type { VisitForm } from '@/modules/shows/types/helpers';
 
@@ -25,7 +25,7 @@ const typed: VisitForm = {
 
 describe('the questions for outings, classes and exhibitions', () => {
   it('sends things as a list, each once, and what is typed without spaces around it', () => {
-    expect(visitBody(typed, TREK)).toEqual({
+    expect(toVisitBody(typed, TREK)).toEqual({
       level: 'easy',
       included: ['bus', 'breakfast', 'guide'],
       notIncluded: ['lunch'],
@@ -37,23 +37,23 @@ describe('the questions for outings, classes and exhibitions', () => {
   });
 
   it('says nothing about what this type is not asked, because the API keeps that for when the type is put right', () => {
-    expect(visitBody(typed, CLASS)).toEqual({
+    expect(toVisitBody(typed, CLASS)).toEqual({
       included: ['bus', 'breakfast', 'guide'],
       notIncluded: ['lunch'],
       bring: ['water', 'shoes with grip'],
       setting: 'both',
       forChildren: true,
     });
-    expect(visitBody(typed, SHOW)).toEqual({
+    expect(toVisitBody(typed, SHOW)).toEqual({
       openingHours: 'Every day',
       setting: 'both',
       forChildren: true,
     });
-    expect(visitBody(typed, PLAY)).toEqual({ setting: 'both', forChildren: true });
+    expect(toVisitBody(typed, PLAY)).toEqual({ setting: 'both', forChildren: true });
   });
 
   it('takes back what it is asked and nobody answers, and a level for another one that is chosen', () => {
-    expect(visitBody(EMPTY_VISIT, TREK)).toEqual({
+    expect(toVisitBody(EMPTY_VISIT, TREK)).toEqual({
       level: null,
       included: [],
       notIncluded: [],
@@ -62,23 +62,23 @@ describe('the questions for outings, classes and exhibitions', () => {
       setting: null,
       forChildren: null,
     });
-    expect(visitBody({ ...EMPTY_VISIT, level: 'beginners' }, CLASS)).toMatchObject({
+    expect(toVisitBody({ ...EMPTY_VISIT, level: 'beginners' }, CLASS)).toMatchObject({
       level: 'beginners',
     });
-    expect(visitBody(EMPTY_VISIT, CLASS)).toMatchObject({ level: null });
+    expect(toVisitBody(EMPTY_VISIT, CLASS)).toMatchObject({ level: null });
   });
 
   it('is filled again with what was saved', () => {
-    const saved = visitBody(typed, TREK);
-    expect(visitBody(visitFormOf({ ...NOTHING_SAID, ...saved }), TREK)).toEqual(saved);
+    const saved = toVisitBody(typed, TREK);
+    expect(toVisitBody(toVisitForm({ ...NO_VISIT_ANSWERS, ...saved }), TREK)).toEqual(saved);
   });
 
   it('needs opening hours only for what people drop in to, and never an answer about an outing', () => {
-    expect(visitErrors(EMPTY_VISIT, SHOW)).toEqual({
+    expect(validateVisit(EMPTY_VISIT, SHOW)).toEqual({
       openingHours: 'Tell people when it is open.',
     });
     for (const kind of [TREK, CLASS, PLAY]) {
-      expect(visitErrors(EMPTY_VISIT, kind)).toEqual({});
+      expect(validateVisit(EMPTY_VISIT, kind)).toEqual({});
     }
   });
 
@@ -88,10 +88,10 @@ describe('the questions for outings, classes and exhibitions', () => {
       included: 'x'.repeat(81),
       bring: Array.from({ length: 21 }, (_, i) => `Thing ${i}`).join(),
     };
-    expect(visitErrors(long, TREK)).toEqual({
+    expect(validateVisit(long, TREK)).toEqual({
       included: 'Use at most 80 characters for each. Commas separate them.',
       bring: 'Use at most 20 of them.',
     });
-    expect(visitErrors(long, PLAY)).toEqual({});
+    expect(validateVisit(long, PLAY)).toEqual({});
   });
 });

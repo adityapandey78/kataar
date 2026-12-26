@@ -9,25 +9,25 @@ import {
 } from '@kataar/shared';
 import { LEVEL_WORDS, WEATHER_WORDS } from '@/common/constants/visit';
 import { ageInWords } from '@/common/helpers/age';
-import { categoryOf } from '@/common/helpers/event-label';
+import { findCategory } from '@/common/helpers/event-label';
 import { eventDate, formatCount, formatDayTime, plural } from '@/common/helpers/format';
 import { languagesInWords } from '@/common/helpers/languages';
 import type { Sales } from '@/common/types/services';
 import { LISTING_CHECK, TIMES_SHAPE } from '@/modules/shows/constants/form';
-import { eventKindOf } from '@/modules/shows/helpers/event-form';
-import { endOf, timeErrors, timesFrom } from '@/modules/shows/helpers/form-times';
+import { getEndMoment, toIso, toTimesForm } from '@/modules/shows/helpers/form-times';
+import { validateTimes } from '@/modules/shows/helpers/time-errors';
 import { SOMETHING_ELSE } from '@/modules/shows/helpers/type-choice';
-import { wholeNumber } from '@/modules/shows/helpers/whole-number';
+import { getEventKind } from '@/modules/shows/helpers/type-form';
+import { parseWholeNumber } from '@/modules/shows/helpers/whole-number';
 import type { EventForm, Listing, TimesForm } from '@/modules/shows/types/helpers';
 import type { Venue } from '@/modules/shows/types/services';
 
 /** Only for a form whose details are finished. */
-export const listingOfForm = (form: EventForm, { address, timezone }: Venue): Listing => {
-  const minAge = wholeNumber(form.minAge, MAX_AGE);
-  const end = endOf(form, timezone);
+export const createListingFromForm = (form: EventForm, { address, timezone }: Venue): Listing => {
+  const minAge = parseWholeNumber(form.minAge, MAX_AGE);
   return {
     facts: {
-      ...eventKindOf(form),
+      ...getEventKind(form),
       suggestedType: form.type === SOMETHING_ELSE ? form.ownType.trim() : null,
       hasPoster: form.poster !== null,
       aboutLength: form.about.trim().length,
@@ -40,12 +40,12 @@ export const listingOfForm = (form: EventForm, { address, timezone }: Venue): Li
     },
     times: form,
     timezone,
-    endsAt: end === null ? null : new Date(end).toISOString(),
+    endsAt: toIso(getEndMoment(form, timezone)),
     minAge,
   };
 };
 
-export const listingOfSales = ({
+export const createListingFromSales = ({
   show,
   doorsAt,
   endIsGuess,
@@ -75,15 +75,16 @@ export const listingOfSales = ({
       level,
       weather,
     },
-    times: timesFrom({ ...show, doorsAt, endIsGuess }, timezone),
+    times: toTimesForm({ ...show, doorsAt, endIsGuess }, timezone),
     timezone,
     endsAt: show.endsAt,
     minAge,
   };
 };
 
-/** Both in the order of the points. */
-export const checkOf = ({ facts }: Listing): { done: ListingPoint[]; missing: ListingPoint[] } => {
+export const splitListingPoints = ({
+  facts,
+}: Listing): { done: ListingPoint[]; missing: ListingPoint[] } => {
   const { done = [], missing = [] } = Object.groupBy(listingCheck(facts), ({ isDone }) =>
     isDone ? LISTING_CHECK.DONE : LISTING_CHECK.MISSING,
   );
@@ -104,10 +105,9 @@ const NAMES: Readonly<Record<ListingPoint, string>> = {
   [LISTING_POINT.LEVEL]: 'How hard',
   [LISTING_POINT.WEATHER]: 'Bad weather',
 };
-export const pointName = (point: ListingPoint): string => NAMES[point];
+export const listingPointName = (point: ListingPoint): string => NAMES[point];
 
-/** What is won by it. */
-export const missingWords = (point: ListingPoint, listing: Listing): string => {
+export const missingPointText = (point: ListingPoint, listing: Listing): string => {
   switch (point) {
     case LISTING_POINT.TYPE:
       return 'Say what it is, and people find it under the right category.';
@@ -120,7 +120,7 @@ export const missingWords = (point: ListingPoint, listing: Listing): string => {
     case LISTING_POINT.END:
       return listing.endsAt === null
         ? 'Say when it ends. Buyers plan their way home by it.'
-        : `We guessed that it ends at ${endWords(listing)}. Is that right?`;
+        : `We guessed that it ends at ${endText(listing)}. Is that right?`;
     case LISTING_POINT.AGE:
       return 'Say from which age, and nobody is turned away at the gate.';
     case LISTING_POINT.LANGUAGE:
@@ -132,11 +132,11 @@ export const missingWords = (point: ListingPoint, listing: Listing): string => {
   }
 };
 
-export const doneWords = (point: ListingPoint, listing: Listing): string => {
+export const donePointText = (point: ListingPoint, listing: Listing): string => {
   const { type, category, suggestedType, aboutLength, address, languages, weather } = listing.facts;
   switch (point) {
     case LISTING_POINT.TYPE:
-      return suggestedType ?? (type ? TYPE_NAMES[type] : categoryOf(category)).many;
+      return suggestedType ?? (type ? TYPE_NAMES[type] : findCategory(category)).many;
     case LISTING_POINT.POSTER:
       return 'Your poster';
     case LISTING_POINT.ABOUT:
@@ -144,7 +144,7 @@ export const doneWords = (point: ListingPoint, listing: Listing): string => {
     case LISTING_POINT.ADDRESS:
       return address ?? '';
     case LISTING_POINT.END:
-      return `Ends ${endWords(listing)}`;
+      return `Ends ${endText(listing)}`;
     case LISTING_POINT.AGE:
       return ageInWords(listing.minAge);
     case LISTING_POINT.LANGUAGE:
@@ -158,20 +158,19 @@ export const doneWords = (point: ListingPoint, listing: Listing): string => {
   }
 };
 
-const endWords = ({ endsAt, times: { shape }, timezone }: Listing): string =>
+const endText = ({ endsAt, times: { shape }, timezone }: Listing): string =>
   shape === TIMES_SHAPE.SEVERAL_DAYS
     ? formatDayTime(endsAt!, timezone)
     : eventDate(endsAt!, timezone).time;
 
 /** `time` as 'HH:MM' by the clock at the venue. */
-export const endAt = (times: TimesForm, time: string, timezone: string): string =>
-  new Date(endOf({ ...times, endTime: time }, timezone)!).toISOString();
+export const toEndsAt = (times: TimesForm, time: string, timezone: string): string =>
+  toIso(getEndMoment({ ...times, endTime: time }, timezone)!);
 
-/** What is wrong with an end. */
-export const endProblem = (times: TimesForm, time: string, timezone: string): string | null =>
-  timeErrors({ ...times, endTime: time }, timezone, 0).endTime ?? null;
+export const endTimeError = (times: TimesForm, time: string, timezone: string): string | null =>
+  validateTimes({ ...times, endTime: time }, timezone, 0).endTime ?? null;
 
-export const totalWords = (done: number, total: number): string =>
+export const donePointsText = (done: number, total: number): string =>
   done === total
     ? `All ${formatCount(total)} done`
     : `${formatCount(done)} of ${formatCount(total)} done`;

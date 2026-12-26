@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { EVENT_TYPES } from '@kataar/shared';
-import { placesOf, SOMETHING_ELSE, standsIn, typesFor } from '@/modules/shows/helpers/type-choice';
+import {
+  listExploreCategories,
+  SOMETHING_ELSE,
+  listCurrentExploreCategories,
+  findTypeOptions,
+} from '@/modules/shows/helpers/type-choice';
 
-const found = (typed: string) => typesFor(typed).map(({ value }) => value);
+const found = (typed: string) => findTypeOptions(typed).map(({ value }) => value);
 
 describe('"What is it?"', () => {
   it('offers everything, and "Something else" at the end', () => {
@@ -43,9 +48,12 @@ describe('"What is it?"', () => {
   });
 
   it('names both places of a type that has two', () => {
-    expect(placesOf({ type: 'garba', category: 'festival' })).toEqual(['Festivals', 'Dance']);
-    expect(placesOf({ type: 'treks', category: 'outdoors' })).toEqual(['Outdoors']);
-    expect(placesOf({ type: null, category: 'music' })).toEqual(['Music']);
+    expect(listExploreCategories({ type: 'garba', category: 'festival' })).toEqual([
+      'Festivals',
+      'Dance',
+    ]);
+    expect(listExploreCategories({ type: 'treks', category: 'outdoors' })).toEqual(['Outdoors']);
+    expect(listExploreCategories({ type: null, category: 'music' })).toEqual(['Music']);
   });
 
   it('leaves out Outdoors while an outing does not say what that page asks of it', () => {
@@ -54,27 +62,31 @@ describe('"What is it?"', () => {
       { type: 'treks', category: 'outdoors' },
       { type: 'runs-and-rides', category: 'sports' },
     ] as const;
-    expect([standsIn({ ...trek, ...said }), standsIn({ ...run, ...said })]).toEqual([
-      ['Outdoors'],
-      ['Sports', 'Outdoors'],
-    ]);
     expect([
-      standsIn({ ...trek, ...said, weather: null }),
-      standsIn({ ...run, ...said, level: null }),
+      listCurrentExploreCategories({ ...trek, ...said }),
+      listCurrentExploreCategories({ ...run, ...said }),
+    ]).toEqual([['Outdoors'], ['Sports', 'Outdoors']]);
+    expect([
+      listCurrentExploreCategories({ ...trek, ...said, weather: null }),
+      listCurrentExploreCategories({ ...run, ...said, level: null }),
     ]).toEqual([[], ['Sports']]);
-    expect(standsIn({ type: 'garba', category: 'festival', level: null, weather: null })).toEqual([
-      'Festivals',
-      'Dance',
-    ]);
+    expect(
+      listCurrentExploreCategories({
+        type: 'garba',
+        category: 'festival',
+        level: null,
+        weather: null,
+      }),
+    ).toEqual(['Festivals', 'Dance']);
   });
 
   it('says where each will stand, and leaves a way when nothing fits', () => {
-    expect(typesFor('dandiya')[0]).toEqual({
+    expect(findTypeOptions('dandiya')[0]).toEqual({
       value: 'garba',
       label: 'Garba and dandiya',
       note: 'In Festivals and Dance. The night itself.',
     });
-    expect(typesFor('zzz')).toEqual([
+    expect(findTypeOptions('zzz')).toEqual([
       {
         value: SOMETHING_ELSE,
         label: 'Something else',

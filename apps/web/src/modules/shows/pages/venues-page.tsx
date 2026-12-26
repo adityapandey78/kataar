@@ -4,19 +4,19 @@ import { ButtonLink } from '@/common/components/button';
 import { Empty } from '@/common/components/empty';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { Row, Rows, RowsBlank } from '@/common/components/panel';
+import { Row, Rows, BlankRows } from '@/common/components/panel';
 import { ActionLink, BackLink } from '@/common/components/text-button';
-import { Waiting } from '@/common/components/waiting';
+import { LoadingOrError } from '@/common/components/waiting';
 import { EMPTY_REASON } from '@/common/constants/looks';
 import { ROUTE } from '@/common/constants/routes';
 import { plural } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
-import { useAnswer } from '@/common/hooks/use-answer';
-import { venuesQuestion } from '@/modules/shows/services/shows-api';
+import { useApiQuery } from '@/common/hooks/use-api-query';
+import { venuesQuery } from '@/modules/shows/services/venues-api';
 
 export const VenuesPage = () => {
   const { can } = useAccount();
-  const { data: venues, error, reload } = useAnswer(venuesQuestion);
+  const { data: venues, error, reload } = useApiQuery(venuesQuery);
   const mayChange = can(PERMISSION.CATALOG_WRITE);
   return (
     <Page>
@@ -28,15 +28,15 @@ export const VenuesPage = () => {
         </ButtonLink>
       )}
       {(!venues || error) && (
-        <Waiting what="your venues" error={error} onRetry={reload} lead>
-          <RowsBlank rows={4} />
-        </Waiting>
+        <LoadingOrError what="your venues" error={error} onRetry={reload} isMain>
+          <BlankRows rows={4} />
+        </LoadingOrError>
       )}
       {venues && (
         <>
           {venues.length === 0 && !error && (
             <div className="border-t border-line pt-10">
-              <Empty title="No venues yet" line={EMPTY_REASON.NOTHING_YET}>
+              <Empty title="No venues yet" reason={EMPTY_REASON.NOTHING_YET}>
                 {mayChange
                   ? 'Add a place once, with its sections and seats, and use it for every event there.'
                   : 'They show up here once your team adds one.'}
@@ -45,7 +45,7 @@ export const VenuesPage = () => {
           )}
           <Rows>
             {venues.map(({ id, name, city, capacity, hasMap }) => {
-              const toDraw = mayChange && !hasMap;
+              const needsMap = mayChange && !hasMap;
               return (
                 <Row
                   key={id}
@@ -56,9 +56,9 @@ export const VenuesPage = () => {
                   action={
                     <ActionLink
                       href={`${ROUTE.VENUES}/${id}`}
-                      aria-label={`${toDraw ? 'Draw the map of' : 'Open'} ${name}`}
+                      aria-label={`${needsMap ? 'Draw the map of' : 'Open'} ${name}`}
                     >
-                      {toDraw ? 'Draw the map' : 'Open'}
+                      {needsMap ? 'Draw the map' : 'Open'}
                     </ActionLink>
                   }
                 />

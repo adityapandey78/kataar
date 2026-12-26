@@ -1,31 +1,27 @@
 'use client';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
-import { DEFAULT_PREFERENCES } from '@kataar/shared';
+import { DEFAULT_PREFERENCES, MINUTE_MS } from '@kataar/shared';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { Panel, Row, Rows } from '@/common/components/panel';
 import { TextButton } from '@/common/components/text-button';
-import { Waiting } from '@/common/components/waiting';
+import { LoadingOrError } from '@/common/components/waiting';
 import { NOTICE_TONE } from '@/common/constants/looks';
-import { ROLES } from '@/common/constants/roles';
 import { ROUTE } from '@/common/constants/routes';
-import { LOGGED_OUT } from '@/common/helpers/account-says';
-import { loginPath } from '@/common/helpers/sign-in-path';
 import { AccountContext } from '@/common/hooks/use-account';
-import { useAction } from '@/common/hooks/use-action';
-import { useAnswer, useForget } from '@/common/hooks/use-answer';
-import { accountQuestion, signOut, switchOrganization } from '@/common/services/account';
+import { useApiQuery, useClearPrivateQueries } from '@/common/hooks/use-api-query';
+import { accountQuery } from '@/common/services/account';
 import type { Account } from '@/common/types/services';
+import { ChooseOrganization } from '@/modules/dashboard/components/choose-organization';
 import { BlankTopBar, TopBar } from '@/modules/dashboard/components/top-bar';
-import { switched } from '@/modules/dashboard/helpers/says';
+import { getDetour } from '@/modules/dashboard/helpers/detour';
+import { useSwitchAccount } from '@/modules/dashboard/hooks/use-switch-account';
 import '@/modules/dashboard/workspace.css';
 
 /** Somebody else may sign in in another tab, or choose another organization there. Asked at once when they come back to this one. */
-const WHO_MS = 5 * 60_000;
+const ACCOUNT_CHECK_MS = 5 * MINUTE_MS;
 
-/** Lets in whoever is signed in and acts for an organization, and sends everyone else to where that is put right. */
 export const DashboardLayout = ({ children }: { children: ReactNode }) => {
   const pathname = usePathname();
   // Never out of memory: every key in here begins with who this says it is
@@ -33,12 +29,12 @@ export const DashboardLayout = ({ children }: { children: ReactNode }) => {
     data: account,
     error,
     reload,
-  } = useAnswer(accountQuestion, { fresh: true, every: WHO_MS });
-  const who = account?.active ? `${account.user.id} ${account.active.id}` : null;
-  const forget = useForget();
-  useEffect(forget, [forget, who]);
+  } = useApiQuery(accountQuery, { skipCache: true, refetchInterval: ACCOUNT_CHECK_MS });
+  const personAndOrganization = account?.active ? `${account.user.id} ${account.active.id}` : null;
+  const clearPrivateQueries = useClearPrivateQueries();
+  useEffect(clearPrivateQueries, [clearPrivateQueries, personAndOrganization]);
 
-  const detour = detourFor(account, pathname);
+  const detour = getDetour(account, pathname);
   useEffect(() => {
     if (detour) {
       window.location.replace(detour);
@@ -52,7 +48,7 @@ export const DashboardLayout = ({ children }: { children: ReactNode }) => {
         <main id="main" tabIndex={-1} className="outline-none">
           <Page>
             <PlaceTitle pathname={pathname} />
-            <Waiting what="your dashboard" error={error} onRetry={reload} lead />
+            <LoadingOrError what="your dashboard" error={error} onRetry={reload} isMain />
             {error && <LogOut />}
           </Page>
         </main>
@@ -69,7 +65,7 @@ export const DashboardLayout = ({ children }: { children: ReactNode }) => {
   }
   return (
     // Begun anew for another person or organization, or a page would keep the rows of the one before until its own come
-    <AccountContext key={who} value={{ account, active, reload }}>
+    <AccountContext key={personAndOrganization} value={{ account, active, reload }}>
       <Workspace theme={preferences.theme}>
         <TopBar />
         <main id="main" tabIndex={-1} className="grow outline-none">
@@ -80,8 +76,7 @@ export const DashboardLayout = ({ children }: { children: ReactNode }) => {
   );
 };
 
-/** Places whose title stands at the top of the page and is known from the address. */
-const TITLES = {
+const TITLES: Readonly<Record<string, string>> = {
   [ROUTE.EVENTS]: 'Events',
   [ROUTE.ORDERS]: 'Orders',
   [ROUTE.MONEY]: 'Money',
@@ -91,70 +86,20 @@ const TITLES = {
 };
 
 const PlaceTitle = ({ pathname }: { pathname: string }) => {
-  const title = pathname.startsWith(ROUTE.SETTINGS)
-    ? 'Settings'
-    : TITLES[pathname as keyof typeof TITLES];
+  const title = pathname.startsWith(ROUTE.SETTINGS) ? 'Settings' : TITLES[pathname];
   return title && <PageTitle>{title}</PageTitle>;
 };
 
 const LogOut = () => {
-  const { busy, error, run } = useAction();
+  const { busy, error, logOut } = useSwitchAccount();
   return (
     <div className="mt-4">
-      <TextButton
-        busy={busy}
-        onClick={() => void run(signOut, LOGGED_OUT, { leave: () => window.location.assign('/') })}
-      >
+      <TextButton busy={busy} onClick={logOut}>
         Log out
       </TextButton>
       {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
     </div>
   );
-};
-
-/** For someone who was removed from the organization they were working in. */
-const ChooseOrganization = ({ organizations }: { organizations: Account['organizations'] }) => {
-  const { busy, pressed, error, run } = useAction();
-  return (
-    <main className="mx-auto w-full max-w-xl px-5 pt-[12vh]">
-      <PageTitle>Choose an organization</PageTitle>
-      <p className="mb-10 text-lg text-mute">You are no longer on the team you had open.</p>
-      <Panel title="Your organizations">
-        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
-        <Rows>
-          {organizations.map(({ id, name, role }) => (
-            <Row
-              key={id}
-              title={name}
-              detail={ROLES[role].name}
-              action={
-                <TextButton
-                  busy={busy && pressed === id}
-                  disabled={busy}
-                  aria-label={`Open ${name}`}
-                  onClick={() =>
-                    void run(() => switchOrganization(id), switched(name), {
-                      button: id,
-                      leave: () => window.location.assign(ROUTE.DASHBOARD),
-                    })
-                  }
-                >
-                  Open
-                </TextButton>
-              }
-            />
-          ))}
-        </Rows>
-      </Panel>
-    </main>
-  );
-};
-
-const detourFor = (account: Account | null | undefined, pathname: string): string | null => {
-  if (account === null) {
-    return loginPath(pathname);
-  }
-  return account?.organizations.length === 0 ? ROUTE.WELCOME : null;
 };
 
 const Workspace = ({

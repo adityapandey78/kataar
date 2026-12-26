@@ -1,107 +1,104 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import type { Entry } from '@/modules/shows/types/hooks';
+import { opensElsewhere } from '@/common/helpers/opens-elsewhere';
+import type { HistoryEntry } from '@/modules/shows/types/hooks';
 
 /** Pages whose work was saved. They stay in the history, and Back must not open them empty again. */
-const finished = new Set<string>();
-const entry = () => (window.history.state ?? {}) as Entry;
+const finishedPaths = new Set<string>();
+const currentEntry = () => (window.history.state ?? {}) as HistoryEntry;
 
-/**
- * Asks before leaving a page with something typed and not saved, by a link, by Back, or by closing the tab.
- * Back cannot be stopped once pressed, so a second entry of the same page lies under the first and catches it.
- */
-export const useLeaveGuard = (unsaved: boolean) => {
+/** Back cannot be stopped once pressed, so a second entry of the same page lies under the first and catches it. */
+export const useLeaveGuard = (hasUnsavedChanges: boolean) => {
   const router = useRouter();
-  const [leaving, setLeaving] = useState<{ go(): void; stay?(): void } | null>(null);
-  const released = useRef(false);
+  const [stoppedExit, setStoppedExit] = useState<{ leave(): void; stay?(): void } | null>(null);
+  const isReleased = useRef(false);
 
   useEffect(() => {
-    if (entry().inside) {
+    if (currentEntry().inside) {
       return;
     }
-    if (entry().floor && finished.has(window.location.pathname)) {
+    if (currentEntry().floor && finishedPaths.has(window.location.pathname)) {
       return window.history.back();
     }
-    finished.delete(window.location.pathname);
+    finishedPaths.delete(window.location.pathname);
     window.history.replaceState({ floor: true }, '');
     window.history.pushState({ inside: true }, '');
   }, []);
 
   useEffect(() => {
-    const here = window.location.pathname;
-    const onPop = () => {
-      if (window.location.pathname !== here || !entry().floor) {
+    const guardedPath = window.location.pathname;
+    const askOnBack = () => {
+      if (window.location.pathname !== guardedPath || !currentEntry().floor) {
         return;
       }
-      if (!unsaved || released.current) {
+      if (!hasUnsavedChanges || isReleased.current) {
         return window.history.back();
       }
-      setLeaving({ go: () => window.history.back(), stay: () => window.history.forward() });
+      setStoppedExit({
+        leave: () => window.history.back(),
+        stay: () => window.history.forward(),
+      });
     };
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, [unsaved]);
+    window.addEventListener('popstate', askOnBack);
+    return () => window.removeEventListener('popstate', askOnBack);
+  }, [hasUnsavedChanges]);
 
   useEffect(() => {
-    if (!unsaved) {
+    if (!hasUnsavedChanges) {
       return;
     }
-    const here = window.location.pathname;
+    const guardedPath = window.location.pathname;
     // No site can put its own question here
-    const onUnload = (event: BeforeUnloadEvent) => {
-      if (!released.current) {
+    const askOnClosingTab = (event: BeforeUnloadEvent) => {
+      if (!isReleased.current) {
         event.preventDefault();
       }
     };
-    const onClick = (event: MouseEvent) => {
-      if (
-        released.current ||
-        event.button !== 0 ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      ) {
-        return;
-      }
-      const link =
-        event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
-      if (
-        !link ||
-        link.target === '_blank' ||
-        link.origin !== window.location.origin ||
-        link.pathname === here
-      ) {
+    const askOnLink = (event: MouseEvent) => {
+      const link = isReleased.current ? null : findLinkAway(event, guardedPath);
+      if (!link) {
         return;
       }
       event.preventDefault();
       event.stopPropagation();
-      setLeaving({ go: () => router.push(link.pathname + link.search) });
+      setStoppedExit({ leave: () => router.push(link.pathname + link.search) });
     };
-    window.addEventListener('beforeunload', onUnload);
-    window.addEventListener('click', onClick, true);
+    window.addEventListener('beforeunload', askOnClosingTab);
+    window.addEventListener('click', askOnLink, true);
     return () => {
-      window.removeEventListener('beforeunload', onUnload);
-      window.removeEventListener('click', onClick, true);
+      window.removeEventListener('beforeunload', askOnClosingTab);
+      window.removeEventListener('click', askOnLink, true);
     };
-  }, [unsaved, router]);
+  }, [hasUnsavedChanges, router]);
 
   return {
-    asking: leaving !== null,
+    isAsking: stoppedExit !== null,
     stay: () => {
-      leaving?.stay?.();
-      setLeaving(null);
+      stoppedExit?.stay?.();
+      setStoppedExit(null);
     },
     leave: () => {
-      released.current = true;
-      setLeaving(null);
-      leaving?.go();
+      isReleased.current = true;
+      setStoppedExit(null);
+      stoppedExit?.leave();
     },
-    /** Saved: nothing is lost any more by going on. */
     release: () => {
-      released.current = true;
-      finished.add(window.location.pathname);
+      isReleased.current = true;
+      finishedPaths.add(window.location.pathname);
     },
   };
+};
+
+const findLinkAway = (event: MouseEvent, guardedPath: string): HTMLAnchorElement | null => {
+  if (event.button !== 0 || opensElsewhere(event) || !(event.target instanceof Element)) {
+    return null;
+  }
+  const link = event.target.closest<HTMLAnchorElement>('a[href]');
+  const isLinkAway =
+    link &&
+    link.target !== '_blank' &&
+    link.origin === window.location.origin &&
+    link.pathname !== guardedPath;
+  return isLinkAway ? link : null;
 };

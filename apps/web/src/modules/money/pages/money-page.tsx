@@ -5,22 +5,21 @@ import { NoAccess } from '@/common/components/no-access';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
 import { Panel } from '@/common/components/panel';
-import { BlankReceipt, ReceiptPaper } from '@/common/components/receipt';
+import { BlankSalesReceipt, SalesReceipt } from '@/common/components/receipt';
 import { ActionLink } from '@/common/components/text-button';
-import { Waiting } from '@/common/components/waiting';
+import { LoadingOrError } from '@/common/components/waiting';
 import { EMPTY_SIZE } from '@/common/constants/looks';
 import { ROUTE } from '@/common/constants/routes';
 import { formatMoney } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
-import { useAnswer } from '@/common/hooks/use-answer';
-import { moneyQuestion } from '@/common/services/sales';
+import { useApiQuery } from '@/common/hooks/use-api-query';
+import { moneyQuery } from '@/common/services/sales';
 import type { Money } from '@/common/types/services';
+import { MoneyByEvent, BlankMoneyByEvent } from '@/modules/money/components/money-by-event';
 import { MoneyTabs } from '@/modules/money/components/money-tabs';
-import { ShowMoney, ShowMoneyBlank } from '@/modules/money/components/show-money';
 
 const COLUMNS = 'grid items-start gap-x-16 gap-y-14 lg:grid-cols-[25rem_minmax(0,1fr)]';
-/** What a receipt looks like before the first sale. */
-const NOTHING = {
+const EMPTY_RECEIPT = {
   currency: PAYOUT_CURRENCY,
   salesMinor: 0,
   refundedMinor: 0,
@@ -30,31 +29,31 @@ const NOTHING = {
 };
 
 export const MoneyPage = () => {
-  return useAccount().can(PERMISSION.ORDER_READ) ? <Ledger /> : <NoAccess to="money" />;
+  return useAccount().can(PERMISSION.ORDER_READ) ? <MoneyOverview /> : <NoAccess to="money" />;
 };
 
-const Ledger = () => {
+const MoneyOverview = () => {
   const { active, can } = useAccount();
-  const { data, error, reload } = useAnswer(moneyQuestion);
+  const { data, error, reload } = useApiQuery(moneyQuery);
   return (
     <Page showId={data?.shows[0]?.event.id}>
       <PageTitle>Money</PageTitle>
       <MoneyTabs />
       {(error || !data) && (
-        <Waiting what="your money" error={error} onRetry={reload} lead>
+        <LoadingOrError what="your money" error={error} onRetry={reload} isMain>
           <div className={COLUMNS}>
-            <BlankReceipt title={active.name} />
+            <BlankSalesReceipt title={active.name} />
             <Panel title="By event">
-              <ShowMoneyBlank rows={4} />
+              <BlankMoneyByEvent rows={4} />
             </Panel>
           </div>
-        </Waiting>
+        </LoadingOrError>
       )}
       {data?.totals.length === 0 && (
         <Empty
           title="No money yet"
           size={EMPTY_SIZE.PART}
-          picture={<ReceiptPaper receipt={NOTHING} title={active.name} />}
+          picture={<SalesReceipt receipt={EMPTY_RECEIPT} title={active.name} />}
         >
           From the first paid ticket, this page shows what your tickets sold for, Kataar&apos;s fee
           and what is yours.
@@ -65,8 +64,8 @@ const Ledger = () => {
           <div className="grid gap-10">
             {data.totals.map((total) => (
               <div key={total.currency}>
-                <ReceiptPaper receipt={total} title={active.name} />
-                <Outside total={total} />
+                <SalesReceipt receipt={total} title={active.name} />
+                <MoneyNotInReceipt total={total} />
               </div>
             ))}
             {can(PERMISSION.PAYOUT_READ) && (
@@ -74,7 +73,7 @@ const Ledger = () => {
             )}
           </div>
           <Panel title="By event">
-            <ShowMoney shows={data.shows} />
+            <MoneyByEvent shows={data.shows} />
           </Panel>
         </div>
       )}
@@ -82,7 +81,7 @@ const Ledger = () => {
   );
 };
 
-const Outside = ({
+const MoneyNotInReceipt = ({
   total: { owedToBuyersMinor, outsideMinor, currency },
 }: {
   total: Money['totals'][number];

@@ -3,18 +3,18 @@ import { MAX_PERSON_NAME } from '@kataar/shared';
 import { Field } from '@/common/components/field';
 import { Panel } from '@/common/components/panel';
 import { useAccount } from '@/common/hooks/use-account';
-import { rename } from '@/common/services/account';
+import { renameUser } from '@/common/services/account';
 import { SettingsForm } from '@/modules/settings/components/settings-form';
-import { saved } from '@/modules/settings/helpers/says';
+import { saveMessages } from '@/modules/settings/helpers/settings-messages';
 
 export const ProfilePage = () => {
   const { account, reload } = useAccount();
   return (
     <Panel title="You">
       <SettingsForm
-        button="Save"
-        says={saved('your name')}
-        onSave={(values) => rename(String(values.get('name')).trim()).then(reload)}
+        buttonLabel="Save"
+        messages={saveMessages('your name')}
+        onSave={(values) => renameUser(String(values.get('name')).trim()).then(reload)}
       >
         <Field
           label="Name"

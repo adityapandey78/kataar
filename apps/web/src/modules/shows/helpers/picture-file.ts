@@ -8,14 +8,14 @@ import {
 const NOT_A_PICTURE = 'This file is not a picture we can use. Send a JPEG, PNG or WebP.';
 
 /** What can be seen from here, before anything is sent. Whether it really is a picture is only known to whoever opens it. */
-export const fileProblem = ({ type, size }: Pick<File, 'type' | 'size'>): string | null => {
+export const pictureFileError = ({ type, size }: Pick<File, 'type' | 'size'>): string | null => {
   if (size === 0 || !(PICTURE_TYPES as readonly string[]).includes(type)) {
     return NOT_A_PICTURE;
   }
   return size > MAX_PICTURE_BYTES ? 'This file is larger than 10 MB.' : null;
 };
 
-export const refusedWords = (problem: PictureProblem | null): string => {
+export const refusedPictureText = (problem: PictureProblem | null): string => {
   switch (problem) {
     case PICTURE_PROBLEM.NOT_A_PICTURE:
       return NOT_A_PICTURE;

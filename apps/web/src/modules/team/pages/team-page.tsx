@@ -1,70 +1,58 @@
 'use client';
 import { ORG_ROLE, ORG_ROLES, PERMISSION } from '@kataar/shared';
-import { Mail, Trash } from '@/common/components/icons';
 import { NoAccess } from '@/common/components/no-access';
 import { Notice } from '@/common/components/notice';
 import { Page } from '@/common/components/page';
 import { PageTitle } from '@/common/components/page-title';
-import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
-import { ConfirmButton, TextButton } from '@/common/components/text-button';
-import { Waiting } from '@/common/components/waiting';
 import { NOTICE_TONE } from '@/common/constants/looks';
-import { ROLES } from '@/common/constants/roles';
-import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
-import { useAnswer } from '@/common/hooks/use-answer';
-import { teamQuestion } from '@/common/services/team';
-import type { Says } from '@/common/types/helpers';
+import { useApiQuery } from '@/common/hooks/use-api-query';
+import { teamQuery } from '@/common/services/team';
+import { InvitationsPanel } from '@/modules/team/components/invitations-panel';
 import { InviteForm } from '@/modules/team/components/invite-form';
-import { MemberActions } from '@/modules/team/components/member-actions';
+import { MembersPanel } from '@/modules/team/components/members-panel';
 import {
-  explainTeam,
-  invitationCancelled,
-  invitedAgain,
-  roleSays,
-} from '@/modules/team/helpers/says';
+  explainTeamError,
+  invitationSentAgain,
+  roleMessages,
+} from '@/modules/team/helpers/team-messages';
 import {
   cancelInvitation,
   changeRole,
-  invite,
-  inviteAgain,
   removeMember,
+  resendInvitation,
+  sendInvitation,
   undoRole,
 } from '@/modules/team/services/team-api';
-import type { RoleChange } from '@/modules/team/types/services';
+import type { Invitation, RoleChange } from '@/modules/team/types/services';
 
 export const TeamPage = () => {
-  const { can } = useAccount();
-  if (!can(PERMISSION.TEAM_MANAGE)) {
-    return <NoAccess to="the team" />;
-  }
-  return <ManageTeam />;
+  return useAccount().can(PERMISSION.TEAM_MANAGE) ? <ManageTeam /> : <NoAccess to="the team" />;
 };
 
 const ManageTeam = () => {
   const { active, account } = useAccount();
-  const { data: team, error: loadError, reload } = useAnswer(teamQuestion);
-  const { busy, pressed, error, run } = useAction(explainTeam);
-
-  /** Busy until the new list is there, so nobody acts on the old one. */
-  const settle = async (action: Promise<unknown>) => {
-    await action;
-    await reload();
-  };
-  const change = (id: string, action: Promise<unknown>, says: Says) =>
-    void run(() => settle(action), says, { button: id });
-  const giveRole = (given: RoleChange) =>
-    change(
-      given.id,
-      changeRole(given.id, given.to),
-      roleSays(given, () => undoRole(given, account).finally(reload)),
-    );
+  const team = useApiQuery(teamQuery);
+  const { busy, pressed, error, run } = useAction(explainTeamError);
+  const invitations = team.data?.invitations ?? [];
+  const busyId = busy ? pressed : undefined;
   // Only an owner decides who else is one; the API holds to the same rule.
-  const choices = ORG_ROLES.filter(
+  const roleChoices = ORG_ROLES.filter(
     (role) => role !== ORG_ROLE.OWNER || active.role === ORG_ROLE.OWNER,
   );
-  const { members, invitations } = team ?? { members: [], invitations: [] };
+
+  // Each change ends with the new list, so nobody acts on the old one
+  const giveRole = (change: RoleChange) =>
+    void run(
+      () => changeRole(change.id, change.to).then(team.reload),
+      roleMessages(change, () => undoRole(change, account).finally(team.reload)),
+      { buttonName: change.id },
+    );
+  const inviteAgain = ({ id, email, role }: Invitation) =>
+    void run(() => resendInvitation(email, role).then(team.reload), invitationSentAgain(email), {
+      buttonName: id,
+    });
 
   return (
     <Page>
@@ -72,96 +60,30 @@ const ManageTeam = () => {
       <div className="grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid gap-14">
           {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
-          <Panel title="People" aside={team && members.length}>
-            {(loadError || !team) && (
-              <Waiting what="your team" error={loadError} onRetry={reload} lead>
-                <RowsBlank rows={4} />
-              </Waiting>
-            )}
-            <Rows>
-              {members.map(({ id, userId, name: ownName, email, role }) => {
-                // Empty for someone who has only ever signed in with a code
-                const name = ownName || email;
-                return (
-                  <Row
-                    key={id}
-                    title={name}
-                    detail={email}
-                    action={
-                      <MemberActions
-                        key={role}
-                        name={name}
-                        organization={active.name}
-                        role={role}
-                        self={userId === account.user.id}
-                        choices={choices}
-                        busy={busy}
-                        changing={busy && pressed === id}
-                        onRole={(next) => giveRole({ id, name, from: role, to: next })}
-                        onRemove={() => settle(removeMember(id))}
-                      />
-                    }
-                  />
-                );
-              })}
-            </Rows>
-            {members.length === 1 && invitations.length === 0 && (
-              <div className="-mt-px">
-                <NothingYet title="It is just you so far">
-                  Invite someone to help with events, orders or refunds. A role decides what they
-                  see.
-                </NothingYet>
-              </div>
-            )}
-          </Panel>
+          <MembersPanel
+            team={team}
+            roleChoices={roleChoices}
+            isTeamBusy={busy}
+            changingId={busyId}
+            onChangeRole={giveRole}
+            onRemove={(memberId) => removeMember(memberId).then(team.reload)}
+          />
           {invitations.length > 0 && (
-            <Panel title="Invited" aside={invitations.length}>
-              <Rows>
-                {invitations.map(({ id, email, role, expiresAt }) => (
-                  <Row
-                    key={id}
-                    title={email}
-                    detail={`${ROLES[role].name}. Ends ${formatWhen(expiresAt, account.preferences)}.`}
-                    action={
-                      <>
-                        <TextButton
-                          busy={busy && pressed === id}
-                          disabled={busy}
-                          aria-label={`Send again to ${email}`}
-                          onClick={() => change(id, inviteAgain(email, role), invitedAgain(email))}
-                        >
-                          <Mail />
-                          Send again
-                        </TextButton>
-                        <ConfirmButton
-                          danger
-                          icon={<Trash />}
-                          disabled={busy}
-                          label={`Cancel the invitation for ${email}`}
-                          title="Cancel this invitation?"
-                          body={`The link sent to ${email} stops working.`}
-                          confirmLabel="Cancel invitation"
-                          keep="Keep it"
-                          explain={explainTeam}
-                          says={invitationCancelled(email)}
-                          onConfirm={() => settle(cancelInvitation(id))}
-                        >
-                          Cancel
-                        </ConfirmButton>
-                      </>
-                    }
-                  />
-                ))}
-              </Rows>
-            </Panel>
+            <InvitationsPanel
+              invitations={invitations}
+              isTeamBusy={busy}
+              resendingId={busyId}
+              onResend={inviteAgain}
+              onCancel={(invitationId) => cancelInvitation(invitationId).then(team.reload)}
+            />
           )}
         </div>
         {/* Not above a list that is still to grow, or the form would run away on a phone */}
-        {(team || loadError) && (
+        {(team.data || team.error) && (
           <InviteForm
-            choices={choices}
+            roleChoices={roleChoices}
             disabled={busy}
-            onInvite={(email, role) => settle(invite(email, role))}
+            onInvite={(email, role) => sendInvitation(email, role).then(team.reload)}
           />
         )}
       </div>

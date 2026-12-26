@@ -3,29 +3,28 @@ import { useState } from 'react';
 import { Field } from '@/common/components/field';
 import { Pin } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
-import { pointInWords } from '@/modules/shows/helpers/place-form';
+import { formatPoint } from '@/modules/shows/helpers/place-form';
 import type { PointFieldProps } from '@/modules/shows/types/components';
 
 /** About a metre. A phone does not know it better than that. */
 const DIGITS = 5;
-const GIVE_UP_MS = 15_000;
+const LOCATE_TIMEOUT_MS = 15_000;
 
-/** Both numbers of a place in one field, pasted from Google Maps or taken from the phone at the place itself. */
-export const PointField = ({ label, of, value, hint, error, onChange }: PointFieldProps) => {
-  const [looking, setLooking] = useState(false);
+export const PointField = ({ label, placeName, value, hint, error, onChange }: PointFieldProps) => {
+  const [isLocating, setIsLocating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const takeHere = () => {
-    setLooking(true);
+  const fillInMyPlace = () => {
+    setIsLocating(true);
     setProblem(null);
     navigator.geolocation.getCurrentPosition(
       ({ coords: { latitude, longitude } }) => {
         onChange(
-          pointInWords({
+          formatPoint({
             latitude: Number(latitude.toFixed(DIGITS)),
             longitude: Number(longitude.toFixed(DIGITS)),
           }),
         );
-        setLooking(false);
+        setIsLocating(false);
       },
       ({ code, PERMISSION_DENIED }) => {
         setProblem(
@@ -33,9 +32,9 @@ export const PointField = ({ label, of, value, hint, error, onChange }: PointFie
             ? 'This device does not tell us where it is. Allow it for this page, or paste the two numbers.'
             : 'We could not find out where you are. Paste the two numbers instead.',
         );
-        setLooking(false);
+        setIsLocating(false);
       },
-      { enableHighAccuracy: true, timeout: GIVE_UP_MS },
+      { enableHighAccuracy: true, timeout: LOCATE_TIMEOUT_MS },
     );
   };
   return (
@@ -52,7 +51,11 @@ export const PointField = ({ label, of, value, hint, error, onChange }: PointFie
           onChange(event.target.value);
         }}
       />
-      <TextButton busy={looking} aria-label={`Use where I am now for ${of}`} onClick={takeHere}>
+      <TextButton
+        busy={isLocating}
+        aria-label={`Use where I am now for ${placeName}`}
+        onClick={fillInMyPlace}
+      >
         <Pin />
         Use where I am now
       </TextButton>

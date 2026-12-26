@@ -1,69 +1,54 @@
 'use client';
 import { useState } from 'react';
-import { Notice } from '@/common/components/notice';
-import { Panel } from '@/common/components/panel';
-import { NOTICE_TONE } from '@/common/constants/looks';
-import { labelOf } from '@/common/helpers/event-label';
-import { useAction } from '@/common/hooks/use-action';
-import { ChangeButton, SaveOrCancel } from '@/modules/shows/components/in-place';
+import { eventTypeLabel } from '@/common/helpers/event-label';
+import { EditablePanel } from '@/modules/shows/components/editable-panel';
+import { SavingForm } from '@/modules/shows/components/inline-form';
 import { TypeFields } from '@/modules/shows/components/type-fields';
-import { isEmpty, kindOf, typeErrors, typeOf } from '@/modules/shows/helpers/event-form';
-import { typeSaved } from '@/modules/shows/helpers/says';
-import { useInPlace } from '@/modules/shows/hooks/use-in-place';
-import type { TypePanelProps } from '@/modules/shows/types/components';
-import type { TypeForm } from '@/modules/shows/types/helpers';
+import { typeSaved } from '@/modules/shows/helpers/detail-messages';
+import { hasNoErrors } from '@/modules/shows/helpers/field-errors';
+import { toKindBody, toTypeForm, validateType } from '@/modules/shows/helpers/type-form';
+import type { OpenInlineForm, TypePanelProps } from '@/modules/shows/types/components';
 
-/** What an event is, and so where buyers find it (`ExplorePanel`). No ticket depends on it, so it can be changed at any time. */
-export const TypePanel = ({ name, event, mayChange, asked, onSave }: TypePanelProps) => {
-  // Null while nobody is changing it
-  const [form, setForm] = useState<TypeForm | null>(null);
-  const { busy, error, run, clearError } = useAction();
-  const open = () => setForm(typeOf(event));
-  const { form: fields, opener } = useInPlace(form !== null, { asked, open });
-
-  if (form === null) {
-    return (
-      <Panel
-        title="What it is"
-        aside={mayChange && <ChangeButton ref={opener} what="what this event is" onClick={open} />}
-      >
-        <div className="border-t border-line pt-4">
-          <p className="text-lg font-bold">{event.suggestedType ?? labelOf(event)}</p>
-        </div>
-      </Panel>
-    );
-  }
-
-  const stop = () => {
-    clearError();
-    setForm(null);
-  };
-  const missing = typeErrors(form);
+export const TypePanel = (props: TypePanelProps) => {
+  const { event, mayChange, openRequestCount } = props;
   return (
-    <Panel title="What it is">
-      <form
-        ref={fields}
-        className="grid gap-4 border-t border-line pt-4"
-        onSubmit={async (submitted) => {
-          submitted.preventDefault();
-          if (!isEmpty(missing)) {
-            return;
-          }
-          if (await run(() => onSave(kindOf(form)), typeSaved(name))) {
-            stop();
-          }
-        }}
-      >
-        <TypeFields
-          form={form}
-          errors={{}}
-          change={(part) => setForm({ ...form, ...part })}
-          leaveField={() => {}}
-        />
-        <p className="text-mute">Tickets and prices stay as they are.</p>
-        {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
-        <SaveOrCancel busy={busy} disabled={!isEmpty(missing)} onCancel={stop} />
-      </form>
-    </Panel>
+    <EditablePanel
+      title="What it is"
+      what="what this event is"
+      mayChange={mayChange}
+      openRequestCount={openRequestCount}
+      renderForm={(inlineForm) => <ChangeTypeForm {...props} {...inlineForm} />}
+    >
+      <div className="border-t border-line pt-4">
+        <p className="text-lg font-bold">{event.suggestedType ?? eventTypeLabel(event)}</p>
+      </div>
+    </EditablePanel>
+  );
+};
+
+const ChangeTypeForm = ({
+  name,
+  event,
+  onSave,
+  formRef,
+  closeForm,
+}: TypePanelProps & OpenInlineForm) => {
+  const [form, setForm] = useState(() => toTypeForm(event));
+  return (
+    <SavingForm
+      formRef={formRef}
+      disabled={!hasNoErrors(validateType(form))}
+      messages={typeSaved(name)}
+      save={() => onSave(toKindBody(form))}
+      closeForm={closeForm}
+    >
+      <TypeFields
+        form={form}
+        errors={{}}
+        change={(part) => setForm({ ...form, ...part })}
+        leaveField={() => {}}
+      />
+      <p className="text-mute">Tickets and prices stay as they are.</p>
+    </SavingForm>
   );
 };

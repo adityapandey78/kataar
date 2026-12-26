@@ -9,19 +9,19 @@ import {
 import { PEOPLE_LIST } from '@/modules/shows/constants/form';
 import type { Errors, PeopleForm, PeopleKind, PersonForm } from '@/modules/shows/types/helpers';
 
-export const NOBODY: PeopleForm = { [PEOPLE_LIST.PERFORMERS]: [], [PEOPLE_LIST.SPONSORS]: [] };
+export const NO_PEOPLE: PeopleForm = { [PEOPLE_LIST.PERFORMERS]: [], [PEOPLE_LIST.SPONSORS]: [] };
 
-let made = 0;
-export const newPerson = (): PersonForm => ({
-  key: `new-${++made}`,
+let lastNewKey = 0;
+export const createPerson = (): PersonForm => ({
+  key: `new-${++lastNewKey}`,
   name: '',
   role: '',
   link: '',
   picture: null,
 });
 
-export const peopleFrom = ({ performers, sponsors }: Json<EventPeople>): PeopleForm => {
-  const typed = ({
+export const toPeopleForm = ({ performers, sponsors }: Json<EventPeople>): PeopleForm => {
+  const toPersonForm = ({
     id,
     name,
     role,
@@ -36,43 +36,42 @@ export const peopleFrom = ({ performers, sponsors }: Json<EventPeople>): PeopleF
     picture,
   });
   return {
-    [PEOPLE_LIST.PERFORMERS]: performers.map(typed),
-    [PEOPLE_LIST.SPONSORS]: sponsors.map(typed),
+    [PEOPLE_LIST.PERFORMERS]: performers.map(toPersonForm),
+    [PEOPLE_LIST.SPONSORS]: sponsors.map(toPersonForm),
   };
 };
 
 /** Somebody pressed "Add" and left the fields empty. That is no mistake, and nothing to send. */
-const isSomebody = ({ name, role, link, picture }: PersonForm) =>
+const isFilledIn = ({ name, role, link, picture }: PersonForm) =>
   Boolean(name.trim() || role.trim() || link.trim() || picture);
 
 /** People type "chai.example", as they say it. */
-const addressOf = (typed: string): string => {
+const toWebAddress = (typed: string): string => {
   const link = typed.trim();
   return link.includes('://') ? link : `https://${link}`;
 };
 
-const MOST = [
-  ['performers', MAX_PERFORMERS],
-  ['sponsors', MAX_SPONSORS],
+const MAX_NAMES = [
+  [PEOPLE_LIST.PERFORMERS, MAX_PERFORMERS],
+  [PEOPLE_LIST.SPONSORS, MAX_SPONSORS],
 ] as const;
 
-export const peopleErrors = (people: PeopleForm): Errors => {
+export const validatePeople = (people: PeopleForm): Errors => {
   const errors: Errors = {};
-  for (const [kind, most] of MOST) {
+  for (const [kind, maxNames] of MAX_NAMES) {
     const names = new Set<string>();
-    for (const [place, { key, name, link }] of people[kind].filter(isSomebody).entries()) {
-      const called = name.trim().toLowerCase();
-      if (!called) {
+    for (const [index, { key, name, link }] of people[kind].filter(isFilledIn).entries()) {
+      const normalizedName = name.trim().toLowerCase();
+      if (!normalizedName) {
         errors[`person:${key}`] = 'Type the name, or remove it.';
-      } else if (names.has(called)) {
+      } else if (names.has(normalizedName)) {
         errors[`person:${key}`] = 'Two fields say the same name.';
+      } else if (index >= maxNames) {
+        // The button to add one is gone by then, but "Undo" can bring back somebody whose place was taken
+        errors[`person:${key}`] = `Only ${maxNames} names fit. Remove one.`;
       }
-      // The button to add one is gone by then, but "Undo" can bring back somebody whose place was taken
-      else if (place >= most) {
-        errors[`person:${key}`] = `Only ${most} names fit. Remove one.`;
-      }
-      names.add(called);
-      if (link.trim() && !isWebAddress(addressOf(link))) {
+      names.add(normalizedName);
+      if (link.trim() && !isWebAddress(toWebAddress(link))) {
         errors[`link:${key}`] = 'Use a whole address, such as https://example.com.';
       }
     }
@@ -80,28 +79,29 @@ export const peopleErrors = (people: PeopleForm): Errors => {
   return errors;
 };
 
-/** What the API is sent. Only for a form without errors. */
-export const peopleBody = ({ performers, sponsors }: PeopleForm) => {
-  const entry = ({ id, name, role, picture }: PersonForm) => ({
+/** Only for a form without errors. */
+export const toPeopleBody = ({ performers, sponsors }: PeopleForm) => {
+  const toEntry = ({ id, name, role, picture }: PersonForm) => ({
     id,
     name: name.trim(),
     role: role.trim() || null,
     pictureId: picture?.id ?? null,
   });
   return {
-    performers: performers.filter(isSomebody).map(entry),
-    sponsors: sponsors
-      .filter(isSomebody)
-      .map((one) => ({ ...entry(one), link: one.link.trim() ? addressOf(one.link) : null })),
+    performers: performers.filter(isFilledIn).map(toEntry),
+    sponsors: sponsors.filter(isFilledIn).map((sponsor) => ({
+      ...toEntry(sponsor),
+      link: sponsor.link.trim() ? toWebAddress(sponsor.link) : null,
+    })),
   };
 };
-export type PeopleBody = ReturnType<typeof peopleBody>;
+export type PeopleBody = ReturnType<typeof toPeopleBody>;
 
 /** Whether two forms name the same people in the same way. Ids do not count: somebody new has none until the answer comes. */
-export const samePeople = (one: PeopleForm, other: PeopleForm): boolean => {
-  const said = (people: PeopleForm) =>
-    JSON.stringify(peopleBody(people), (key, value: unknown) => (key === 'id' ? undefined : value));
-  return said(one) === said(other);
+export const arePeopleEqual = (people: PeopleForm, others: PeopleForm): boolean => {
+  const serialize = (form: PeopleForm) =>
+    JSON.stringify(toPeopleBody(form), (key, value: unknown) => (key === 'id' ? undefined : value));
+  return serialize(people) === serialize(others);
 };
 
 export const changePerson = (
@@ -111,20 +111,20 @@ export const changePerson = (
   part: Partial<PersonForm>,
 ): PeopleForm => ({
   ...people,
-  [kind]: people[kind].map((one) => (one.key === key ? { ...one, ...part } : one)),
+  [kind]: people[kind].map((person) => (person.key === key ? { ...person, ...part } : person)),
 });
 
-export const withoutPerson = (people: PeopleForm, kind: PeopleKind, key: string): PeopleForm => ({
+export const removePerson = (people: PeopleForm, kind: PeopleKind, key: string): PeopleForm => ({
   ...people,
-  [kind]: people[kind].filter((one) => one.key !== key),
+  [kind]: people[kind].filter((person) => person.key !== key),
 });
 
-export const putPersonBack = (
+export const restorePerson = (
   people: PeopleForm,
   kind: PeopleKind,
   person: PersonForm,
-  place: number,
-): PeopleForm => ({ ...people, [kind]: people[kind].toSpliced(place, 0, person) });
+  index: number,
+): PeopleForm => ({ ...people, [kind]: people[kind].toSpliced(index, 0, person) });
 
 export const movePerson = (
   people: PeopleForm,
@@ -132,16 +132,18 @@ export const movePerson = (
   key: string,
   by: -1 | 1,
 ): PeopleForm => {
-  const from = people[kind].findIndex((one) => one.key === key);
+  const list = people[kind];
+  const from = list.findIndex((person) => person.key === key);
   const to = from + by;
-  const person = people[kind][from];
-  return person && to >= 0 && to < people[kind].length
-    ? { ...people, [kind]: people[kind].toSpliced(from, 1).toSpliced(to, 0, person) }
-    : people;
+  const person = list[from];
+  if (!person || to < 0 || to >= list.length) {
+    return people;
+  }
+  return { ...people, [kind]: list.toSpliced(from, 1).toSpliced(to, 0, person) };
 };
 
-/** For whoever it was sent. They may have moved since, or be gone. */
-export const withPicture = (people: PeopleForm, key: string, picture: Picture): PeopleForm =>
+/** Looks in both lists. The person may have moved while the picture was on its way, or be gone. */
+export const setPersonPicture = (people: PeopleForm, key: string, picture: Picture): PeopleForm =>
   changePerson(
     changePerson(people, PEOPLE_LIST.PERFORMERS, key, { picture }),
     PEOPLE_LIST.SPONSORS,

@@ -1,22 +1,21 @@
 import Link from 'next/link';
+import { CapacityCounts, CapacityBar } from '@/common/components/capacity-bar';
 import { Headline } from '@/common/components/headline';
-import { HouseCounts, HouseLine } from '@/common/components/house-line';
 import { Poster } from '@/common/components/poster';
 import { ShowHero } from '@/common/components/show-hero';
 import { ROUTE } from '@/common/constants/routes';
 import { SHOW_STATE } from '@/common/constants/show-state';
-import { eventDays } from '@/common/helpers/event-days';
+import { eventDatesText } from '@/common/helpers/event-days';
 import { formatCount } from '@/common/helpers/format';
 import { showState, stateLabel } from '@/common/helpers/show-state';
 import type { Show } from '@/common/types/services';
 
-const hrefOf = ({ id }: Show) => `${ROUTE.EVENTS}/${id}`;
+const eventPath = ({ id }: Show) => `${ROUTE.EVENTS}/${id}`;
 
-/** The busiest sale fills the top of the page, the way the lead show does in the store. */
 export const LeadSale = ({ show, now }: { show: Show; now: string }) => {
   const state = showState(show, now);
   return (
-    <Link href={hrefOf(show)} className="poster-link block">
+    <Link href={eventPath(show)} className="poster-link block">
       <ShowHero
         show={show}
         heading={
@@ -29,7 +28,7 @@ export const LeadSale = ({ show, now }: { show: Show; now: string }) => {
                 {state === SHOW_STATE.ON_SALE ? 'Selling now' : stateLabel(state, show)}
               </strong>
               <span className="block text-mute">
-                {eventDays(show, show.venue.timezone, now)}, {show.venue.name}
+                {eventDatesText(show, show.venue.timezone, now)}, {show.venue.name}
               </span>
             </p>
           </div>
@@ -48,7 +47,7 @@ export const AlsoSelling = ({ shows }: { shows: Show[] }) => {
       {shows.map((show) => (
         <li key={show.id}>
           <Link
-            href={hrefOf(show)}
+            href={eventPath(show)}
             className="poster-link row-link grid items-center gap-x-10 gap-y-4 py-6 lg:grid-cols-[13rem_minmax(0,17rem)_minmax(0,1fr)]"
           >
             <Poster seed={show.id} strip className="h-20 w-full lg:h-24" />
@@ -59,8 +58,8 @@ export const AlsoSelling = ({ shows }: { shows: Show[] }) => {
               </span>
             </span>
             <div>
-              <HouseLine show={show} most={60} className="mb-3 block h-8" />
-              <HouseCounts show={show} soldLastHour={show.soldLastHour} />
+              <CapacityBar show={show} maxStrokes={60} className="mb-3 block h-8" />
+              <CapacityCounts show={show} soldLastHour={show.soldLastHour} />
             </div>
           </Link>
         </li>

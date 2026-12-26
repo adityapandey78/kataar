@@ -1,7 +1,9 @@
 import type { OrgRole } from '@kataar/shared';
+import type { Team } from '@/common/types/services';
+
+export type Invitation = Team['invitations'][number];
 
 export interface RoleChange {
-  /** Of the member. */
   id: string;
   name: string;
   from: OrgRole;

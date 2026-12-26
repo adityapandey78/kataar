@@ -1,20 +1,19 @@
 import type { PeopleList } from '@/modules/shows/constants/form';
-import type { Named } from '@/modules/shows/types/components';
+import type { NamedPerson } from '@/modules/shows/types/components';
 
-const inWords = (people: Named[]) =>
+const peopleText = (people: NamedPerson[]) =>
   people
     .map(({ name, role }) => (role?.trim() ? `${name.trim()} (${role.trim()})` : name.trim()))
     .join(', ');
 
-/** Whom an event names, for its organizer. Nothing for an event that names nobody. */
-export const PeopleLines = ({ performers, sponsors }: Record<PeopleList, Named[]>) => (
+export const PeopleLines = ({ performers, sponsors }: Record<PeopleList, NamedPerson[]>) => (
   <>
-    {performers.length > 0 && <Said what="On stage">{inWords(performers)}</Said>}
-    {sponsors.length > 0 && <Said what="Supported by">{inWords(sponsors)}</Said>}
+    {performers.length > 0 && <PeopleLine what="On stage">{peopleText(performers)}</PeopleLine>}
+    {sponsors.length > 0 && <PeopleLine what="Supported by">{peopleText(sponsors)}</PeopleLine>}
   </>
 );
 
-const Said = ({ what, children }: { what: string; children: string }) => (
+const PeopleLine = ({ what, children }: { what: string; children: string }) => (
   <p className="mt-4 max-w-xl leading-relaxed break-words text-mute first:mt-0">
     <strong className="block text-ink">{what}</strong>
     {children}

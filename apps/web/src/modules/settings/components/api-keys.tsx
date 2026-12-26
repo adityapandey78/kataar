@@ -1,40 +1,31 @@
 'use client';
-import { type SubmitEvent, useState } from 'react';
-import { MAX_API_KEY_NAME } from '@kataar/shared';
-import { Button } from '@/common/components/button';
-import { Field } from '@/common/components/field';
+import { useState } from 'react';
 import { Key } from '@/common/components/icons';
-import { NothingYet, Panel, Row, Rows, RowsBlank } from '@/common/components/panel';
+import { NothingYet, Panel, Row, Rows, BlankRows } from '@/common/components/panel';
 import { SecretOnce } from '@/common/components/secret-once';
 import { ConfirmButton, TextButton } from '@/common/components/text-button';
 import { TextLink } from '@/common/components/text-link';
-import { Waiting } from '@/common/components/waiting';
-import { BUTTON_SIZE } from '@/common/constants/looks';
+import { LoadingOrError } from '@/common/components/waiting';
 import { ROUTE } from '@/common/constants/routes';
 import { formatWhen } from '@/common/helpers/when';
 import { useAccount } from '@/common/hooks/use-account';
-import { useAction } from '@/common/hooks/use-action';
-import { useAnswer } from '@/common/hooks/use-answer';
-import { keyMade, keyRevoked } from '@/modules/settings/helpers/says';
-import {
-  apiKeysQuestion,
-  createApiKey,
-  revokeApiKey,
-} from '@/modules/settings/services/developers-api';
+import { useApiQuery } from '@/common/hooks/use-api-query';
+import { NewApiKeyForm } from '@/modules/settings/components/new-api-key-form';
+import { keyRevoked } from '@/modules/settings/helpers/settings-messages';
+import { apiKeysQuery, revokeApiKey } from '@/modules/settings/services/developers-api';
+import type { ApiKey } from '@/modules/settings/types/services';
 
 export const ApiKeys = () => {
-  const { account } = useAccount();
-  const { data: keys, error, reload } = useAnswer(apiKeysQuestion);
-  const [naming, setNaming] = useState(false);
+  const { data: keys, error, reload } = useApiQuery(apiKeysQuery);
+  const [isNaming, setIsNaming] = useState(false);
   const [secret, setSecret] = useState<string | null>(null);
-  const when = (iso: string) => formatWhen(iso, account.preferences);
   return (
     <Panel
       title="API keys"
       aside={
-        !naming &&
+        !isNaming &&
         !secret && (
-          <TextButton className="text-ink" onClick={() => setNaming(true)}>
+          <TextButton className="text-ink" onClick={() => setIsNaming(true)}>
             <Key />
             New key
           </TextButton>
@@ -45,13 +36,13 @@ export const ApiKeys = () => {
         A key lets your own software sell, refund and read orders. Keep it out of websites and apps.{' '}
         <TextLink href={ROUTE.DOCS}>How the API works</TextLink>
       </p>
-      {naming && (
-        <NewKey
-          onCancel={() => setNaming(false)}
+      {isNaming && (
+        <NewApiKeyForm
+          onCancel={() => setIsNaming(false)}
           onFailed={reload}
-          onCreated={(key) => {
-            setNaming(false);
-            setSecret(key);
+          onCreated={(newSecret) => {
+            setIsNaming(false);
+            setSecret(newSecret);
             void reload();
           }}
         />
@@ -62,79 +53,48 @@ export const ApiKeys = () => {
         </SecretOnce>
       )}
       {(error || !keys) && (
-        <Waiting what="your keys" error={error} onRetry={reload} lead>
-          <RowsBlank rows={2} />
-        </Waiting>
+        <LoadingOrError what="your keys" error={error} onRetry={reload} isMain>
+          <BlankRows rows={2} />
+        </LoadingOrError>
       )}
       {keys?.length === 0 && (
         <NothingYet title="No keys yet">You only need one to connect your own software.</NothingYet>
       )}
       <Rows>
-        {keys?.map(({ id, name, start, createdAt, lastRequest }) => (
-          <Row
-            key={id}
-            title={name || 'API key'}
-            detail={`${start}... Created ${when(createdAt)}. ${lastRequest ? `Last used ${when(lastRequest)}.` : 'Never used.'}`}
-            action={
-              <ConfirmButton
-                danger
-                label={`Revoke ${name}`}
-                title={`Revoke ${name || 'this key'}?`}
-                body="Whatever uses this key stops working within a few seconds. This cannot be undone."
-                says={keyRevoked(name ?? '')}
-                onConfirm={() => revokeApiKey(id).then(reload)}
-              >
-                Revoke
-              </ConfirmButton>
-            }
-          />
+        {keys?.map((apiKey) => (
+          <ApiKeyRow key={apiKey.id} apiKey={apiKey} onRevoked={reload} />
         ))}
       </Rows>
     </Panel>
   );
 };
 
-const NewKey = ({
-  onCreated,
-  onCancel,
-  onFailed,
+const ApiKeyRow = ({
+  apiKey: { id, name, start, createdAt, lastRequest },
+  onRevoked,
 }: {
-  onCreated(key: string): void;
-  onCancel(): void;
-  onFailed(): unknown;
+  apiKey: ApiKey;
+  onRevoked(): Promise<void>;
 }) => {
-  const { busy, error, run } = useAction();
-  const [missing, setMissing] = useState(false);
-  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const name = String(new FormData(event.currentTarget).get('name')).trim();
-    setMissing(!name);
-    if (
-      name &&
-      !(await run(async () => onCreated((await createApiKey(name)).key), keyMade(name)))
-    ) {
-      void onFailed();
-    }
-  };
+  const { account } = useAccount();
+  const formatTime = (iso: string) => formatWhen(iso, account.preferences);
+  const lastUse = lastRequest ? `Last used ${formatTime(lastRequest)}.` : 'Never used.';
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="mb-6 grid max-w-md gap-4">
-      <Field
-        ref={(field) => field?.focus()}
-        label="Name"
-        name="name"
-        maxLength={MAX_API_KEY_NAME}
-        autoComplete="off"
-        hint="What will use it, for example Box office till."
-        error={missing ? 'Give the key a name.' : error}
-      />
-      <div className="flex items-center gap-6">
-        <Button type="submit" size={BUTTON_SIZE.SMALL} busy={busy}>
-          Create key
-        </Button>
-        <TextButton disabled={busy} onClick={onCancel}>
-          Cancel
-        </TextButton>
-      </div>
-    </form>
+    <Row
+      title={name || 'API key'}
+      detail={`${start}... Created ${formatTime(createdAt)}. ${lastUse}`}
+      action={
+        <ConfirmButton
+          danger
+          label={`Revoke ${name}`}
+          title={`Revoke ${name || 'this key'}?`}
+          body="Whatever uses this key stops working within a few seconds. This cannot be undone."
+          messages={keyRevoked(name ?? '')}
+          onConfirm={() => revokeApiKey(id).then(onRevoked)}
+        >
+          Revoke
+        </ConfirmButton>
+      }
+    />
   );
 };

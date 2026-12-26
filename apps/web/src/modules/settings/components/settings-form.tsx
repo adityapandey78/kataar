@@ -7,28 +7,28 @@ import { explainAuth } from '@/common/helpers/auth-message';
 import { useAction } from '@/common/hooks/use-action';
 import type { SettingsFormProps } from '@/modules/settings/types/components';
 
-/** A panel's fields with one button. */
 export const SettingsForm = ({
-  button,
-  says,
-  clear = false,
+  buttonLabel,
+  messages,
+  resetsAfterSave = false,
   onSave,
   children,
 }: SettingsFormProps) => {
   const { busy, error, run } = useAction(explainAuth);
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    void run(() => onSave(new FormData(form)), says).then(
-      (worked) => worked && clear && form.reset(),
-    );
+    const isSaved = await run(() => onSave(new FormData(form)), messages);
+    if (isSaved && resetsAfterSave) {
+      form.reset();
+    }
   };
   return (
-    <form onSubmit={submit} className="grid max-w-md gap-4 pt-3 pb-5">
+    <form onSubmit={(event) => void submit(event)} className="grid max-w-md gap-4 pt-3 pb-5">
       {children}
       {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
       <Button type="submit" busy={busy} className="justify-self-start">
-        {button}
+        {buttonLabel}
       </Button>
     </form>
   );

@@ -1,87 +1,35 @@
 'use client';
-import { useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useMemo, useState } from 'react';
 import { Button } from '@/common/components/button';
-import { ConfirmDialog } from '@/common/components/dialog';
 import { Return, Trash } from '@/common/components/icons';
 import { Notice } from '@/common/components/notice';
 import { TextButton } from '@/common/components/text-button';
 import { NOTICE_TONE } from '@/common/constants/looks';
-import { useAction } from '@/common/hooks/use-action';
+import { LeaveDialog } from '@/modules/shows/components/leave-dialog';
 import { MapCanvas } from '@/modules/shows/components/map-canvas';
 import { MapFields } from '@/modules/shows/components/map-fields';
-import { mapSaved, mapTakenAway } from '@/modules/shows/helpers/says';
-import {
-  arranged,
-  drawnSections,
-  overlapping,
-  STAGE,
-  startingMap,
-  toMapBody,
-} from '@/modules/shows/helpers/venue-map';
-import { useDrawing } from '@/modules/shows/hooks/use-drawing';
+import { arrangeSections } from '@/modules/shows/helpers/map-arrangement';
+import { findOverlaps } from '@/modules/shows/helpers/map-overlaps';
+import { STAGE } from '@/modules/shows/helpers/venue-map';
 import { useLeaveGuard } from '@/modules/shows/hooks/use-leave-guard';
-import { fetchVenue, putMapBack, saveMap } from '@/modules/shows/services/shows-api';
-import type { MapDrawing } from '@/modules/shows/types/helpers';
+import { useVenueMap } from '@/modules/shows/hooks/use-venue-map';
 import type { VenueWithMap } from '@/modules/shows/types/services';
 
-const SHOWN_OVERLAPS = 3;
+const MAX_LISTED_OVERLAPS = 3;
 
-/** Draws the map buyers choose their seats on. */
 export const MapEditor = ({ venue }: { venue: VenueWithMap }) => {
-  const sections = useMemo(() => drawnSections(venue.sections), [venue.sections]);
-  const [first] = useState(() => startingMap(venue, sections));
-  const { drawing, settled, canUndo, change, drag, keep, undo, startAgain } = useDrawing(first);
-  /** As the API has it, or null while the venue has no map. */
-  const [saved, setSaved] = useState(() =>
-    venue.sections.some(({ placement }) => placement) ? first : null,
+  const venueMap = useVenueMap(venue);
+  const { sections, map, error } = venueMap;
+  const { drawing, settledDrawing } = map;
+  const guard = useLeaveGuard(venueMap.hasChanges);
+  const overlaps = useMemo(
+    () => findOverlaps(sections, settledDrawing),
+    [sections, settledDrawing],
   );
-  const [picked, setChosen] = useState(sections[0]!.id);
+  const [pressedPart, setPressedPart] = useState(sections[0]!.id);
   // Undo can take the chosen stage away
-  const chosen = picked === STAGE && !drawing.stage ? sections[0]!.id : picked;
-  const saving = useAction();
-  const removing = useAction();
-  const saveButton = useRef<HTMLButtonElement>(null);
-  const error = saving.error ?? removing.error;
-  const dirty = saved ? JSON.stringify(settled) !== JSON.stringify(saved) : canUndo;
-  const guard = useLeaveGuard(dirty);
-  const overlaps = useMemo(() => overlapping(sections, settled), [sections, settled]);
-
-  const save = () => {
-    removing.clearError();
-    return saving.run(async () => {
-      await saveMap(venue.id, toMapBody(settled));
-      setSaved(settled);
-      keep();
-    }, mapSaved(venue.name));
-  };
-  /** What was drawn since stays on the screen, as a change that is not saved. */
-  const putBack = async (map: MapDrawing) => {
-    await putMapBack(venue.id, toMapBody(map));
-    setSaved(map);
-  };
-  const remove = (map: MapDrawing) => {
-    // What is taken away is what buyers see, and somebody else may have saved that since this page was opened
-    let taken = map;
-    saving.clearError();
-    return removing.run(
-      async () => {
-        const now = await fetchVenue(venue.id);
-        if (now.sections.some(({ placement }) => placement)) {
-          taken = startingMap(now, sections);
-        }
-        await saveMap(venue.id, { sections: [] });
-        flushSync(() => {
-          setSaved(null);
-          startAgain(settled);
-        });
-        // The button that was pressed went away with the map
-        saveButton.current?.focus();
-      },
-      mapTakenAway(venue, () => putBack(taken)),
-    );
-  };
-
+  const isStageGone = pressedPart === STAGE && !drawing.stage;
+  const chosenPart = isStageGone ? sections[0]!.id : pressedPart;
   return (
     <section
       aria-label="Map"
@@ -89,15 +37,22 @@ export const MapEditor = ({ venue }: { venue: VenueWithMap }) => {
     >
       <div className="min-w-0">
         <MapCanvas
-          {...{ sections, drawing, settled }}
-          editing={{ chosen, onChoose: setChosen, onDrag: drag, onChange: change }}
+          sections={sections}
+          drawing={drawing}
+          settledDrawing={settledDrawing}
+          editing={{
+            chosenPart,
+            onChoose: setPressedPart,
+            onDrag: map.drag,
+            onChange: map.change,
+          }}
         />
         <div className="mt-2 flex flex-wrap items-center gap-x-6">
-          <TextButton disabled={!canUndo} onClick={undo}>
+          <TextButton disabled={!map.canUndo} onClick={map.undo}>
             <Return />
             Undo
           </TextButton>
-          <TextButton onClick={() => change(arranged(sections), 'arrange')}>
+          <TextButton onClick={() => map.change(arrangeSections(sections), 'arrange')}>
             Arrange in rows
           </TextButton>
           <p className="text-[0.9375rem] text-mute">
@@ -106,67 +61,72 @@ export const MapEditor = ({ venue }: { venue: VenueWithMap }) => {
         </div>
       </div>
       <div className="grid gap-6">
-        <MapFields {...{ sections, drawing, chosen }} onChoose={setChosen} onChange={change} />
+        <MapFields
+          sections={sections}
+          drawing={drawing}
+          chosenPart={chosenPart}
+          onChoose={setPressedPart}
+          onChange={map.change}
+        />
         {/* Always there, so that a note that comes is read out */}
         <div aria-live="polite" className="contents">
           {overlaps.length > 0 && (
             <Notice tone={NOTICE_TONE.CAREFUL} title="Sections on top of each other">
-              <Overlaps pairs={overlaps} />
+              <OverlapList pairs={overlaps} />
               Buyers may press the wrong one. Drag one of them away, or press Arrange in rows.
             </Notice>
           )}
         </div>
         {error && <Notice tone={NOTICE_TONE.FAILED}>{error}</Notice>}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-5">
-          <Button
-            ref={saveButton}
-            busy={saving.busy}
-            disabled={saved !== null && !dirty}
-            aria-disabled={removing.busy}
-            onClick={() => !removing.busy && void save()}
-          >
-            Save map
-          </Button>
-          {saved && (
-            // Not switched off while it is busy: that would take the keyboard away from it
-            <TextButton
-              disabled={saving.busy}
-              aria-disabled={removing.busy}
-              onClick={() => !removing.busy && void remove(saved)}
-            >
-              {removing.busy ? <span aria-hidden className="spinner" /> : <Trash />}
-              Remove map
-            </TextButton>
-          )}
-        </div>
+        <SaveMapButtons venueMap={venueMap} />
       </div>
-      <ConfirmDialog
-        open={guard.asking}
-        danger
-        title="Leave without saving?"
-        body="What you changed on this map will be lost."
-        confirmLabel="Leave"
-        cancelLabel="Keep editing"
-        onConfirm={guard.leave}
-        onCancel={guard.stay}
-      />
+      <LeaveDialog guard={guard} body="What you changed on this map will be lost." />
     </section>
   );
 };
 
-/** The first words of the note about them. */
-const Overlaps = ({ pairs }: { pairs: [string, string][] }) => {
+const SaveMapButtons = ({
+  venueMap: { savedMap, hasChanges, save, remove, isSaving, isRemoving, saveButtonRef },
+}: {
+  venueMap: ReturnType<typeof useVenueMap>;
+}) => (
+  <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line pt-5">
+    <Button
+      ref={saveButtonRef}
+      busy={isSaving}
+      disabled={savedMap !== null && !hasChanges}
+      aria-disabled={isRemoving}
+      onClick={() => !isRemoving && void save()}
+    >
+      Save map
+    </Button>
+    {savedMap && (
+      // Not switched off while it is busy: that would take the keyboard away from it
+      <TextButton
+        disabled={isSaving}
+        aria-disabled={isRemoving}
+        onClick={() => !isRemoving && void remove(savedMap)}
+      >
+        {isRemoving ? <span aria-hidden className="spinner" /> : <Trash />}
+        Remove map
+      </TextButton>
+    )}
+  </div>
+);
+
+const OverlapList = ({ pairs }: { pairs: [string, string][] }) => {
   if (pairs.length === 1) {
     return `${pairs[0]!.join(' and ')}. `;
   }
+  const moreCount = pairs.length - MAX_LISTED_OVERLAPS;
   return (
     <>
       <ul className="my-1">
-        {pairs.slice(0, SHOWN_OVERLAPS).map((pair) => (
+        {pairs.slice(0, MAX_LISTED_OVERLAPS).map((pair) => (
           <li key={pair.join(' ')}>{pair.join(' and ')}</li>
         ))}
       </ul>
-      {pairs.length > SHOWN_OVERLAPS && <p>And {pairs.length - SHOWN_OVERLAPS} more.</p>}
+      {moreCount > 0 && <p>And {moreCount} more.</p>}
     </>
   );
 };

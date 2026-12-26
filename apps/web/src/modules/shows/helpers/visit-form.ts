@@ -22,7 +22,7 @@ export const EMPTY_VISIT: VisitForm = {
   forChildren: null,
 };
 
-export const NOTHING_SAID: Visit = {
+export const NO_VISIT_ANSWERS: Visit = {
   level: null,
   included: [],
   notIncluded: [],
@@ -33,11 +33,11 @@ export const NOTHING_SAID: Visit = {
   forChildren: null,
 };
 
-/** The lists that are typed. */
-export const THINGS = ['included', 'notIncluded', 'bring'] as const;
+/** What is typed as a list, with commas between. */
+export const VISIT_LIST_FIELDS = ['included', 'notIncluded', 'bring'] as const;
 
 /** What an event is asked besides where it is held and whether it is for children. An answer to anything else is kept while its type is chosen, and not sent. */
-export const questionsFor = (event: EventKind) => {
+export const getVisitQuestions = (event: EventKind) => {
   const kind = visitKindOf(event);
   return {
     levels: levelsOf(event),
@@ -47,8 +47,7 @@ export const questionsFor = (event: EventKind) => {
   };
 };
 
-/** Whoever takes part does not go to a venue, but meets the others somewhere. */
-export const venueWords = (event: EventKind) =>
+export const getVenueTexts = (event: EventKind) =>
   visitKindOf(event) === VISIT_KIND.TAKE_PART
     ? {
         heading: 'Where do you meet?',
@@ -58,7 +57,7 @@ export const venueWords = (event: EventKind) =>
     : { heading: 'Where is it?', hint: null, missing: 'Choose a venue, or add one.' };
 
 // ponytail: "1,000 rupees in cash" becomes two things. Give each a field of its own when organizers complain
-const thingsIn = (typed: string): string[] => [
+const parseList = (typed: string): string[] => [
   ...new Set(
     typed
       .split(/[,\n]/)
@@ -67,17 +66,17 @@ const thingsIn = (typed: string): string[] => [
   ),
 ];
 
-export const visitErrors = (form: VisitForm, event: EventKind): Errors => {
-  const asked = questionsFor(event);
+export const validateVisit = (form: VisitForm, event: EventKind): Errors => {
+  const questions = getVisitQuestions(event);
   const errors: Errors = {};
-  if (asked.openingHours && !form.openingHours.trim()) {
+  if (questions.openingHours && !form.openingHours.trim()) {
     errors.openingHours = 'Tell people when it is open.';
   }
-  if (!asked.things) {
+  if (!questions.things) {
     return errors;
   }
-  for (const field of THINGS) {
-    const things = thingsIn(form[field]);
+  for (const field of VISIT_LIST_FIELDS) {
+    const things = parseList(form[field]);
     if (things.length > MAX_THINGS) {
       errors[field] = `Use at most ${MAX_THINGS} of them.`;
     }
@@ -88,27 +87,26 @@ export const visitErrors = (form: VisitForm, event: EventKind): Errors => {
   return errors;
 };
 
-/** What the API is sent. Only for a form without errors. What its type is not asked is left out, and the API keeps it: a trek that was a class for a minute has lost nothing. */
-export const visitBody = (form: VisitForm, event: EventKind): Partial<Visit> => {
-  const asked = questionsFor(event);
-  // One that was chosen for another type is not this one's to take back
-  const isLevelOfThis = form.level === null || levelOf({ ...event, level: form.level }) !== null;
+/** Only for a form without errors. What its type is not asked is left out, and the API keeps it: a trek that was a class for a minute has lost nothing. */
+export const toVisitBody = (form: VisitForm, event: EventKind): Partial<Visit> => {
+  const questions = getVisitQuestions(event);
+  // A level that was chosen for another type is not this one's to take back
+  const isLevelOfType = form.level === null || levelOf({ ...event, level: form.level }) !== null;
   return {
-    ...(asked.levels.length > 0 && isLevelOfThis && { level: form.level }),
-    ...(asked.things && {
-      included: thingsIn(form.included),
-      notIncluded: thingsIn(form.notIncluded),
-      bring: thingsIn(form.bring),
+    ...(questions.levels.length > 0 && isLevelOfType && { level: form.level }),
+    ...(questions.things && {
+      included: parseList(form.included),
+      notIncluded: parseList(form.notIncluded),
+      bring: parseList(form.bring),
     }),
-    ...(asked.weather && { weather: form.weather }),
-    ...(asked.openingHours && { openingHours: form.openingHours.trim() || null }),
+    ...(questions.weather && { weather: form.weather }),
+    ...(questions.openingHours && { openingHours: form.openingHours.trim() || null }),
     setting: form.setting,
     forChildren: form.forChildren,
   };
 };
 
-/** The other way round. */
-export const visitFormOf = ({
+export const toVisitForm = ({
   level,
   included,
   notIncluded,
