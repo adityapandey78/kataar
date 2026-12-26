@@ -1,4 +1,3 @@
-/** Every page that has an address of its own. What comes after it, such as an id, is added where it is known. */
 export const ROUTE = {
   EXPLORE: '/explore',
   HOW_EXPLORE_WORKS: '/explore/how',
@@ -6,6 +5,8 @@ export const ROUTE = {
   SIGN_IN: '/sign-in',
   LOGIN: '/login',
   SIGNUP: '/signup',
+  FORGOT_PASSWORD: '/forgot-password',
+  FOR_ORGANIZERS: '/organizers',
   WELCOME: '/welcome',
   INVITATIONS: '/invitations',
   DOCS: '/docs',

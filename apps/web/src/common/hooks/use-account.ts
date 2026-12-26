@@ -5,7 +5,7 @@ import type { SignedInAccount } from '@/common/types/hooks';
 
 export const AccountContext = createContext<SignedInAccount | null>(null);
 
-/** The signed-in person and the organization they act for. Only inside `${ROUTE.DASHBOARD}`. */
+/** Only inside `${ROUTE.DASHBOARD}`. */
 export const useAccount = (): SignedInAccount & { can(permission: Permission): boolean } => {
   const signedIn = use(AccountContext);
   if (!signedIn) {

@@ -1,20 +1,26 @@
-import { endOf, EVENT_STATUS, FEW_LEFT, salesEndOf, SHOW_OVER_AFTER_HOURS } from '@kataar/shared';
+import {
+  endOf,
+  EVENT_STATUS,
+  FEW_LEFT,
+  HOUR_MS,
+  salesEndOf,
+  SHOW_OVER_AFTER_HOURS,
+} from '@kataar/shared';
 import { SHOW_STATE, type ShowState } from '@/common/constants/show-state';
 import { formatCount, formatDateTime } from '@/common/helpers/format';
-import type { Told } from '@/common/types/helpers';
+import type { EventPeriod, ShowTimes } from '@/common/types/helpers';
 import type { Show } from '@/common/types/services';
 
-const OVER_AFTER_MS = SHOW_OVER_AFTER_HOURS * 3_600_000;
+const OVER_AFTER_MS = SHOW_OVER_AFTER_HOURS * HOUR_MS;
 
-export const isOver = (event: { startsAt: string; endsAt: string | null }, now: number) =>
+export const isEventOver = (event: EventPeriod, now: number) =>
   now >= Date.parse(endOf(event)) + OVER_AFTER_MS;
 
-/** Nothing more is sold, and nobody goes there any more. */
 export const hasEnded = (state: ShowState) =>
   state === SHOW_STATE.CANCELLED || state === SHOW_STATE.OVER;
 
-/** How a show is doing, in one word. The first rule that fits wins. */
-export const showState = (show: Told, now: string): ShowState => {
+/** The first rule that fits wins. */
+export const showState = (show: ShowTimes, now: string): ShowState => {
   const { status, cancelledAt, startsAt, salesOpenAt, capacity, held, available } = show;
   const moment = Date.parse(now);
   if (status === EVENT_STATUS.DRAFT) {
@@ -23,7 +29,7 @@ export const showState = (show: Told, now: string): ShowState => {
   if (cancelledAt !== null) {
     return SHOW_STATE.CANCELLED;
   }
-  if (isOver(show, moment)) {
+  if (isEventOver(show, moment)) {
     return SHOW_STATE.OVER;
   }
   // An event of several days can sell on after its start, and any event can stop before it
@@ -76,8 +82,7 @@ export const stateLabel = (
   }
 };
 
-/** Shows with a sale going on at this moment, the busiest first. */
-export const sellingNow = <T extends Told & Pick<Show, 'soldLastHour'>>(
+export const findShowsOnSale = <T extends ShowTimes & Pick<Show, 'soldLastHour'>>(
   shows: T[],
   now: string,
 ): T[] =>
@@ -86,7 +91,7 @@ export const sellingNow = <T extends Told & Pick<Show, 'soldLastHour'>>(
       (show) =>
         show.status !== EVENT_STATUS.DRAFT &&
         show.cancelledAt === null &&
-        !isOver(show, Date.parse(now)) &&
+        !isEventOver(show, Date.parse(now)) &&
         (show.held > 0 || show.soldLastHour > 0),
     )
     .toSorted((a, b) => b.soldLastHour - a.soldLastHour || b.held - a.held);

@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { ROUTE } from '@/common/constants/routes';
 import { exploreHref, readAddress } from '@/modules/explore/helpers/address';
-import { writeFilters } from '@/modules/explore/helpers/filters';
+import { writeFilters } from '@/modules/explore/helpers/search-params';
 
 /**
  * Explore is one page behind many addresses. It gets what the address says as if it stood behind a `?`, so that somebody who chooses another

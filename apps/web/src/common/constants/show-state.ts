@@ -1,6 +1,5 @@
 import type { ValueOf } from '@kataar/shared';
 
-/** What stands beside an event of an organizer, the most important first. */
 export const SHOW_STATE = {
   DRAFT: 'draft',
   CANCELLED: 'cancelled',

@@ -2,13 +2,17 @@
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ACTION_STATE } from '@/common/constants/progress';
-import { announceDone, announceFailed, reasonFor, Stopped } from '@/common/helpers/operation';
-import { useForget } from '@/common/hooks/use-answer';
+import {
+  announceDone,
+  announceFailed,
+  reasonFor,
+  ActionCancelledError,
+} from '@/common/helpers/announce-result';
+import { useClearPrivateQueries } from '@/common/hooks/use-api-query';
 import { messageOf } from '@/common/services/api';
-import type { Says } from '@/common/types/helpers';
+import type { ActionMessages } from '@/common/types/helpers';
 import type { UseActionOptions } from '@/common/types/hooks';
 
-/** One thing a person can ask for: whether it is running and why it was refused. */
 export const useAction = (explain: (error: unknown) => string = messageOf) => {
   const [state, setState] = useState<
     typeof ACTION_STATE.IDLE | typeof ACTION_STATE.WORKING | typeof ACTION_STATE.LEAVING
@@ -16,67 +20,66 @@ export const useAction = (explain: (error: unknown) => string = messageOf) => {
   const [pressed, setPressed] = useState<string>();
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
-  const [about] = useState(() => ({}));
-  const forget = useForget();
+  const [operation] = useState(() => ({}));
+  const clearPrivateQueries = useClearPrivateQueries();
 
   // The browser's Back may bring the page again just as it was left, and that was busy
   useEffect(() => {
     if (state !== ACTION_STATE.LEAVING) {
       return;
     }
-    const comeBack = ({ persisted }: PageTransitionEvent) => {
+    const reviveOnReturn = ({ persisted }: PageTransitionEvent) => {
       if (persisted) {
         setState(ACTION_STATE.IDLE);
       }
     };
-    window.addEventListener('pageshow', comeBack);
-    return () => window.removeEventListener('pageshow', comeBack);
+    window.addEventListener('pageshow', reviveOnReturn);
+    return () => window.removeEventListener('pageshow', reviveOnReturn);
   }, [state]);
 
-  /** True when it worked. `says` is for what changes something: a toast then tells how it went, also when the person has left the page. */
+  /** True when it worked. `messages` is for what changes something. */
   const run = async <Answer>(
     action: () => Promise<Answer>,
-    says?: Says<Answer>,
-    { leave, button }: UseActionOptions<Answer> = {},
+    messages?: ActionMessages<Answer>,
+    { navigate, buttonName }: UseActionOptions<Answer> = {},
   ): Promise<boolean> => {
     setState(ACTION_STATE.WORKING);
-    setPressed(button);
+    setPressed(buttonName);
     setError(null);
     try {
       const answer = await action();
-      if (says) {
-        announceDone(about, says, answer);
+      if (messages) {
+        announceDone(operation, messages, answer);
       }
-      setState(leave ? ACTION_STATE.LEAVING : ACTION_STATE.IDLE);
-      leave?.(answer);
+      setState(navigate ? ACTION_STATE.LEAVING : ACTION_STATE.IDLE);
+      navigate?.(answer);
       return true;
-    } catch (caught) {
-      if (caught instanceof Stopped) {
+    } catch (thrown) {
+      if (thrown instanceof ActionCancelledError) {
         // At once, because the keyboard goes back to the button next, and one that is busy cannot take it
         flushSync(() => setState(ACTION_STATE.IDLE));
         return false;
       }
-      setFailure(caught);
-      setError(reasonFor(caught, says, explain));
-      if (says) {
-        announceFailed(about, says, caught);
+      setFailure(thrown);
+      setError(reasonFor(thrown, messages, explain));
+      if (messages) {
+        announceFailed(operation, messages, thrown);
       }
       setState(ACTION_STATE.IDLE);
       return false;
     } finally {
       // Also after a no, and without an answer: something may be other than what we remember
-      if (says || leave) {
-        forget();
+      if (messages || navigate) {
+        clearPrivateQueries();
       }
     }
   };
 
   return {
     busy: state !== ACTION_STATE.IDLE,
-    /** The button that was pressed last. */ pressed,
+    pressed,
     error,
-    /** What `error` is about, where a page says more than a sentence. */ failure:
-      error === null ? null : failure,
+    failure: error === null ? null : failure,
     run,
     clearError: () => setError(null),
   };

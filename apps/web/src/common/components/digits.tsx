@@ -7,7 +7,7 @@ export const Digits = ({ children: text }: { children: string }) => {
         <span
           key={i}
           aria-hidden
-          className={`inline-block text-center ${cell(character)} ${i === 0 ? '!text-left' : ''}`}
+          className={`inline-block text-center ${cellWidth(character)} ${i === 0 ? '!text-left' : ''}`}
         >
           {character}
         </span>
@@ -16,7 +16,7 @@ export const Digits = ({ children: text }: { children: string }) => {
   );
 };
 
-const cell = (character: string): string => {
+const cellWidth = (character: string): string => {
   if (character === ':') {
     return 'w-[0.29em]';
   }

@@ -1,7 +1,7 @@
 import { AUTH_ERROR } from '@kataar/shared';
-import { ApiError, messageOf } from '@/common/services/api';
+import { ApiError, messageOf, codeOf } from '@/common/services/api';
 
-/** What to tell someone whose sign-in, invitation or account change was refused. `person`: whom it was about, when it was somebody else. */
+/** `person`: whom it was about, when it was somebody else. */
 export const authMessage = (
   { code, message }: { code?: string | null; message?: string },
   person = 'This person',
@@ -66,8 +66,7 @@ export const authMessage = (
 };
 
 /** No toast for these, because the place where it was typed or asked says it already. */
-const SLIPS: ReadonlySet<string | null> = new Set([
-  // A slip of the finger
+const SILENT_ERROR_CODES: ReadonlySet<string | null> = new Set([
   AUTH_ERROR.INVALID_OTP,
   AUTH_ERROR.OTP_EXPIRED,
   AUTH_ERROR.TOO_MANY_ATTEMPTS,
@@ -76,7 +75,6 @@ const SLIPS: ReadonlySet<string | null> = new Set([
   AUTH_ERROR.INVALID_PASSWORD,
   AUTH_ERROR.PASSWORD_TOO_SHORT,
   AUTH_ERROR.PASSWORD_TOO_LONG,
-  // A change of mind
   AUTH_ERROR.AUTH_CANCELLED,
   AUTH_ERROR.PASSKEY_ABORTED,
   AUTH_ERROR.PASSKEY_WINDOW_CLOSED,
@@ -84,8 +82,7 @@ const SLIPS: ReadonlySet<string | null> = new Set([
   AUTH_ERROR.MEMBER_NOT_FOUND,
   AUTH_ERROR.INVITATION_NOT_FOUND,
 ]);
-export const isSlip = (error: unknown): boolean =>
-  error instanceof ApiError && SLIPS.has(error.code);
+export const isSilentError = (error: unknown): boolean => SILENT_ERROR_CODES.has(codeOf(error));
 
 export const explainAuth = (error: unknown, person?: string): string =>
   error instanceof ApiError ? authMessage(error, person) : messageOf(error);

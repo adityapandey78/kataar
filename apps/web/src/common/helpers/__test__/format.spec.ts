@@ -32,6 +32,15 @@ describe('format', () => {
     expect(formatCountdown(-3)).toBe('0:00');
   });
 
+  it.each([
+    [0, '0:00'],
+    [7.9, '0:07'],
+    [42, '0:42'],
+    [60, '1:00'],
+  ])('writes the %s seconds of a video as %s', (seconds, words) => {
+    expect(formatCountdown(seconds)).toBe(words);
+  });
+
   it('counts people', () => {
     expect([0, 1, 2, 120_000].map(people)).toEqual([
       '0 people',

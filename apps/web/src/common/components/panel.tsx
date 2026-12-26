@@ -1,7 +1,6 @@
 import { type ReactNode, useId } from 'react';
-import { Strokes } from '@/common/components/strokes';
+import { BlankText } from '@/common/components/blank-text';
 
-/** Part of an organizer's page: a title, then rows straight on the ground, as the store sets its shelves. */
 export const Panel = ({
   title,
   icon,
@@ -11,7 +10,7 @@ export const Panel = ({
 }: {
   title: string;
   icon?: ReactNode;
-  /** A `Help`, for a title that needs a sentence. */ help?: ReactNode;
+  help?: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
 }) => {
@@ -37,7 +36,6 @@ export const Rows = ({ children }: { children: ReactNode }) => {
   return <ul className="divide-y divide-line border-y border-line empty:hidden">{children}</ul>;
 };
 
-/** One line of a panel. Whatever can be done about it sits at its end. */
 export const Row = ({
   title,
   detail,
@@ -58,7 +56,6 @@ export const Row = ({
   );
 };
 
-/** Never the same length twice in a row, as names are not. */
 const WIDTHS = [
   ['17ch', '24ch'],
   ['11ch', '19ch'],
@@ -66,17 +63,17 @@ const WIDTHS = [
   ['14ch', '22ch'],
 ] as const;
 
-/** The place of rows that are on their way. */
-export const RowsBlank = ({ rows }: { rows: number }) => (
+export const BlankRows = ({ rows }: { rows: number }) => (
   <Rows>
     {Array.from({ length: rows }, (_, row) => {
       const [title, detail] = WIDTHS[row % WIDTHS.length]!;
-      return <Row key={row} title={<Strokes w={title} />} detail={<Strokes w={detail} />} />;
+      return (
+        <Row key={row} title={<BlankText width={title} />} detail={<BlankText width={detail} />} />
+      );
     })}
   </Rows>
 );
 
-/** A panel with nothing in it. Words only, because it stands beside panels that have something. */
 export const NothingYet = ({
   title,
   children,
@@ -93,13 +90,12 @@ export const NothingYet = ({
   </div>
 );
 
-/** Fields that are on their way: a label each, over an empty box. */
-export const FieldsBlank = ({ fields }: { fields: number }) => (
+export const BlankFields = ({ fields }: { fields: number }) => (
   <div className="grid gap-6">
     {Array.from({ length: fields }, (_, field) => (
       <div key={field}>
         <p className="mb-1.5 font-semibold">
-          <Strokes w={WIDTHS[field % WIDTHS.length]![0]} />
+          <BlankText width={WIDTHS[field % WIDTHS.length]![0]} />
         </p>
         <div className="field" />
       </div>

@@ -13,27 +13,33 @@ import {
 } from 'react-aria-components/Calendar';
 import { Dialog, DialogTrigger } from 'react-aria-components/Dialog';
 import { RangeCalendar, RangeCalendarStateContext } from 'react-aria-components/RangeCalendar';
-import { DropButton, DropNote, DropPopup, labelClass, Ours } from '@/common/components/aria/drop';
+import {
+  DropButton,
+  DropHelpText,
+  DropPopup,
+  labelClass,
+  AriaProviders,
+} from '@/common/components/aria/drop';
 import { Next } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
 import { clampDay, dayInWords, rangeInWords, todayIn } from '@/common/helpers/calendar';
 import type {
-  CalendarDropProps,
+  CalendarPickerProps,
   DaysProps,
   PickerProps,
   RangeProps,
 } from '@/common/types/components';
 import type { DayRange, Limits } from '@/common/types/helpers';
 
-const dated = (day: string | undefined) => (day ? parseDate(day) : undefined);
+const toCalendarDate = (day: string | undefined) => (day ? parseDate(day) : undefined);
 
-/** What both calendars share. They open at the day that is chosen, or at today, which is where the events are, whatever the device says. */
-const usual = ({ min, max }: Limits, chosen = todayIn()) =>
+/** Today is the day where the events are, whatever the device says. */
+const commonCalendarProps = ({ min, max }: Limits, selectedDay = todayIn()) =>
   ({
     firstDayOfWeek: 'mon',
-    minValue: dated(min),
-    maxValue: dated(max),
-    defaultFocusedValue: parseDate(clampDay(chosen, { min, max })),
+    minValue: toCalendarDate(min),
+    maxValue: toCalendarDate(max),
+    defaultFocusedValue: parseDate(clampDay(selectedDay, { min, max })),
     autoFocus: true,
   }) as const;
 
@@ -46,64 +52,63 @@ export const DatePicker = ({
   ...rest
 }: PickerProps & { value: string | null; onChange(day: string): void }) => {
   return (
-    <CalendarDrop {...rest} shown={value && dayInWords(value)}>
+    <CalendarPicker {...rest} valueText={value && dayInWords(value)}>
       {(close) => (
         <Calendar
-          {...usual({ min, max }, value ?? undefined)}
+          {...commonCalendarProps({ min, max }, value ?? undefined)}
           value={value ? parseDate(value) : null}
           onChange={(day) => {
             close();
             onChange(day.toString());
           }}
         >
-          <Month />
+          <MonthGrid />
         </Calendar>
       )}
-    </CalendarDrop>
+    </CalendarPicker>
   );
 };
 
 /** A first and a last day, in any order. One day alone counts as both. */
 export const DateRangePicker = ({ value, min, max, onChange, ...rest }: RangeProps) => {
   return (
-    <CalendarDrop {...rest} set={value !== null} shown={value && rangeInWords(value)}>
+    <CalendarPicker {...rest} isActive={value !== null} valueText={value && rangeInWords(value)}>
       {(close) => (
         <DaysCalendar min={min} max={max} value={value} onChange={onChange} onDone={close} />
       )}
-    </CalendarDrop>
+    </CalendarPicker>
   );
 };
 
-/** Its calendar, for whoever opens one in a place of their own. */
 export const DaysCalendar = ({ value, min, max, onChange, onDone }: DaysProps) => (
   // A first day alone is forgotten when somebody presses elsewhere, and not taken for a choice
   <RangeCalendar
-    {...usual({ min, max }, value?.from)}
+    {...commonCalendarProps({ min, max }, value?.from)}
     className="is-range"
     commitBehavior="reset"
     value={value && { start: parseDate(value.from), end: parseDate(value.to) }}
     onChange={({ start, end }) => onChange({ from: start.toString(), to: end.toString() })}
   >
-    <Month />
-    <RangeAnswers chosen={value !== null} onChange={onChange} onDone={onDone} />
+    <MonthGrid />
+    <RangeButtons hasValue={value !== null} onChange={onChange} onDone={onDone} />
   </RangeCalendar>
 );
 
-const RangeAnswers = ({
-  chosen,
+const RangeButtons = ({
+  hasValue,
   onChange,
   onDone,
 }: {
-  chosen: boolean;
+  hasValue: boolean;
   onChange(range: DayRange | null): void;
   onDone(): void;
 }) => {
   const state = useContext(RangeCalendarStateContext)!;
-  const first = state.anchorDate?.toString();
+  const firstDay = state.anchorDate?.toString();
   return (
     <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
       <TextButton
-        disabled={!first && !chosen}
+        disabled={!firstDay && !hasValue}
         onClick={() => {
           state.setAnchorDate(null);
           onChange(null);
@@ -113,12 +118,12 @@ const RangeAnswers = ({
       >
         Clear
       </TextButton>
-      <output className="text-mute">{first && 'Now the last day'}</output>
+      <output className="text-mute">{firstDay && 'Now the last day'}</output>
       <TextButton
         onClick={() => {
           onDone();
-          if (first) {
-            onChange({ from: first, to: first });
+          if (firstDay) {
+            onChange({ from: firstDay, to: firstDay });
           }
         }}
       >
@@ -128,7 +133,7 @@ const RangeAnswers = ({
   );
 };
 
-const CalendarDrop = ({
+const CalendarPicker = ({
   children,
   open,
   onOpen,
@@ -137,11 +142,11 @@ const CalendarDrop = ({
   disabled,
   placeholder = 'Choose a date',
   ...rest
-}: CalendarDropProps) => {
+}: CalendarPickerProps) => {
   const id = useId();
-  const button = useRef<HTMLButtonElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   return (
-    <Ours>
+    <AriaProviders>
       <div className="min-w-0">
         <span id={`${id}-label`} className={labelClass({ hideLabel, look: rest.look })}>
           {label}
@@ -150,22 +155,22 @@ const CalendarDrop = ({
           <DropButton
             {...rest}
             id={id}
-            button={button}
+            buttonRef={buttonRef}
             placeholder={placeholder}
             isDisabled={disabled}
             aria-labelledby={`${id}-label ${id}-shown`}
           />
-          <DropPopup button={button} title={label} className="calendar">
+          <DropPopup buttonRef={buttonRef} title={label} className="calendar">
             <Dialog aria-label={label}>{({ close }) => children(close)}</Dialog>
           </DropPopup>
         </DialogTrigger>
-        <DropNote id={id} {...rest} />
+        <DropHelpText id={id} {...rest} />
       </div>
-    </Ours>
+    </AriaProviders>
   );
 };
 
-const Month = () => {
+const MonthGrid = () => {
   const today = todayIn();
   return (
     <>

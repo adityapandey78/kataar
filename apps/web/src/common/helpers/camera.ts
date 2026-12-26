@@ -1,10 +1,10 @@
+import { clamp } from '@/common/helpers/clamp';
 import type { Box, Camera, Point, View } from '@/common/types/helpers';
 
 /** A seat this big is easy to hit with a thumb; there is no reason to go closer. */
 export const MAX_SCALE = 44;
 
-/** The whole box in view, with a margin in pixels. */
-export const fit = (box: Box, view: View, margin: number): Camera => {
+export const fitCamera = (box: Box, view: View, margin: number): Camera => {
   const across = Math.max(1, view.width - margin * 2) / (box.right - box.left);
   const down = Math.max(1, view.height - margin * 2) / (box.bottom - box.top);
   return {
@@ -24,7 +24,22 @@ export const toMap = (camera: Camera, view: View, { x, y }: Point): Point => ({
   y: (y - view.height / 2) / camera.scale + camera.y,
 });
 
-/** Zooms so that the map point under `at` stays under it. */
+/** Where a pointer is inside `element`, in pixels. */
+export const pointIn = (
+  element: Element,
+  { clientX, clientY }: { clientX: number; clientY: number },
+): Point => {
+  const { left, top } = element.getBoundingClientRect();
+  return { x: clientX - left, y: clientY - top };
+};
+
+/** What was under `from` is under `to` now. `scale` is the one the map is drawn at. */
+export const panCamera = (camera: Camera, scale: number, from: Point, to: Point): Camera => ({
+  ...camera,
+  x: camera.x - (to.x - from.x) / scale,
+  y: camera.y - (to.y - from.y) / scale,
+});
+
 export const zoomAt = (camera: Camera, view: View, at: Point, scale: number): Camera => {
   const fixed = toMap(camera, view, at);
   return {
@@ -34,7 +49,6 @@ export const zoomAt = (camera: Camera, view: View, at: Point, scale: number): Ca
   };
 };
 
-/** Never closer than MAX_SCALE, never further out than the whole venue, never past its edge. */
 export const keepInside = (camera: Camera, whole: Camera, box: Box): Camera => {
   const scale = clamp(camera.scale, whole.scale, MAX_SCALE);
   // All the way out there is nothing to pan to, so the centre slides back to the middle as the view opens up
@@ -48,8 +62,8 @@ export const keepInside = (camera: Camera, whole: Camera, box: Box): Camera => {
   };
 };
 
-/** Between two cameras; zoom is even to the eye when the scale moves by ratio. */
-export const between = (from: Camera, to: Camera, progress: number): Camera => {
+/** Zoom is even to the eye when the scale moves by ratio. */
+export const interpolateCamera = (from: Camera, to: Camera, progress: number): Camera => {
   const scale = from.scale * (to.scale / from.scale) ** progress;
   // The share of the way to the target that keeps a straight zoom from swinging sideways
   const moved =
@@ -58,5 +72,3 @@ export const between = (from: Camera, to: Camera, progress: number): Camera => {
       : (1 / from.scale - 1 / scale) / (1 / from.scale - 1 / to.scale);
   return { x: from.x + (to.x - from.x) * moved, y: from.y + (to.y - from.y) * moved, scale };
 };
-
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));

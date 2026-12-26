@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { BlankSeat, BlankTicket, SeatNumbers, TicketObject } from '@/common/components/ticket';
+import { BlankSeat, BlankTicket, SeatNumbers, TicketCard } from '@/common/components/ticket';
 import type { TicketStock } from '@/common/constants/looks';
 
 export default { title: 'Tickets' } satisfies Meta;
@@ -21,12 +21,12 @@ export const Tickets: StoryObj = {
   render: () => (
     <div className="grid items-start gap-10 sm:grid-cols-2 lg:grid-cols-4">
       {STOCKS.map(({ stock, says }) => (
-        <TicketObject key={stock} event={EVENT} stock={stock}>
+        <TicketCard key={stock} event={EVENT} stock={stock}>
           <div className="flex items-end justify-between gap-4">
             <p className="font-bold">{says}</p>
             <SeatNumbers row="C" number="12" />
           </div>
-        </TicketObject>
+        </TicketCard>
       ))}
       <BlankTicket>
         <BlankSeat />
@@ -47,8 +47,8 @@ const FESTIVAL = {
 
 export const SeveralDays: StoryObj = {
   render: () => (
-    <TicketObject event={FESTIVAL} stock="printed" className="max-w-sm">
+    <TicketCard event={FESTIVAL} stock="printed" className="max-w-sm">
       <p className="font-bold">Both days</p>
-    </TicketObject>
+    </TicketCard>
   ),
 };

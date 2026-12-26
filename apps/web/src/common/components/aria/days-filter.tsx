@@ -5,9 +5,8 @@ import { Select } from '@/common/components/aria/select';
 import { DROP_LOOK } from '@/common/constants/looks';
 import type { DaysFilterProps } from '@/common/types/components';
 
-const DATES = 'dates';
+const CHOOSE_DATES = 'dates';
 
-/** A list of the usual days. "Choose dates" turns it into a calendar, and a calendar without dates turns back. */
 export const DaysFilter = ({
   label,
   icon,
@@ -16,24 +15,24 @@ export const DaysFilter = ({
   onChange,
   ...limits
 }: DaysFilterProps) => {
-  const place = useRef<HTMLDivElement>(null);
-  const usual = options[0]?.value ?? '';
-  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const defaultValue = options[0]?.value ?? '';
+  const [isOpen, setIsOpen] = useState(false);
   const range = typeof value === 'string' ? null : value;
-  const calendar = open || range !== null;
-  const wasCalendar = useRef(calendar);
+  const showsCalendar = isOpen || range !== null;
+  const showedCalendarRef = useRef(showsCalendar);
 
   useEffect(() => {
     // The button that had the keyboard has just been replaced by this one
-    if (wasCalendar.current && !calendar) {
-      place.current?.querySelector('button')?.focus();
+    if (showedCalendarRef.current && !showsCalendar) {
+      containerRef.current?.querySelector('button')?.focus();
     }
-    wasCalendar.current = calendar;
-  }, [calendar]);
+    showedCalendarRef.current = showsCalendar;
+  }, [showsCalendar]);
 
   return (
-    <div ref={place} className="min-w-0">
-      {calendar ? (
+    <div ref={containerRef} className="min-w-0">
+      {showsCalendar ? (
         <DateRangePicker
           look={DROP_LOOK.PILL}
           icon={icon}
@@ -41,18 +40,18 @@ export const DaysFilter = ({
           placeholder="Choose dates"
           {...limits}
           value={range}
-          open={open}
-          onOpen={setOpen}
-          onChange={(days) => onChange(days ?? usual)}
+          open={isOpen}
+          onOpen={setIsOpen}
+          onChange={(days) => onChange(days ?? defaultValue)}
         />
       ) : (
         <Select
           look={DROP_LOOK.PILL}
           icon={icon}
           label={label}
-          value={typeof value === 'string' ? value : usual}
-          options={[...options, { value: DATES, label: 'Choose dates' }]}
-          onChange={(chosen) => (chosen === DATES ? setOpen(true) : onChange(chosen))}
+          value={typeof value === 'string' ? value : defaultValue}
+          options={[...options, { value: CHOOSE_DATES, label: 'Choose dates' }]}
+          onChange={(chosen) => (chosen === CHOOSE_DATES ? setIsOpen(true) : onChange(chosen))}
         />
       )}
     </div>

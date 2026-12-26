@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onSoundChange, play, setSound, soundIsOn } from '@/common/helpers/sound';
-import { forgetPerson } from '@/common/helpers/this-device';
+import { clearPersonalStorage } from '@/common/helpers/personal-storage';
+import { subscribeToSound, playSound, setSound, soundIsOn } from '@/common/helpers/sound';
 
 const vibrate = vi.fn<(pattern: number[]) => boolean>();
 let round = 0;
@@ -69,7 +69,7 @@ describe('the switch', () => {
 
   it('is remembered by the device, whoever signs out on it', () => {
     setSound(false);
-    forgetPerson();
+    clearPersonalStorage();
     expect(soundIsOn()).toBe(false);
   });
 
@@ -88,7 +88,7 @@ describe('the switch', () => {
 
   it('tells who shows it', () => {
     const tell = vi.fn<() => void>();
-    const stop = onSoundChange(tell);
+    const stop = subscribeToSound(tell);
     setSound(false);
     expect(tell).toHaveBeenCalledOnce();
     stop();
@@ -102,7 +102,7 @@ describe('a sound', () => {
   beforeEach(() => setSound(false));
 
   it('comes with a buzz, also when sounds are off', () => {
-    play('seat');
+    playSound('seat');
     expect(vibrate).toHaveBeenCalledExactlyOnceWith([10]);
   });
 
@@ -113,17 +113,17 @@ describe('a sound', () => {
     ['someone who wants less motion', () => (still = true)],
   ])('stays away from %s', (_, change) => {
     change();
-    play('seat');
+    playSound('seat');
     expect(vibrate).not.toHaveBeenCalled();
   });
 
   it('does not nag at the ticket limit', () => {
-    play('limit');
+    playSound('limit');
     vi.advanceTimersByTime(1_000);
-    play('limit');
+    playSound('limit');
     expect(vibrate).toHaveBeenCalledOnce();
     vi.advanceTimersByTime(1_500);
-    play('limit');
+    playSound('limit');
     expect(vibrate).toHaveBeenCalledTimes(2);
   });
 });

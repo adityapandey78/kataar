@@ -6,7 +6,6 @@ const TIERS = [
 ];
 export const FIELD_RADIUS = 66;
 
-/** An example cricket ground of 50,544 seats: three tiers of 24 blocks around the field. */
 export const stadiumBlocks = () => {
   return TIERS.flatMap(({ tier, radius, rows }) =>
     Array.from({ length: BLOCKS }, (_, block) => {

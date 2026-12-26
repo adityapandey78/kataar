@@ -1,4 +1,3 @@
-/** What the browser calls the keys, in `event.key`. */
 export const KEYBOARD_KEY = {
   ENTER: 'Enter',
   SPACE: ' ',
@@ -14,5 +13,4 @@ export const KEYBOARD_KEY = {
   END: 'End',
 } as const;
 
-/** In `event.pointerType`. */
 export const MOUSE = 'mouse';

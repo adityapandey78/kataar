@@ -1,24 +1,20 @@
 import type { Placement, SeatMap, SeatMapRow, Stage } from '@/common/types/event';
-import type { Box, PlacedSection, Point } from '@/common/types/helpers';
+import type { Box, FoundSeat, PlacedSection, Point } from '@/common/types/helpers';
 
-// Works out where every seat is from the few numbers an organizer gives per section, and which seat is under a point.
 // One unit is the width of a seat; y grows downward.
 
-/** A chair from the front, in a square of 20: the icon, and a picked seat on the venue map. */
 export const SEAT_DRAWING = {
   strokes: 'M2.5 8.75v5h15v-5M5 15v3.75M15 15v3.75',
   solid: 'M6.25 10V3.75a2.5 2.5 0 0 1 2.5-2.5h2.5a2.5 2.5 0 0 1 2.5 2.5V10z',
 };
 
-/** From one row to the next. */
 export const ROW_PITCH = 1.2;
-/** How finely curved edges are drawn. */
 const EDGE_STEP = 2;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /** The point `along` seats to the side of a section's middle and `depth` behind its front row, and which way it is turned. */
-export const pointIn = (
+export const pointInSection = (
   { x, y, rotation, curveRadius }: Placement,
   along: number,
   depth: number,
@@ -34,8 +30,7 @@ export const pointIn = (
   };
 };
 
-/** The opposite of `pointIn`. */
-const placeOf = (
+const locateInSection = (
   { x, y, rotation, curveRadius }: Placement,
   point: Point,
 ): { along: number; depth: number } => {
@@ -55,10 +50,11 @@ export const seatPosition = (
   row: number,
   seat: number,
 ): Point & { rotation: number } => {
-  return pointIn(placement, seat - ((rows[row]?.seats ?? 1) - 1) / 2, row * ROW_PITCH);
+  const middleSeat = ((rows[row]?.seats ?? 1) - 1) / 2;
+  return pointInSection(placement, seat - middleSeat, row * ROW_PITCH);
 };
 
-/** The sections of a venue that has a map; null when it has none. */
+/** Null when the venue has no map. */
 export const placeSections = ({ sections }: SeatMap): PlacedSection[] | null => {
   const placed = sections.flatMap(({ id, rows, placement }) =>
     placement ? [placeSection(id, rows, placement)] : [],
@@ -77,51 +73,46 @@ export const placeSection = (
     rows,
     placement,
     outline,
-    centre: centreOf(rows, placement),
+    centre: sectionCentre(rows, placement),
     box: boxAround(outline),
   };
 };
 
-/** The middle of a section. It does not move with the section's curve. */
-export const centreOf = (rows: SeatMapRow[], placement: Placement) =>
-  pointIn(
-    placement,
-    0,
-    (rows.length > 0 ? (rows.length - 1) * ROW_PITCH : (placement.depth ?? 0)) / 2,
-  );
+const sectionDepth = (rows: SeatMapRow[], placement: Placement): number =>
+  rows.length > 0 ? (rows.length - 1) * ROW_PITCH : (placement.depth ?? 0);
 
-/** The section's edge, half a seat outside its outermost seats. */
+/** It does not move with the section's curve. */
+export const sectionCentre = (rows: SeatMapRow[], placement: Placement) =>
+  pointInSection(placement, 0, sectionDepth(rows, placement) / 2);
+
 const outlineOf = (placement: Placement, rows: SeatMapRow[]): Point[] => {
   // A standing section is one deep row
   const bands =
     rows.length > 0
-      ? rows.map((row, i) => ({
-          half: row.seats / 2 + 0.3,
-          from: (i - 0.5) * ROW_PITCH,
-          to: (i + 0.5) * ROW_PITCH,
+      ? rows.map((row, index) => ({
+          halfWidth: row.seats / 2 + 0.3,
+          front: (index - 0.5) * ROW_PITCH,
+          back: (index + 0.5) * ROW_PITCH,
         }))
-      : [{ half: (placement.width ?? 0) / 2, from: 0, to: placement.depth ?? 0 }];
-  const front = bands[0]!;
-  const back = bands.at(-1)!;
-  const across = (half: number, depth: number) => {
-    const steps = placement.curveRadius ? Math.max(1, Math.ceil((half * 2) / EDGE_STEP)) : 1;
-    return Array.from({ length: steps + 1 }, (_, i) =>
-      pointIn(placement, -half + (i / steps) * half * 2, depth),
+      : [{ halfWidth: (placement.width ?? 0) / 2, front: 0, back: placement.depth ?? 0 }];
+  const firstBand = bands[0]!;
+  const lastBand = bands.at(-1)!;
+  const edgeAcross = (halfWidth: number, depth: number) => {
+    const steps = placement.curveRadius ? Math.max(1, Math.ceil((halfWidth * 2) / EDGE_STEP)) : 1;
+    return Array.from({ length: steps + 1 }, (_, step) =>
+      pointInSection(placement, -halfWidth + (step / steps) * halfWidth * 2, depth),
     );
   };
-  const rightSide = bands.flatMap(({ half, from, to }) => [
-    pointIn(placement, half, from),
-    pointIn(placement, half, to),
-  ]);
-  const leftSide = bands.flatMap(({ half, from, to }) => [
-    pointIn(placement, -half, from),
-    pointIn(placement, -half, to),
-  ]);
+  const edgeAlongSide = (side: 1 | -1) =>
+    bands.flatMap(({ halfWidth, front, back }) => [
+      pointInSection(placement, side * halfWidth, front),
+      pointInSection(placement, side * halfWidth, back),
+    ]);
   return [
-    ...across(front.half, front.from),
-    ...rightSide,
-    ...across(back.half, back.to).toReversed(),
-    ...leftSide.toReversed(),
+    ...edgeAcross(firstBand.halfWidth, firstBand.front),
+    ...edgeAlongSide(1),
+    ...edgeAcross(lastBand.halfWidth, lastBand.back).toReversed(),
+    ...edgeAlongSide(-1).toReversed(),
   ].map(({ x, y }) => ({ x, y }));
 };
 
@@ -147,55 +138,58 @@ export const boxAround = (points: Point[]): Box => {
 
 /** The point itself where there are seats or places, and otherwise about the nearest one that has them. */
 export const nearestSeats = (sections: PlacedSection[], point: Point): Point => {
-  const near = sections.map(({ placement, rows }) => {
-    const { along, depth } = placeOf(placement, point);
-    const deep = Math.min(
-      Math.max(0, depth),
-      rows.length > 0 ? (rows.length - 1) * ROW_PITCH : (placement.depth ?? 0),
-    );
-    const row = rows[Math.round(deep / ROW_PITCH)];
-    const reach = row ? (row.seats - 1) / 2 : (placement.width ?? 0) / 2;
-    return pointIn(placement, Math.min(reach, Math.max(-reach, along)), deep);
+  const nearestInEach = sections.map(({ placement, rows }) => {
+    const { along, depth } = locateInSection(placement, point);
+    const nearestDepth = Math.min(Math.max(0, depth), sectionDepth(rows, placement));
+    const row = rows[Math.round(nearestDepth / ROW_PITCH)];
+    const halfWidth = row ? (row.seats - 1) / 2 : (placement.width ?? 0) / 2;
+    const nearestAlong = Math.min(halfWidth, Math.max(-halfWidth, along));
+    return pointInSection(placement, nearestAlong, nearestDepth);
   });
-  const farFrom = ({ x, y }: Point) => Math.hypot(x - point.x, y - point.y);
-  return near.toSorted((a, b) => farFrom(a) - farFrom(b))[0] ?? point;
+  const distance = ({ x, y }: Point) => Math.hypot(x - point.x, y - point.y);
+  return nearestInEach.toSorted((a, b) => distance(a) - distance(b))[0] ?? point;
 };
 
-/** What is under a point: a section, and the seat in it when there is one. Solved, not searched, so 50,000 seats cost nothing. */
-export const hit = (
+/** Solved, not searched, so 50,000 seats cost nothing. */
+export const findAtPoint = (
   sections: PlacedSection[],
   point: Point,
-): {
-  section: PlacedSection;
-  seat: { index: number; row: string; number: number } | null;
-} | null => {
+): { section: PlacedSection; seat: FoundSeat | null } | null => {
   for (const section of sections) {
-    const { placement, rows, box } = section;
-    if (point.x < box.left || point.x > box.right || point.y < box.top || point.y > box.bottom) {
+    if (!isInBox(section.box, point)) {
       continue;
     }
-    const { along, depth } = placeOf(placement, point);
-    if (rows.length === 0) {
-      if (
-        depth >= 0 &&
-        depth <= (placement.depth ?? 0) &&
-        Math.abs(along) <= (placement.width ?? 0) / 2
-      ) {
+    if (section.rows.length === 0) {
+      if (isInStandingArea(section.placement, point)) {
         return { section, seat: null };
       }
       continue;
     }
-    const row = rows[Math.round(depth / ROW_PITCH)];
-    if (!row) {
-      continue;
-    }
-    const offset = Math.round(along + (row.seats - 1) / 2);
-    if (offset >= 0 && offset < row.seats) {
-      return {
-        section,
-        seat: { index: row.firstIndex + offset, row: row.label, number: offset + 1 },
-      };
+    const seat = findSeat(section, point);
+    if (seat) {
+      return { section, seat };
     }
   }
   return null;
+};
+
+const isInBox = ({ left, right, top, bottom }: Box, { x, y }: Point): boolean =>
+  x >= left && x <= right && y >= top && y <= bottom;
+
+const isInStandingArea = (placement: Placement, point: Point): boolean => {
+  const { along, depth } = locateInSection(placement, point);
+  return (
+    depth >= 0 && depth <= (placement.depth ?? 0) && Math.abs(along) <= (placement.width ?? 0) / 2
+  );
+};
+
+const findSeat = ({ placement, rows }: PlacedSection, point: Point): FoundSeat | null => {
+  const { along, depth } = locateInSection(placement, point);
+  const row = rows[Math.round(depth / ROW_PITCH)];
+  if (!row) {
+    return null;
+  }
+  const offset = Math.round(along + (row.seats - 1) / 2);
+  const isInRow = offset >= 0 && offset < row.seats;
+  return isInRow ? { index: row.firstIndex + offset, row: row.label, number: offset + 1 } : null;
 };

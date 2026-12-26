@@ -1,6 +1,6 @@
 import { ORG_ROLE, type OrgRole } from '@kataar/shared';
 
-/** How roles are named and explained to people. What they may do is decided in `@kataar/shared`. */
+/** What they may do is decided in `@kataar/shared`. */
 export const ROLES: Readonly<Record<OrgRole, { name: string; summary: string }>> = {
   [ORG_ROLE.OWNER]: { name: 'Owner', summary: 'Everything, including who else is an owner.' },
   [ORG_ROLE.ADMIN]: {

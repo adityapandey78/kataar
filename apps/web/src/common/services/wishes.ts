@@ -4,12 +4,12 @@ import { api, apiUrl, request } from '@/common/services/api';
 import type { WishedEvents, Wishes } from '@/common/types/services';
 
 export const fetchWishes = () => api<Wishes>(HTTP_METHOD.GET, '/v1/account/wishes');
-export const wishedEventsQuestion = (email: string) => ({
+export const wishedEventsQuery = (email: string) => ({
   key: [{ person: email }, 'wished'],
-  ask: () => api<WishedEvents>(HTTP_METHOD.GET, '/v1/account/wishes/events'),
+  fetch: () => api<WishedEvents>(HTTP_METHOD.GET, '/v1/account/wishes/events'),
 });
 
-/** Twice is the same as once. `check` when the API asked for one. The page says yes before the API does, so it is sent to its end even when somebody leaves right away. */
+/** Twice is the same as once. It is sent to its end even when somebody leaves right away. */
 export const setWish = (list: WishList, eventId: string, on: boolean, check?: string) =>
   request<void>(`${apiUrl}/v1/account/${list}/${eventId}`, {
     method: on ? 'PUT' : 'DELETE',

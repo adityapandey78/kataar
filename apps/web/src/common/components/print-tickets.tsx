@@ -3,19 +3,19 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Ticket } from '@/common/components/icons';
 import { TextButton } from '@/common/components/text-button';
-import { placeOf, sectionOf } from '@/common/components/ticket';
+import { placeLabel, sectionLabel } from '@/common/components/ticket';
 import { eventDate, formatPrice } from '@/common/helpers/format';
 import { useAccount } from '@/common/hooks/use-account';
 import { useAction } from '@/common/hooks/use-action';
 import { fetchOrder } from '@/common/services/sales';
-import type { Says } from '@/common/types/helpers';
+import type { ActionMessages } from '@/common/types/helpers';
 import type { OrderDetails } from '@/common/types/services';
 import '@/common/components/print-tickets.css';
 
-const SAYS: Says = {
-  done: 'Ready to print',
-  failed: 'The tickets did not load',
-  unsure: { words: 'The tickets did not load', reason: 'Press Print again.' },
+const PRINT_MESSAGES: ActionMessages = {
+  success: 'Ready to print',
+  failure: 'The tickets did not load',
+  unknownOutcome: { text: 'The tickets did not load', reason: 'Press Print again.' },
 };
 
 /** Asks for the order afresh, so that a ticket that was cancelled meanwhile is never printed. */
@@ -33,31 +33,31 @@ export const PrintTickets = ({ orderId, reference }: { orderId: string; referenc
       <TextButton
         disabled={busy}
         aria-label={`Print the tickets of order ${reference}`}
-        onClick={() => void run(() => fetchOrder(orderId).then(setOrder), SAYS)}
+        onClick={() => void run(() => fetchOrder(orderId).then(setOrder), PRINT_MESSAGES)}
       >
         <Ticket />
         Print
       </TextButton>
-      {order && createPortal(<Paper order={order} store={active.name} />, document.body)}
+      {order && createPortal(<PaperTickets order={order} storeName={active.name} />, document.body)}
     </>
   );
 };
 
 /** One strip for each ticket. It carries no code: ours change every 30 seconds, and one that stands still would open the door for every copy. */
-const Paper = ({
+const PaperTickets = ({
   order: { event, venue, lines, reference, currency, totalMinor },
-  store,
+  storeName,
 }: {
   order: OrderDetails;
-  store: string;
+  storeName: string;
 }) => {
   const { weekday, day, month, year, time } = eventDate(event.startsAt, event.timezone);
-  const valid = lines.filter(({ cancelled }) => !cancelled);
+  const validLines = lines.filter(({ cancelled }) => !cancelled);
   return (
     <div className="paper-tickets">
-      {valid.map((line, at) => (
+      {validLines.map((line, index) => (
         <section key={line.id} className="paper-ticket">
-          <p>{store}</p>
+          <p>{storeName}</p>
           <h2>{event.name}</h2>
           <p>
             {weekday} {day} {month} {year}, {time}
@@ -65,20 +65,22 @@ const Paper = ({
             {venue}
           </p>
           <p className="paper-place">
-            {sectionOf(line)}
+            {sectionLabel(line)}
             <br />
-            {placeOf(line)}
+            {placeLabel(line)}
           </p>
           <p>
             {formatPrice(line.priceMinor, currency)}
             <span>
-              {at + 1} of {valid.length}
+              {index + 1} of {validLines.length}
             </span>
           </p>
           <p className="paper-number">{reference}</p>
         </section>
       ))}
-      {valid.length > 1 && totalMinor > 0 && <p>In all: {formatPrice(totalMinor, currency)}</p>}
+      {validLines.length > 1 && totalMinor > 0 && (
+        <p>In all: {formatPrice(totalMinor, currency)}</p>
+      )}
     </div>
   );
 };

@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { CopyButton } from '@/common/components/copy-button';
 import { TextButton } from '@/common/components/text-button';
 
-/** A secret that is shown now and never again. It stays until someone says it is saved. */
+/** It stays until someone says it is saved. */
 export const SecretOnce = ({
   secret,
   name,
@@ -15,11 +15,11 @@ export const SecretOnce = ({
   children: string;
   onSaved(): void;
 }) => {
-  const box = useRef<HTMLFieldSetElement>(null);
-  useEffect(() => box.current?.focus(), []);
+  const boxRef = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => boxRef.current?.focus(), []);
   return (
     <fieldset
-      ref={box}
+      ref={boxRef}
       tabIndex={-1}
       aria-label={name}
       className="mb-5 min-w-0 border-l-4 border-ink py-1 pl-4 outline-none"

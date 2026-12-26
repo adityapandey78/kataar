@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authMessage, explainAuth, isSlip } from '@/common/helpers/auth-message';
+import { authMessage, explainAuth, isSilentError } from '@/common/helpers/auth-message';
 import { ApiError } from '@/common/services/api';
 
 describe('sign-in messages', () => {
@@ -39,13 +39,13 @@ describe('sign-in messages', () => {
       'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY',
       'The operation either timed out or was not allowed. See: https://www.w3.org/TR/webauthn-2/',
     );
-    expect(isSlip(closed)).toBe(true);
+    expect(isSilentError(closed)).toBe(true);
     expect(explainAuth(closed)).not.toMatch(/w3\.org|operation/);
-    expect(isSlip(new ApiError(401, 'PASSKEY_NOT_FOUND', 'Passkey not found'))).toBe(false);
+    expect(isSilentError(new ApiError(401, 'PASSKEY_NOT_FOUND', 'Passkey not found'))).toBe(false);
   });
 
   it('says nothing twice about what was gone already', () => {
     // "Still on the team" would be wrong then
-    expect(isSlip(new ApiError(400, 'MEMBER_NOT_FOUND', 'Member not found'))).toBe(true);
+    expect(isSilentError(new ApiError(400, 'MEMBER_NOT_FOUND', 'Member not found'))).toBe(true);
   });
 });

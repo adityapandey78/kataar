@@ -1,13 +1,12 @@
-import { Figure } from '@/common/components/moods';
+import { MarkIcon } from '@/common/components/moods';
 import { NOTICE_TONE } from '@/common/constants/looks';
 import { SIGN } from '@/common/constants/moods';
 import type { NoticeProps } from '@/common/types/components';
 import '@/common/components/messages.css';
 
-/** A ticket printed on the page, with something the reader must know. */
 export const Notice = ({
   tone = NOTICE_TONE.CALM,
-  mark = tone === NOTICE_TONE.CALM ? SIGN.NOTE : SIGN.ALERT,
+  icon = tone === NOTICE_TONE.CALM ? SIGN.NOTE : SIGN.ALERT,
   title,
   text,
   children = text,
@@ -20,7 +19,7 @@ export const Notice = ({
       className="notice"
     >
       <span aria-hidden className="notice-stub">
-        <Figure of={mark} />
+        <MarkIcon mark={icon} />
       </span>
       <div className="notice-words">
         {title && <p className="notice-title">{title}</p>}

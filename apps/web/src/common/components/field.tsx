@@ -2,23 +2,23 @@
 import { type ComponentProps, type ReactNode, type Ref, useId } from 'react';
 import { Cross, Info, Search } from '@/common/components/icons';
 import { useFieldProblem } from '@/common/hooks/use-field-problem';
-import type { Around } from '@/common/types/components';
+import type { FieldFrameProps } from '@/common/types/components';
 import '@/common/components/controls.css';
 
-/** A labelled input. The hint and any error are read out with it. Without an `error` of the page's own it says what the browser finds wrong. `before` stands inside it, like a currency sign. */
+/** The hint and any error are read out with it. Without an `error` of the page's own it says what the browser finds wrong. */
 export const Field = ({
   label,
   hint,
-  error: said,
+  error: pageError,
   before,
   className = '',
   ...input
-}: ComponentProps<'input'> & Around & { before?: string }) => {
+}: ComponentProps<'input'> & FieldFrameProps & { before?: string }) => {
   const id = useId();
-  const { problem, ...checks } = useFieldProblem();
-  const error = said ?? problem;
+  const { problem, ...validityHandlers } = useFieldProblem();
+  const error = pageError ?? problem;
   return (
-    <Labelled {...{ id, label, hint, error }}>
+    <LabelledField id={id} label={label} hint={hint} error={error}>
       <span className="relative block">
         {before && (
           <span aria-hidden className="absolute inset-y-0 left-4 flex items-center text-mute">
@@ -29,40 +29,39 @@ export const Field = ({
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={hint || error ? `${id}-note` : undefined}
-          {...checks}
+          {...validityHandlers}
           {...input}
           className={`field ${before ? '!pl-9' : ''} ${className}`}
         />
       </span>
-    </Labelled>
+    </LabelledField>
   );
 };
 
 export const TextArea = ({
   label,
   hint,
-  error: said,
+  error: pageError,
   className = '',
-  ...area
-}: ComponentProps<'textarea'> & Around) => {
+  ...textarea
+}: ComponentProps<'textarea'> & FieldFrameProps) => {
   const id = useId();
-  const { problem, ...checks } = useFieldProblem();
-  const error = said ?? problem;
+  const { problem, ...validityHandlers } = useFieldProblem();
+  const error = pageError ?? problem;
   return (
-    <Labelled {...{ id, label, hint, error }}>
+    <LabelledField id={id} label={label} hint={hint} error={error}>
       <textarea
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={hint || error ? `${id}-note` : undefined}
-        {...checks}
-        {...area}
+        {...validityHandlers}
+        {...textarea}
         className={`field block resize-y !py-3 leading-snug ${className}`}
       />
-    </Labelled>
+    </LabelledField>
   );
 };
 
-/** A search box: a glass in front, and a cross of its own, which shows while there is something to clear. */
 export const SearchField = ({
   label,
   hideLabel = false,
@@ -78,8 +77,8 @@ export const SearchField = ({
 }) => {
   const id = useId();
   return (
-    <Labelled {...{ id, label, hideLabel }}>
-      <SearchFace onClear={onClear}>
+    <LabelledField id={id} label={label} hideLabel={hideLabel}>
+      <SearchFrame onClear={onClear}>
         <input
           ref={ref}
           id={id}
@@ -90,17 +89,16 @@ export const SearchField = ({
           spellCheck={false}
           enterKeyHint="search"
           {...input}
-          className={`${SEARCH_INPUT} ${className}`}
+          className={`${SEARCH_INPUT_CLASSES} ${className}`}
         />
-      </SearchFace>
-    </Labelled>
+      </SearchFrame>
+    </LabelledField>
   );
 };
 
-export const SEARCH_INPUT = 'field !pr-12 !pl-12';
+export const SEARCH_INPUT_CLASSES = 'field !pr-12 !pl-12';
 
-/** What stands around the input of a search box. */
-export const SearchFace = ({ onClear, children }: { onClear(): void; children: ReactNode }) => (
+export const SearchFrame = ({ onClear, children }: { onClear(): void; children: ReactNode }) => (
   <span className="search relative block">
     <Search className="pointer-events-none absolute top-1/2 left-4 z-1 size-5 -translate-y-1/2 text-mute" />
     {children}
@@ -119,14 +117,14 @@ export const SearchFace = ({ onClear, children }: { onClear(): void; children: R
   </span>
 );
 
-const Labelled = ({
+const LabelledField = ({
   id,
   label,
   hideLabel,
   hint,
   error,
   children,
-}: Around & { id: string; hideLabel?: boolean; children: ReactNode }) => {
+}: FieldFrameProps & { id: string; hideLabel?: boolean; children: ReactNode }) => {
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={hideLabel ? 'sr-only' : 'mb-1.5 block font-semibold'}>
@@ -134,14 +132,18 @@ const Labelled = ({
       </label>
       {children}
       {(hint || typeof error === 'string') && (
-        <Beneath id={`${id}-note`} hint={hint} error={error} />
+        <FieldHelpText id={`${id}-note`} hint={hint} error={error} />
       )}
     </div>
   );
 };
 
-/** What stands under a control: how to fill it in, or what is wrong with it. A way on, like "Forgot it?", stays there either way. */
-export const Beneath = ({ id, hint, error }: Omit<Around, 'label'> & { id: string }) => {
+/** A way on, like "Forgot it?", stays there either way. */
+export const FieldHelpText = ({
+  id,
+  hint,
+  error,
+}: Omit<FieldFrameProps, 'label'> & { id: string }) => {
   return (
     <div id={id} className="mt-1.5 min-h-[1lh] text-[0.9375rem] leading-snug text-mute">
       {error && (

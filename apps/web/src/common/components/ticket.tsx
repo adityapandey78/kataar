@@ -1,29 +1,32 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { BlankText } from '@/common/components/blank-text';
+import { EventTimes } from '@/common/components/event-times';
 import { BlankPoster, Poster } from '@/common/components/poster';
-import { Strokes } from '@/common/components/strokes';
-import { WhenLines } from '@/common/components/when-lines';
 import { TICKET_STOCK, type TicketStock } from '@/common/constants/looks';
 import { paletteFor } from '@/common/helpers/poster-seed';
-import type { PaperProps, TicketEvent } from '@/common/types/components';
+import type { TicketPaperProps, TicketEvent } from '@/common/types/components';
 import type { TicketLine } from '@/common/types/event';
 
 /** The page's own colours, which the organizer app has a light set of. */
-const BLANK = { '--stock': 'var(--color-lifted)', '--print': 'var(--color-ink)' } as CSSProperties;
+const BLANK_COLOURS = {
+  '--stock': 'var(--color-lifted)',
+  '--print': 'var(--color-ink)',
+} as CSSProperties;
 
-export const stockStyle = (eventId: string, stock: TicketStock): CSSProperties => {
-  const ink = paletteFor(eventId);
+export const ticketColours = (eventId: string, stock: TicketStock): CSSProperties => {
   switch (stock) {
-    case TICKET_STOCK.PRINTED:
-      return { '--stock': ink.paper, '--print': ink.dark } as CSSProperties;
+    case TICKET_STOCK.PRINTED: {
+      const { paper, dark } = paletteFor(eventId);
+      return { '--stock': paper, '--print': dark } as CSSProperties;
+    }
     case TICKET_STOCK.UNPAID:
-      return BLANK;
+      return BLANK_COLOURS;
     case TICKET_STOCK.CANCELLED:
       return { '--stock': '#8f8b91', '--print': '#0a090b' } as CSSProperties;
   }
 };
 
-/** The product's one hero object. The stub below the perforation is the caller's. */
-export const TicketObject = ({
+export const TicketCard = ({
   event,
   stock,
   venueTerm,
@@ -32,68 +35,68 @@ export const TicketObject = ({
 }: {
   event: TicketEvent;
   stock: TicketStock;
-  /** Left out: "Venue". */ venueTerm?: string;
+  /** Left out: "Venue". */
+  venueTerm?: string;
   children: ReactNode;
   className?: string;
 }) => {
-  const printed = stock === TICKET_STOCK.PRINTED;
+  const isPrinted = stock === TICKET_STOCK.PRINTED;
   return (
-    <Paper
-      style={stockStyle(event.id, stock)}
-      sheen={printed}
+    <TicketPaper
+      style={ticketColours(event.id, stock)}
+      hasSheen={isPrinted}
       className={className}
-      band={
+      poster={
         <Poster
           strip
           seed={event.id}
-          className={`${BAND} ${printed ? '' : 'opacity-45 grayscale'}`}
+          className={`${POSTER_BAND} ${isPrinted ? '' : 'opacity-45 grayscale'}`}
         />
       }
       name={event.name}
-      date={<WhenLines event={event} timezone={event.timezone} />}
+      date={<EventTimes event={event} timezone={event.timezone} />}
       venue={event.venue}
       venueTerm={venueTerm}
     >
       {children}
-    </Paper>
+    </TicketPaper>
   );
 };
 
-/** A ticket with nothing on it yet. */
 export const BlankTicket = ({ children }: { children: ReactNode }) => (
-  <Paper
-    style={BLANK}
-    band={<BlankPoster className={BAND} />}
-    name={<Strokes w="5.4em" />}
+  <TicketPaper
+    style={BLANK_COLOURS}
+    poster={<BlankPoster className={POSTER_BAND} />}
+    name={<BlankText width="5.4em" />}
     date={
       <>
-        <Strokes w="14ch" />
+        <BlankText width="14ch" />
         <br />
-        <Strokes w="7ch" />
+        <BlankText width="7ch" />
       </>
     }
-    venue={<Strokes w="11ch" />}
+    venue={<BlankText width="11ch" />}
   >
     {children}
-  </Paper>
+  </TicketPaper>
 );
 
-const BAND = 'h-29 !rounded-none !shadow-none';
+const POSTER_BAND = 'h-29 !rounded-none !shadow-none';
 
-const Paper = ({
+const TicketPaper = ({
   style,
-  sheen = false,
+  hasSheen = false,
   className = '',
-  band,
+  poster,
   name,
   date,
   venue,
   venueTerm = 'Venue',
   children,
-}: PaperProps) => (
+}: TicketPaperProps) => (
   <div className={`ticket ${className}`} style={style}>
-    <div className={`ticket-top ${sheen ? 'sheen' : ''}`}>
-      {band}
+    <div className={`ticket-top ${hasSheen ? 'sheen' : ''}`}>
+      {poster}
       <div className="px-5 pt-5 pb-5">
         <p className="display text-[2.125rem]">{name}</p>
         <dl className="mt-4 grid grid-cols-[fit-content(62%)_1fr] gap-x-6">
@@ -115,17 +118,17 @@ const Fact = ({ term, children }: { term: string; children: ReactNode }) => {
   );
 };
 
-/** The row and seat, large enough for an usher to read at arm's length. */
+/** Large enough for an usher to read at arm's length. */
 export const SeatNumbers = ({ row, number }: { row: ReactNode; number: ReactNode }) => {
   return (
     <dl className="flex shrink-0 gap-5 text-right">
-      <Big term="Row" value={row} />
-      <Big term="Seat" value={number} />
+      <LargeFact term="Row" value={row} />
+      <LargeFact term="Seat" value={number} />
     </dl>
   );
 };
 
-const Big = ({ term, value }: { term: string; value: ReactNode }) => {
+const LargeFact = ({ term, value }: { term: string; value: ReactNode }) => {
   return (
     <div>
       <dt className="label opacity-85">{term}</dt>
@@ -134,13 +137,12 @@ const Big = ({ term, value }: { term: string; value: ReactNode }) => {
   );
 };
 
-/** The same place, not known yet. */
 export const BlankSeat = () => (
-  <SeatNumbers row={<Strokes w="0.9em" />} number={<Strokes w="0.9em" />} />
+  <SeatNumbers row={<BlankText width="0.9em" />} number={<BlankText width="0.9em" />} />
 );
 
 /** Modules of white around a QR code; the standard asks for four. */
-const QUIET = 4;
+const QUIET_ZONE = 4;
 
 export const EntryCode = ({
   qr: { path, size },
@@ -151,11 +153,12 @@ export const EntryCode = ({
   label: string;
   className: string;
 }) => {
+  const fullSize = size + QUIET_ZONE * 2;
   return (
     <svg
       role="img"
       aria-label={label}
-      viewBox={`${-QUIET} ${-QUIET} ${size + QUIET * 2} ${size + QUIET * 2}`}
+      viewBox={`${-QUIET_ZONE} ${-QUIET_ZONE} ${fullSize} ${fullSize}`}
       shapeRendering="crispEdges"
       className={className}
     >
@@ -164,10 +167,8 @@ export const EntryCode = ({
   );
 };
 
-/** The section and the kind of ticket, said once where an organizer gave both the same name. */
-export const sectionOf = ({ section, ticketType }: { section: string; ticketType: string }) =>
+export const sectionLabel = ({ section, ticketType }: { section: string; ticketType: string }) =>
   section === ticketType ? section : `${section}, ${ticketType}`;
 
-export const placeOf = (line: TicketLine): string => {
-  return line.seat ? `Row ${line.seat.row}, seat ${line.seat.number}` : 'No fixed seat';
-};
+export const placeLabel = ({ seat }: TicketLine): string =>
+  seat ? `Row ${seat.row}, seat ${seat.number}` : 'No fixed seat';

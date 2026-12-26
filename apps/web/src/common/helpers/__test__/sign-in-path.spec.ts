@@ -5,6 +5,7 @@ import {
   ORGANIZER_HOMES,
   pathWithin,
   signInPath,
+  signupPath,
 } from '@/common/helpers/sign-in-path';
 
 const nextOf = (path: string) => new URLSearchParams(path.split('?')[1]).get('next');
@@ -38,6 +39,7 @@ describe('pathWithin', () => {
   it('returns an organizer to any of their pages, or to an invitation', () => {
     for (const path of ['/dashboard', '/dashboard/team', '/invitations/42']) {
       expect(pathWithin(ORGANIZER_HOMES, nextOf(loginPath(path)))).toBe(path);
+      expect(pathWithin(ORGANIZER_HOMES, nextOf(signupPath(path)))).toBe(path);
     }
     expect(pathWithin(ORGANIZER_HOMES, '/indie-nights')).toBe('/dashboard');
   });

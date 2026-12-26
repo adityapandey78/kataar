@@ -12,7 +12,6 @@ const PALETTES = [
 ] as const satisfies Palette[];
 
 const [, blue, , , , maroon, teal] = PALETTES;
-/** Some of the inks as a printer tries them on the edge of a sheet, before the poster is on it. */
 export const INK_STRIP = [blue.ground, blue.a, maroon.b, teal.ground, maroon.ground, maroon.paper];
 
 /** All dates of a series end in the same twelve digits (`newIdInSeries` in the API), so every page that knows one of them prints the poster of all. */
@@ -42,18 +41,16 @@ const luminance = (hex: string): number => {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 };
 
-/** WCAG contrast ratio of two `#rrggbb` colours. */
 export const contrast = (a: string, b: string): number => {
   const [low = 0, high = 0] = [luminance(a), luminance(b)].toSorted((x, y) => x - y);
   return (high + 0.05) / (low + 0.05);
 };
 
-/** The ink for a name set straight on the ground colour, which is light in some palettes and dark in others. */
-export const onGround = ({ ground, paper, dark }: Palette): string => {
+export const inkOn = ({ ground, paper, dark }: Palette): string => {
   return contrast(paper, ground) > contrast(dark, ground) ? paper : dark;
 };
 
-export const pick = (seed: string, count: number): number => {
+export const pickBySeed = (seed: string, count: number): number => {
   return hash(`${sheetOf(seed)}:art`) % count;
 };
 
@@ -69,7 +66,7 @@ export const randomFrom = (seed: string): (() => number) => {
   };
 };
 
-/** Largest size, in % of the container's width, at which a name fits the box. Works from an average glyph width, so no measuring. */
+/** In % of the container's width, from an average glyph width, so no measuring. */
 export const fitType = (
   name: string,
   box: { width: number; height: number; max: number; glyph: number; leading: number },

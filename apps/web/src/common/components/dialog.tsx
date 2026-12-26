@@ -5,7 +5,7 @@ import { BUTTON_TONE } from '@/common/constants/looks';
 import type { DialogProps } from '@/common/types/components';
 import '@/common/components/controls.css';
 
-/** Asks before something that cannot be taken back. The browser keeps the keyboard inside, and gives it back afterwards. */
+/** The browser keeps the keyboard inside, and gives it back afterwards. */
 export const ConfirmDialog = ({
   open,
   title,
@@ -20,18 +20,7 @@ export const ConfirmDialog = ({
   onLeave,
 }: DialogProps) => {
   const id = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) {
-      return dialog.current?.close();
-    }
-    if (dialog.current?.open) {
-      return;
-    }
-    dialog.current?.showModal();
-    cancelButton.current?.focus();
-  }, [open]);
+  const { dialogRef, cancelButtonRef } = useModal(open);
   const cancel = () => {
     if (!busy) {
       onCancel();
@@ -44,7 +33,7 @@ export const ConfirmDialog = ({
   };
   return (
     <dialog
-      ref={dialog}
+      ref={dialogRef}
       role="alertdialog"
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-body`}
@@ -73,7 +62,7 @@ export const ConfirmDialog = ({
           </p>
         )}
         <div className="ask-answers">
-          <Button ref={cancelButton} tone={BUTTON_TONE.QUIET} disabled={busy} onClick={cancel}>
+          <Button ref={cancelButtonRef} tone={BUTTON_TONE.QUIET} disabled={busy} onClick={cancel}>
             {cancelLabel}
           </Button>
           <Button
@@ -96,4 +85,21 @@ export const ConfirmDialog = ({
       </div>
     </dialog>
   );
+};
+
+/** The keyboard starts on the button that changes nothing. */
+const useModal = (open: boolean) => {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) {
+      return dialogRef.current?.close();
+    }
+    if (dialogRef.current?.open) {
+      return;
+    }
+    dialogRef.current?.showModal();
+    cancelButtonRef.current?.focus();
+  }, [open]);
+  return { dialogRef, cancelButtonRef };
 };

@@ -2,12 +2,11 @@ import Link from 'next/link';
 import { PLACES_LEFT } from '@kataar/shared';
 import { Headline } from '@/common/components/headline';
 import { Poster, PosterPile } from '@/common/components/poster';
-import { moreOf } from '@/common/components/show-card';
-import { largeDate, moreDates } from '@/common/helpers/event-days';
-import { invitation } from '@/common/helpers/invitation';
+import { BUTTON_TONE } from '@/common/constants/looks';
+import { countMoreDates, headlineDate, moreDatesText } from '@/common/helpers/event-days';
+import { eventButtonText } from '@/common/helpers/featured-event';
 import type { ListedEvent } from '@/common/types/event';
 
-/** The one event that a page opens with. */
 export const LeadEvent = ({
   slug,
   event,
@@ -17,9 +16,10 @@ export const LeadEvent = ({
   event: ListedEvent;
   now: string;
 }) => {
-  const { day, month, line } = largeDate(event, event.venue.timezone, now);
-  const soldOut = event.left === PLACES_LEFT.NONE;
-  const tone = soldOut ? undefined : 'rani';
+  const { day, month, line } = headlineDate(event, event.venue.timezone, now);
+  const isSoldOut = event.left === PLACES_LEFT.NONE;
+  const buttonTone = isSoldOut ? undefined : BUTTON_TONE.PRIMARY;
+  const buttonText = eventButtonText(event);
   return (
     <Link
       href={`/${slug}/events/${event.id}`}
@@ -27,8 +27,8 @@ export const LeadEvent = ({
     >
       <PosterPile
         seed={event.id}
-        more={moreOf(event)}
-        className={`w-full lg:order-2 ${soldOut ? 'opacity-55 grayscale' : ''}`}
+        more={countMoreDates(event)}
+        className={`w-full lg:order-2 ${isSoldOut ? 'opacity-55 grayscale' : ''}`}
       >
         <Poster seed={event.id} name={event.name} picture={event.poster} className="aspect-[4/5]" />
       </PosterPile>
@@ -44,18 +44,18 @@ export const LeadEvent = ({
               <br />
               <span className="text-mute">
                 {line}
-                {moreDates(event)}
+                {moreDatesText(event)}
               </span>
               <br />
               <span className="text-mute">{event.venue.name}</span>
             </span>
           </p>
-          <span className="btn max-lg:hidden" data-tone={tone}>
-            {invitation(event)}
+          <span className="btn max-lg:hidden" data-tone={buttonTone}>
+            {buttonText}
           </span>
         </div>
-        <span className="btn mt-5 w-full lg:hidden" data-tone={tone}>
-          {invitation(event)}
+        <span className="btn mt-5 w-full lg:hidden" data-tone={buttonTone}>
+          {buttonText}
         </span>
       </div>
     </Link>

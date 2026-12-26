@@ -3,43 +3,43 @@ import type { ReactNode } from 'react';
 import { Button } from 'react-aria-components/Button';
 import { Dialog, DialogTrigger } from 'react-aria-components/Dialog';
 import { OverlayArrow, Popover } from 'react-aria-components/Popover';
-import { Ours } from '@/common/components/aria/drop';
-import { Help as Question } from '@/common/components/icons';
+import { AriaProviders } from '@/common/components/aria/drop';
+import { Help as QuestionMark } from '@/common/components/icons';
 import '@/common/components/messages.css';
 
 /** The arrow, 7px high, ends 2px from the icon. The button around the icon is 13px larger on each side, for fingers. */
 const GAP = 9 - 13;
-/** Kept free at the edge of the screen. */
-const EDGE = 8;
+const SCREEN_MARGIN = 8;
 /** Half an arrow and the round corner: nearer to the end of the note there is nothing to stand on. */
-const CORNER = 13;
+const MIN_ARROW_OFFSET = 13;
 
-/** A question mark beside a word that needs a sentence. It is pressed and never pointed at, so it works the same under a finger. */
+/** It is pressed and never pointed at, so it works the same under a finger. */
 export const Help = ({
   about,
   children,
 }: {
-  /** With its article: "a payout" */ about: string;
+  /** With its article: "a payout" */
+  about: string;
   children: ReactNode;
 }) => {
   return (
-    <Ours>
+    <AriaProviders>
       <DialogTrigger>
         <Button aria-label={`What is ${about}?`} className="help">
-          <Question className="size-[1.125rem]" />
+          <QuestionMark className="size-[1.125rem]" />
         </Button>
         <Popover
           data-over=""
           placement="top"
           offset={GAP}
-          containerPadding={EDGE}
-          arrowBoundaryOffset={CORNER}
+          containerPadding={SCREEN_MARGIN}
+          arrowBoundaryOffset={MIN_ARROW_OFFSET}
           className="note help-note"
         >
           <OverlayArrow className="note-tip" />
           <Dialog aria-label={`What is ${about}?`}>{children}</Dialog>
         </Popover>
       </DialogTrigger>
-    </Ours>
+    </AriaProviders>
   );
 };

@@ -2,156 +2,170 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
 import { WISH_LIST, type WishList } from '@/common/constants/progress';
-import { forgetAfter, keepForAfter, takeAfter } from '@/common/helpers/after-sign-in';
-import { announceDone, announceFailed, Stopped } from '@/common/helpers/operation';
+import {
+  clearPendingAction,
+  savePendingAction,
+  takePendingAction,
+} from '@/common/helpers/after-sign-in';
+import {
+  announceDone,
+  announceFailed,
+  ActionCancelledError,
+} from '@/common/helpers/announce-result';
 import { signInPath } from '@/common/helpers/sign-in-path';
-import { wishSays } from '@/common/helpers/wish-says';
+import { wishMessages } from '@/common/helpers/wish-messages';
 import { useAction } from '@/common/hooks/use-action';
-import { useCheck } from '@/common/hooks/use-check';
-import { ApiError } from '@/common/services/api';
+import { useBotCheck } from '@/common/hooks/use-bot-check';
+import { statusOf } from '@/common/services/api';
 import { useViewer } from '@/common/services/auth-client';
 import { fetchWishes, setWish } from '@/common/services/wishes';
-import type { About, Passing } from '@/common/types/hooks';
+import type { About, RunWithBotCheck } from '@/common/types/hooks';
 import type { Wishes } from '@/common/types/services';
 
-// One copy for all cards of a page, and for one person. Signing out loads the page afresh, and with it this is gone. In another tab it does not.
+// Signing out loads the page afresh, and with it this is gone. In another tab it does not.
 
-const NONE: Wishes = { [WISH_LIST.SAVED]: [], [WISH_LIST.WAITS]: [] };
-const AFTER = 'wish';
+const NO_WISHES: Wishes = { [WISH_LIST.SAVED]: [], [WISH_LIST.WAITS]: [] };
+const PENDING_WISH = 'wish';
 const CARRIED_ON = {};
-let wishes = NONE;
-let asked: { by: string; answer: Promise<void> } | null = null;
+let wishes = NO_WISHES;
+let loaded: { email: string; answer: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 
-const change = (next: Wishes) => {
+const replaceWishes = (next: Wishes) => {
   wishes = next;
-  for (const tell of listeners) {
-    tell();
+  for (const notify of listeners) {
+    notify();
   }
 };
-const show = (list: WishList, id: string, on: boolean) =>
-  change({ ...wishes, [list]: [...wishes[list].filter((one) => one !== id), ...(on ? [id] : [])] });
-const listen = (tell: () => void) => {
-  listeners.add(tell);
-  return () => listeners.delete(tell);
+const showWish = (list: WishList, eventId: string, isOn: boolean) => {
+  const others = wishes[list].filter((id) => id !== eventId);
+  replaceWishes({ ...wishes, [list]: isOn ? [...others, eventId] : others });
 };
-/** What is kept for `email`, when it was somebody else until now. */
-const startFor = (email: string | null) => {
-  if (!asked || asked.by === email) {
+const subscribe = (notify: () => void) => {
+  listeners.add(notify);
+  return () => listeners.delete(notify);
+};
+const clearWishesOfOthers = (email: string | null) => {
+  if (!loaded || loaded.email === email) {
     return;
   }
-  asked = null;
-  change(NONE);
+  loaded = null;
+  replaceWishes(NO_WISHES);
 };
 
-/** An extra: when it does not load, nobody is told, and the signs are as for something that was not saved. Saving twice does no harm. */
-const load = (email: string): Promise<void> => {
-  startFor(email);
-  asked ??= {
-    by: email,
-    answer: fetchWishes().then(change, () => {
-      asked = null;
+/** When it does not load, nobody is told. Saving twice does no harm. */
+const loadWishes = (email: string): Promise<void> => {
+  clearWishesOfOthers(email);
+  loaded ??= {
+    email,
+    answer: fetchWishes().then(replaceWishes, () => {
+      loaded = null;
     }),
   };
-  return asked.answer;
+  return loaded.answer;
 };
 
-/** Shows at once, and goes back when it was refused. */
-const put = async (passing: Passing, list: WishList, id: string, on: boolean): Promise<void> => {
-  const before = wishes[list].includes(id);
-  show(list, id, on);
+const saveWish = async (
+  runWithCheck: RunWithBotCheck,
+  list: WishList,
+  eventId: string,
+  isOn: boolean,
+): Promise<void> => {
+  const wasOn = wishes[list].includes(eventId);
+  showWish(list, eventId, isOn);
   try {
-    await passing((check) => setWish(list, id, on, check));
-  } catch (failure) {
-    show(list, id, before);
-    throw failure;
+    await runWithCheck((check) => setWish(list, eventId, isOn, check));
+  } catch (error) {
+    showWish(list, eventId, wasOn);
+    throw error;
   }
 };
 
-const saysOf = (passing: Passing, list: WishList, { id, name }: About, on: boolean) =>
-  wishSays(list, on, name, () => put(passing, list, id, true));
+const messagesFor = (
+  runWithCheck: RunWithBotCheck,
+  list: WishList,
+  { id, name }: About,
+  isOn: boolean,
+) => wishMessages(list, isOn, name, () => saveWish(runWithCheck, list, id, true));
 
-/** What was pressed before signing in, or when the session had ended. */
-const carryOn = async (email: string, passing: Passing): Promise<void> => {
-  const kept = takeAfter<About & { list: WishList; on: boolean }>(AFTER);
-  if (!kept) {
+const carryOnPendingWish = async (email: string, runWithCheck: RunWithBotCheck): Promise<void> => {
+  const pending = takePendingAction<About & { list: WishList; on: boolean }>(PENDING_WISH);
+  if (!pending) {
     return;
   }
-  await load(email);
-  const says = saysOf(passing, kept.list, kept, kept.on);
+  await loadWishes(email);
+  const messages = messagesFor(runWithCheck, pending.list, pending, pending.on);
   try {
-    await put(passing, kept.list, kept.id, kept.on);
-    announceDone(CARRIED_ON, says, undefined);
-  } catch (failure) {
-    announceFailed(CARRIED_ON, says, failure);
+    await saveWish(runWithCheck, pending.list, pending.id, pending.on);
+    announceDone(CARRIED_ON, messages, undefined);
+  } catch (error) {
+    announceFailed(CARRIED_ON, messages, error);
   }
 };
 
-/** What the signed-in person keeps for later. Nothing while nobody is known to be signed in. `quiet`: a crowd waits here, and only whoever presses asks. */
-export const useWishes = (email: string | null, quiet = false): Wishes => {
+/** `isQuiet`: a crowd waits here, and only whoever presses asks. */
+export const useWishes = (email: string | null, isQuiet = false): Wishes => {
   useEffect(() => {
-    startFor(email);
-    if (email && !quiet) {
-      void load(email);
+    clearWishesOfOthers(email);
+    if (email && !isQuiet) {
+      void loadWishes(email);
     }
-  }, [email, quiet]);
-  const kept = useSyncExternalStore(
-    listen,
+  }, [email, isQuiet]);
+  const current = useSyncExternalStore(
+    subscribe,
     () => wishes,
-    () => NONE,
+    () => NO_WISHES,
   );
-  return email ? kept : NONE;
+  return email ? current : NO_WISHES;
 };
 
-/**
- * One event on one of the lists. Whoever is signed out is asked to sign in, in the store or in none, and it is done when they come back
- * to a page with such a button. `check` has to be on the page, beside the button.
- */
+/** `check` has to be on the page, beside the button. */
 export const useWish = (
   list: WishList,
   event: About,
-  { storeSlug, quiet }: { storeSlug: string | null; quiet?: boolean },
+  { storeSlug, isQuiet }: { storeSlug: string | null; isQuiet?: boolean },
 ) => {
   const router = useRouter();
   const { viewer, signedOut } = useViewer();
   const email = viewer?.email ?? null;
-  const on = useWishes(email, quiet)[list].includes(event.id);
+  const isOn = useWishes(email, isQuiet)[list].includes(event.id);
   const { busy, run } = useAction();
-  const { passing, check } = useCheck();
+  const { runWithCheck, check } = useBotCheck();
   useEffect(() => {
     if (signedOut) {
-      forgetAfter(AFTER);
+      clearPendingAction(PENDING_WISH);
     }
     if (email) {
-      void carryOn(email, passing);
+      void carryOnPendingWish(email, runWithCheck);
     }
-  }, [signedOut, email, passing]);
+  }, [signedOut, email, runWithCheck]);
 
   const askToSignIn = () => {
-    startFor(null);
-    keepForAfter(AFTER, { list, id: event.id, name: event.name, on: !on });
+    clearWishesOfOthers(null);
+    savePendingAction(PENDING_WISH, { list, id: event.id, name: event.name, on: !isOn });
     router.push(signInPath(storeSlug, window.location.pathname + window.location.search));
   };
-  const press = async () => {
+  const toggle = async () => {
     if (signedOut) {
       return askToSignIn();
     }
-    const act = async () => {
+    const save = async () => {
       // Or the answer would come later and know nothing of this
       if (email) {
-        await load(email);
+        await loadWishes(email);
       }
       try {
-        await put(passing, list, event.id, !on);
-      } catch (failure) {
-        if (!(failure instanceof ApiError && failure.status === 401)) {
-          throw failure;
+        await saveWish(runWithCheck, list, event.id, !isOn);
+      } catch (error) {
+        const isSignedOut = statusOf(error) === 401;
+        if (!isSignedOut) {
+          throw error;
         }
         askToSignIn();
-        throw new Stopped();
+        throw new ActionCancelledError();
       }
     };
-    await run(act, saysOf(passing, list, event, !on));
+    await run(save, messagesFor(runWithCheck, list, event, !isOn));
   };
-  return { on, busy, check, press: () => void press() };
+  return { isOn, busy, check, toggle: () => void toggle() };
 };

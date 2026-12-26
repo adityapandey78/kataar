@@ -14,7 +14,7 @@ const SMALLER = 'Save it in 1080p with 30 pictures a second, and choose it again
 /** Some files never say how long they are. */
 const READ_FOR_MS = 5_000;
 
-/** What can be seen from here, before a phone sends 200 MB for nothing. What the file really is, only the worker finds out. */
+/** What the file really is, only the worker finds out. */
 export const videoProblem = (
   file: File,
   lengthOf = readLength,
@@ -64,7 +64,3 @@ export const refusedVideo = (problem: VideoProblem | null): string => {
       return 'We could not prepare this video, and that is our fault. Choose it again.';
   }
 };
-
-/** 0:42 */
-export const clockOf = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

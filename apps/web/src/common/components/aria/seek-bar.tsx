@@ -2,13 +2,12 @@
 import { Slider, SliderThumb, SliderTrack } from 'react-aria-components/Slider';
 import type { SeekBarProps } from '@/common/types/components';
 
-/** With the arrow keys second by second. */
-export const SeekBar = ({ at, seconds, onSeek }: SeekBarProps) => (
+export const SeekBar = ({ position, durationSeconds, onSeek }: SeekBarProps) => (
   <Slider
     aria-label="Position in the video"
     className="seek"
-    value={Math.min(at, seconds)}
-    maxValue={seconds}
+    value={Math.min(position, durationSeconds)}
+    maxValue={durationSeconds}
     formatOptions={{ style: 'unit', unit: 'second', unitDisplay: 'long' }}
     onChange={onSeek}
   >

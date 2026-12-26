@@ -1,4 +1,5 @@
 import { type Language, LANGUAGE } from '@kataar/shared';
+import { formatList } from '@/common/helpers/format';
 
 /** Written out, because Chrome has no name for some of them where Node has one (`Intl.DisplayNames` says "ks" for Kashmiri). */
 const NAMES: Readonly<Record<Language, string>> = {
@@ -24,6 +25,5 @@ const NAMES: Readonly<Record<Language, string>> = {
 };
 export const languageName = (language: Language): string => NAMES[language];
 
-/** "Hindi, English and Tamil" */
 export const languagesInWords = (languages: Language[]): string =>
-  new Intl.ListFormat('en-IN').format(languages.map(languageName));
+  formatList(languages.map(languageName));

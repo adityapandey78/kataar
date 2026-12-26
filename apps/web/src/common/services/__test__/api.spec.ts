@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, isRefusal, messageOf, NoAnswer } from '@/common/services/api';
+import { api, ApiError, isRefusal, messageOf, NetworkError } from '@/common/services/api';
 
 const answering = (status: number, body: object) =>
   vi.stubGlobal(
@@ -50,7 +50,7 @@ describe('api', () => {
       'We could not reach Kataar. Check your connection and try again.',
     );
     expect(await asked('PUT')).toMatch(/we cannot tell whether this was saved/);
-    expect(await api('PUT', '/v1/x').catch((error: unknown) => error)).toBeInstanceOf(NoAnswer);
+    expect(await api('PUT', '/v1/x').catch((error: unknown) => error)).toBeInstanceOf(NetworkError);
 
     answering(500, { statusCode: 500, message: 'Internal server error' });
     expect(await asked('PUT')).toMatch(/we cannot tell whether this was saved/);

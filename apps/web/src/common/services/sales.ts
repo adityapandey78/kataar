@@ -1,5 +1,6 @@
 import { HTTP_METHOD, type Json, type ShowListName, type ShowNames } from '@kataar/shared';
-import { api, orNull } from '@/common/services/api';
+import { toQueryString } from '@/common/helpers/query-string';
+import { api, nullIfNotFound } from '@/common/services/api';
 import type {
   Money,
   OrderDetails,
@@ -10,54 +11,47 @@ import type {
   Shows,
 } from '@/common/types/services';
 
-/** Leaves out what is not set, so an empty filter is no filter. */
-export const query = (values: Record<string, string | number | null | undefined>) =>
-  new URLSearchParams(
-    Object.entries(values).flatMap(([key, value]) => (value ? [[key, String(value)]] : [])),
-  ).toString();
-
 const fetchShows = (when: ShowListName, page: ShowQuery & { cursor?: string | null } = {}) =>
-  api<Shows>(HTTP_METHOD.GET, `/v1/events?${query({ when, ...page })}`);
-export const showsQuestion = (when: ShowListName, page: ShowQuery = {}) => ({
+  api<Shows>(HTTP_METHOD.GET, `/v1/events?${toQueryString({ when, ...page })}`);
+export const showsQuery = (when: ShowListName, page: ShowQuery = {}) => ({
   key: ['shows', when, page],
-  ask: () => fetchShows(when, page),
+  fetch: () => fetchShows(when, page),
 });
-export const allShowsQuestion = (when: ShowListName, page: Pick<ShowQuery, 'group'> = {}) => ({
+export const allShowsQuery = (when: ShowListName, page: Pick<ShowQuery, 'group'> = {}) => ({
   key: ['shows', when, 'pages', page],
-  ask: (cursor: string | null) => fetchShows(when, { ...page, cursor }),
+  fetch: (cursor: string | null) => fetchShows(when, { ...page, cursor }),
 });
 
-/** Every show that can have orders: what is coming, then what is over. */
-export const showNamesQuestion = {
+export const showNamesQuery = {
   key: ['shows', 'names'],
-  ask: () => api<Json<ShowNames>>(HTTP_METHOD.GET, '/v1/events/names').then(({ shows }) => shows),
+  fetch: () => api<Json<ShowNames>>(HTTP_METHOD.GET, '/v1/events/names').then(({ shows }) => shows),
 };
 
-export const salesQuestion = (eventId: string) => ({
+export const salesQuery = (eventId: string) => ({
   key: ['sales', eventId],
-  ask: () => orNull(api<Sales>(HTTP_METHOD.GET, `/v1/events/${encodeURIComponent(eventId)}/sales`)),
+  fetch: () =>
+    nullIfNotFound(api<Sales>(HTTP_METHOD.GET, `/v1/events/${encodeURIComponent(eventId)}/sales`)),
 });
 
 export const fetchOrders = (filters: OrderQuery) =>
-  api<Orders>(HTTP_METHOD.GET, `/v1/orders?${query({ ...filters })}`);
-/** The newest of them. */
-export const ordersQuestion = (filters: OrderQuery) => ({
+  api<Orders>(HTTP_METHOD.GET, `/v1/orders?${toQueryString({ ...filters })}`);
+export const ordersQuery = (filters: OrderQuery) => ({
   key: ['orders', filters],
-  ask: () => fetchOrders(filters),
+  fetch: () => fetchOrders(filters),
 });
 
 export const fetchOrder = (orderId: string) =>
   api<OrderDetails>(HTTP_METHOD.GET, `/v1/orders/${encodeURIComponent(orderId)}`);
-export const orderQuestion = (orderId: string) => ({
+export const orderQuery = (orderId: string) => ({
   key: ['order', orderId],
-  ask: () => orNull(fetchOrder(orderId)),
+  fetch: () => nullIfNotFound(fetchOrder(orderId)),
 });
 
 /** Of tickets whose money never came through Kataar. Asked twice, it is cancelled once. */
 export const cancelOrder = (orderId: string) =>
   api(HTTP_METHOD.POST, `/v1/orders/${encodeURIComponent(orderId)}/cancel`);
 
-export const moneyQuestion = {
+export const moneyQuery = {
   key: ['money'],
-  ask: () => api<Money>(HTTP_METHOD.GET, '/v1/money'),
+  fetch: () => api<Money>(HTTP_METHOD.GET, '/v1/money'),
 };

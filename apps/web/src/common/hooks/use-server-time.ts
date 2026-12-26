@@ -1,38 +1,36 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { useInterval } from '@/common/hooks/use-interval';
+
+const SECOND_MS = 1_000;
 
 /** How far this device's clock is behind the server's, from a `now` in an answer that just arrived. */
 export const clockOffset = (serverNow: string) => Date.parse(serverNow) - Date.now();
 
-/** The server's time, updated every second. */
 export const useServerTime = (offsetMs: number): number => {
   const [deviceNow, setDeviceNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setDeviceNow(Date.now()), 1_000);
-    return () => clearInterval(timer);
-  }, []);
+  useInterval(SECOND_MS, true, () => setDeviceNow(Date.now()));
   return deviceNow + offsetMs;
 };
 
-/** The same for a page that is told `now` again and again, and is first drawn on the server. Stands still unless `running`. */
-export const useServerClock = (serverNow: string, running: boolean): number => {
+export const useServerClock = (serverNow: string, isRunning: boolean): number => {
   const [now, setNow] = useState(() => Date.parse(serverNow));
-  const offset = useRef(-Infinity);
+  const offsetRef = useRef(-Infinity);
   useEffect(() => {
     // Every answer is a little old when it arrives, so the quickest one is right, and the clock never jumps back
-    offset.current = Math.max(offset.current, clockOffset(serverNow));
+    offsetRef.current = Math.max(offsetRef.current, clockOffset(serverNow));
   }, [serverNow]);
   useEffect(() => {
-    if (!running) {
+    if (!isRunning) {
       return;
     }
-    const tick = () => setNow(Date.now() + offset.current);
+    const tick = () => setNow(Date.now() + offsetRef.current);
     tick();
-    const timer = setInterval(tick, 1_000);
+    const timer = setInterval(tick, SECOND_MS);
     return () => clearInterval(timer);
-  }, [running]);
+  }, [isRunning]);
   return now;
 };
 
 export const secondsUntil = (time: string, now: number) =>
-  Math.max(0, Math.ceil((Date.parse(time) - now) / 1000));
+  Math.max(0, Math.ceil((Date.parse(time) - now) / SECOND_MS));

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { Figure } from '@/common/components/moods';
+import { MarkIcon } from '@/common/components/moods';
 import type { Mark } from '@/common/types/components';
 
 export default { title: 'Moods' } satisfies Meta;
@@ -32,7 +32,7 @@ const Row = ({ title, marks }: { title: string; marks: [Mark, string][] }) => (
       {marks.map(([mark, meaning]) => (
         <li key={mark}>
           <span className="grid size-24 place-items-center rounded-xl bg-ink text-canvas *:size-14">
-            <Figure of={mark} />
+            <MarkIcon mark={mark} />
           </span>
           <p className="mt-3 font-bold">{mark}</p>
           <p className="text-mute">{meaning}</p>

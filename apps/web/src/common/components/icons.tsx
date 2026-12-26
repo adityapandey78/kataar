@@ -1,12 +1,6 @@
 import { SEAT_DRAWING } from '@/common/helpers/seat-geometry';
 
-/**
- * Kataar's own icons, cut from the stroke of the house line. The stroke is 2.5 of 20 and is the module of every drawing: edges
- * lie on whole modules, ends are flat, corners are sharp, and what matters most is solid.
- * At 24px a stroke is 3px wide with 3px of air, as in the line itself. Use 16 in small text, 20 beside text and in buttons, 24 alone.
- *
- * They take the colour of the text and are hidden from screen readers, so the words beside them, or the button's label, must say it all.
- */
+/** The stroke is 2.5 of 20, edges lie on whole modules, ends are flat and corners sharp. Use 16 in small text, 20 beside text and in buttons, 24 alone. Hidden from screen readers, so the words beside them, or the button's label, must say it all. */
 const draw =
   (strokes: string, solid?: string) =>
   ({ className = 'size-5' }: { className?: string }) => {
@@ -27,7 +21,6 @@ const draw =
 
 export type Icon = ReturnType<typeof draw>;
 
-// Places in the organizer app
 export const Poster = draw(
   'M3.75 1.25h12.5v17.5H3.75z',
   'M6.25 8.75a3.75 3.75 0 0 1 7.5 0zM5 11.25h10v6.25H5zM7.5 13.75v2.5h5v-2.5z',
@@ -43,7 +36,6 @@ export const People = draw(
   'M3.65 6.25a3.25 3.25 0 1 0 6.5 0a3.25 3.25 0 1 0-6.5 0M12.25 7.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0',
 );
 
-// Facts
 export const Calendar = draw(
   'M3.75 5h12.5v11.25H3.75zM6.25 1.25v2.5M13.75 1.25v2.5',
   'M2.5 3.75h15v5h-15zM11.25 11.25h2.5v2.5h-2.5z',
@@ -58,7 +50,6 @@ export const Ticket = draw(
   'M1.25 3.75h17.5V7.5a2.5 2.5 0 0 0 0 5v3.75H1.25V12.5a2.5 2.5 0 0 0 0-5zM11.25 6.25v2.5M11.25 11.25v2.5',
 );
 
-// Actions
 export const Plus = draw('M10 2.5v15M2.5 10h15');
 export const Minus = draw('M2.5 10h15');
 export const Whole = draw(
@@ -107,7 +98,6 @@ export const Pause = draw('', 'M3.75 2.5h5v15h-5zM11.25 2.5h5v15h-5z');
 export const SoundOn = draw('M13.75 7.5v5M18.75 5v10', 'M0 7.5h3.75L10 2.5v15l-6.25-5H0z');
 export const SoundOff = draw('m13 7.25 5.5 5.5m0-5.5L13 12.75', 'M0 7.5h3.75L10 2.5v15l-6.25-5H0z');
 
-// States
 export const Alert = draw(
   '',
   'M10 1.25 19.4 18H.6zM8.75 7.5h2.5v4.375h-2.5zM8.75 13.125h2.5v2.5h-2.5z',
@@ -122,7 +112,6 @@ export const Help = draw(
 );
 export const Offline = draw('M2.5 17.5v-5M7.5 17.5v-10M11.75 3.5l6 6m0-6-6 6');
 
-// Categories
 export const Music = draw(
   'M6.75 15.5V5.5M16.25 13.5v-10',
   'M5.5 4 17.5 1.25V6.25L5.5 9zM1.75 15.5a3.1 2.75 0 1 0 6.25 0a3.1 2.75 0 1 0-6.25 0M11.25 13.5a3.1 2.75 0 1 0 6.25 0a3.1 2.75 0 1 0-6.25 0',

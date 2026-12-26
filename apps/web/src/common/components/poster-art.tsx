@@ -1,5 +1,5 @@
 import { POSTER_FACE } from '@/common/constants/looks';
-import { onGround } from '@/common/helpers/poster-seed';
+import { inkOn } from '@/common/helpers/poster-seed';
 import type { Art, Random } from '@/common/types/components';
 
 // Browsers may differ in the last digit of sin and cos, which would break hydration
@@ -19,7 +19,6 @@ const flower = (cx: number, cy: number, radius: number, petals: number, turn: nu
     .join('')}Z`;
 };
 
-/** A cusped arch, as on a Rajasthani window. */
 const arch = (halfWidth: number, spring: number, rise: number): string => {
   const lobes = 9;
   const point = (i: number) => {
@@ -69,7 +68,7 @@ const sun: Art = {
     width: 86,
     height: 42,
     max: 27,
-    color: onGround,
+    color: inkOn,
   },
 };
 
@@ -147,7 +146,6 @@ const kolam: Art = {
           <g fill="none" stroke={ink.paper} strokeWidth="7">
             {count(8).map((row) =>
               count(10).map((column) => {
-                // Mirrored both ways, as a kolam is drawn
                 const quarter = Math.min(row, 7 - row) * 5 + Math.min(column, 9 - column);
                 const flip = flips[quarter]! !== (row > 3 !== column > 4);
                 const x = column * size;
@@ -301,4 +299,4 @@ const tabla: Art = {
   },
 };
 
-export const ART: Art[] = [sun, genda, jharokha, kolam, beams, cuts, tabla];
+export const POSTER_ART: Art[] = [sun, genda, jharokha, kolam, beams, cuts, tabla];

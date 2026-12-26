@@ -11,23 +11,23 @@ const Go = ({ children }: { children: string }) => <ButtonLink href="/">{childre
 export const Notices: StoryObj = {
   render: () => (
     <div className="grid max-w-xl gap-8">
-      <Notice title="Sales have closed" mark="sales" action={<Go>My tickets</Go>}>
+      <Notice title="Sales have closed" icon="sales" action={<Go>My tickets</Go>}>
         No more tickets are sold for this event. One you already have stays valid. If you are paying
         right now, you can still finish.
       </Notice>
-      <Notice title="The opening has moved" mark="patience">
+      <Notice title="The opening has moved" icon="patience">
         Sales now open on Friday at 10:00 am. Your place is kept, so you do not have to do anything.
       </Notice>
       <Notice
         tone="careful"
         title="Add your bank account"
-        mark="money"
+        icon="money"
         action={<Go>Set up payouts</Go>}
       >
         ₹84,300 is waiting for you. It stays yours, but it cannot leave until we know where to send
         it.
       </Notice>
-      <Notice tone="failed" title="Seat C12 has been taken" mark="pity">
+      <Notice tone="failed" title="Seat C12 has been taken" icon="pity">
         Your other 3 places are still picked. Choose another one. Seats are kept for you only once
         you press Hold tickets.
       </Notice>

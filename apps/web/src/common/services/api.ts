@@ -1,4 +1,4 @@
-import { HTTP_METHOD, type HttpMethod } from '@kataar/shared';
+import { HTTP_METHOD, type HttpMethod, IDEMPOTENCY_ERROR } from '@kataar/shared';
 
 /** Works in the browser and while rendering on the server; layout.tsx hands the server's value to the browser. */
 export const apiUrl =
@@ -6,7 +6,7 @@ export const apiUrl =
     ? process.env.API_URL
     : document.documentElement.dataset.apiUrl) ?? 'http://localhost:4100';
 
-/** An error the API answered with. `code` is stable; `message` is written for people. */
+/** `code` is stable; `message` is written for people. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -19,32 +19,37 @@ export class ApiError extends Error {
   }
 }
 
-/** Nobody answered. After a change that is not a no: it may have happened. */
-export class NoAnswer extends Error {
+/** After a change that is not a no: it may have happened. */
+export class NetworkError extends Error {
   constructor(changing: boolean) {
     super(
       changing
         ? 'No answer came, so we cannot tell whether this was saved. Check your connection, then look again before you repeat it.'
         : UNREACHABLE,
     );
-    this.name = 'NoAnswer';
+    this.name = 'NetworkError';
   }
 }
 
-/** Neither a yes nor a no. The auth client says 0, or nothing, when it reached nobody. */
-export const isUnanswered = (failure: unknown): boolean =>
+/** Null when no answer came. */
+export const codeOf = (failure: unknown) => (failure instanceof ApiError ? failure.code : null);
+export const statusOf = (failure: unknown) => (failure instanceof ApiError ? failure.status : null);
+
+/** The auth client says 0, or nothing, when it reached nobody. */
+export const isOutcomeUnknown = (failure: unknown): boolean =>
   !(failure instanceof ApiError) ||
   failure.status === 0 ||
+  failure.code === IDEMPOTENCY_ERROR.IN_PROGRESS ||
   (failure.status >= 500 && !failure.code);
 
-/** The API said no, and will say so again. An outage, or too many requests, is worth another try. */
+/** An outage, or too many requests, is worth another try. */
 export const isRefusal = (failure: unknown): failure is ApiError =>
   failure instanceof ApiError && failure.status < 500 && failure.status !== 429;
 
-/** Long enough for a bad connection. After that it is better to say so than to go on loading. */
+/** Long enough for a bad connection. */
 const GIVE_UP_MS = 20_000;
 
-/** A question that hangs is given up, so that a page can offer to ask again. A change is not: nobody would know whether it happened. */
+/** A change is not given up: nobody would know whether it happened. */
 export const fetchInTime = (
   url: string | URL | Request,
   init: RequestInit = {},
@@ -56,7 +61,6 @@ export const fetchInTime = (
   return fetch(url, { ...init, signal: init.signal ? AbortSignal.any([init.signal, late]) : late });
 };
 
-/** Calls the API as whoever is signed in. */
 export const api = <T>(
   method: HttpMethod,
   path: string,
@@ -64,7 +68,6 @@ export const api = <T>(
   headers: Record<string, string> = {},
 ): Promise<T> => request<T>(apiUrl + path, { method, credentials: 'include', headers }, body);
 
-/** Calls one of our services. They all answer errors in the same shape. */
 export const request = async <T>(
   url: string,
   init: Omit<RequestInit, 'body'>,
@@ -78,7 +81,7 @@ export const request = async <T>(
       body: JSON.stringify(body),
     }),
   }).catch(() => {
-    throw new NoAnswer(changing);
+    throw new NetworkError(changing);
   });
   if (response.status === 204) {
     return undefined as T;
@@ -87,11 +90,10 @@ export const request = async <T>(
   if (response.ok) {
     return answer as T;
   }
-  throw refusal(response.status, answer, changing);
+  throw toApiError(response.status, answer, changing);
 };
 
-/** `answer` is what came with it, which may be nothing at all. */
-export const refusal = (status: number, answer: unknown, changing: boolean): ApiError => {
+export const toApiError = (status: number, answer: unknown, changing: boolean): ApiError => {
   const {
     code = null,
     message,
@@ -104,13 +106,13 @@ export const refusal = (status: number, answer: unknown, changing: boolean): Api
   return new ApiError(
     status,
     code,
-    inWords(status, code, [message ?? []].flat().join('. '), changing),
+    errorMessageFor(status, code, [message ?? []].flat().join('. '), changing),
     details,
   );
 };
 
-/** An error without a code of ours was not foreseen, and the server's own words for it say nothing to a person. */
-export const inWords = (
+/** Without a code of ours the server's own words say nothing to a person. */
+export const errorMessageFor = (
   status: number,
   code: string | null,
   message = '',
@@ -129,24 +131,26 @@ export const inWords = (
   );
 };
 
-/** Null when there is no such thing here. 400 is a malformed id in the address bar. */
-export const orNull = async <T>(answer: Promise<T>): Promise<T | null> => {
+/** 400 is a malformed id in the address bar. */
+export const isNotFound = (error: unknown): boolean =>
+  statusOf(error) === 404 || statusOf(error) === 400;
+
+export const nullIfNotFound = async <T>(answer: Promise<T>): Promise<T | null> => {
   try {
     return await answer;
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) {
+    if (isNotFound(error)) {
       return null;
     }
     throw error;
   }
 };
 
-/** Changes something through the API's sign-in, account and team routes. */
 export const authPost = (path: string, body: object = {}) =>
   api(HTTP_METHOD.POST, `/v1/auth${path}`, body);
 
 export const UNREACHABLE = 'We could not reach Kataar. Check your connection and try again.';
 
-/** What to tell the person. A failed fetch has only a technical message, so it is replaced. */
+/** A failed fetch has only a technical message, so it is replaced. */
 export const messageOf = (error: unknown) =>
-  error instanceof ApiError || error instanceof NoAnswer ? error.message : UNREACHABLE;
+  error instanceof ApiError || error instanceof NetworkError ? error.message : UNREACHABLE;

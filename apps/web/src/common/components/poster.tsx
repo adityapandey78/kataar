@@ -1,7 +1,13 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { ART } from '@/common/components/poster-art';
+import { POSTER_ART } from '@/common/components/poster-art';
 import { PosterPicture } from '@/common/components/poster-picture';
-import { fitType, INK_STRIP, paletteFor, pick, randomFrom } from '@/common/helpers/poster-seed';
+import {
+  fitType,
+  INK_STRIP,
+  paletteFor,
+  pickBySeed,
+  randomFrom,
+} from '@/common/helpers/poster-seed';
 import type { PosterProps } from '@/common/types/components';
 
 const FACES = {
@@ -13,13 +19,13 @@ const FACES = {
   },
 };
 
-/** Artwork printed from the event's id: the same event always gets the same poster. */
+/** The same event always gets the same poster. */
 export const Poster = ({ seed, name, picture, strip = false, className = '' }: PosterProps) => {
-  const art = ART[pick(seed, ART.length)]!;
-  const ink = paletteFor(seed);
+  const art = POSTER_ART[pickBySeed(seed, POSTER_ART.length)]!;
+  const palette = paletteFor(seed);
   const face = FACES[art.type.face];
-  const printed = name && (
-    <div className={`absolute ${art.type.at}`} style={{ color: art.type.color(ink) }}>
+  const printedName = name && (
+    <div className={`absolute ${art.type.at}`} style={{ color: art.type.color(palette) }}>
       <span
         className={`block text-balance ${face.className}`}
         style={{
@@ -38,18 +44,17 @@ export const Poster = ({ seed, name, picture, strip = false, className = '' }: P
         preserveAspectRatio="xMidYMid slice"
         className="absolute inset-0 size-full"
       >
-        {art.draw(ink, randomFrom(seed))}
+        {art.draw(palette, randomFrom(seed))}
       </svg>
       {picture ? (
-        <PosterPicture key={picture.id} picture={picture} instead={printed} onBand={strip} />
+        <PosterPicture key={picture.id} picture={picture} fallback={printedName} onBand={strip} />
       ) : (
-        printed
+        printedName
       )}
     </div>
   );
 };
 
-/** A series is a pile of sheets: up to two more look out behind the one on top, in its own inks. */
 export const PosterPile = ({
   seed,
   more,
@@ -72,9 +77,11 @@ export const PosterPile = ({
   );
 };
 
-const STRIP = `linear-gradient(90deg, ${INK_STRIP.map((ink, i) => `${ink} 0 ${((i + 1) / INK_STRIP.length) * 100}%`).join(', ')})`;
+const inkStops = INK_STRIP.map(
+  (ink, place) => `${ink} 0 ${((place + 1) / INK_STRIP.length) * 100}%`,
+);
+const INK_GRADIENT = `linear-gradient(90deg, ${inkStops.join(', ')})`;
 
-/** The sheet before anything is printed on it: crop marks and the inks to come. `bare` where it is too small for them. */
 export const BlankPoster = ({
   bare = false,
   className = '',
@@ -86,6 +93,6 @@ export const BlankPoster = ({
     aria-hidden
     className={`poster unprinted ${className}`}
     data-bare={bare || undefined}
-    style={{ '--strip': STRIP } as CSSProperties}
+    style={{ '--strip': INK_GRADIENT } as CSSProperties}
   />
 );

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 import { BUTTON_TONE } from '@/common/constants/looks';
-import type { Look } from '@/common/types/components';
+import type { ButtonLook } from '@/common/types/components';
 
 export const Button = ({
   tone = BUTTON_TONE.PLAIN,
@@ -11,7 +11,7 @@ export const Button = ({
   className = '',
   children,
   ...rest
-}: ComponentProps<'button'> & Look & { busy?: boolean }) => {
+}: ComponentProps<'button'> & ButtonLook & { busy?: boolean }) => {
   return (
     <button
       type="button"
@@ -33,6 +33,6 @@ export const ButtonLink = ({
   size,
   className = '',
   ...rest
-}: ComponentProps<typeof Link> & Look) => {
+}: ComponentProps<typeof Link> & ButtonLook) => {
   return <Link {...rest} data-tone={tone} data-size={size} className={`btn ${className}`} />;
 };

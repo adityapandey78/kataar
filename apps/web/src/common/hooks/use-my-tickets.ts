@@ -1,10 +1,10 @@
 'use client';
-import { useAnswer } from '@/common/hooks/use-answer';
+import { useApiQuery } from '@/common/hooks/use-api-query';
 import { useViewer } from '@/common/services/auth-client';
-import { myTicketsQuestion } from '@/common/services/my-tickets';
+import { myTicketsQuery } from '@/common/services/my-tickets';
 
-/** Everything the signed-in person has bought or is buying; null while nobody is, and while it is not `wanted`. */
-export const useMyTickets = (wanted: boolean) => {
+/** Null while nobody is signed in, and while it is not `isEnabled`. */
+export const useMyTickets = (isEnabled: boolean) => {
   const { viewer } = useViewer();
-  return useAnswer(viewer && wanted ? myTicketsQuestion(viewer.email) : null);
+  return useApiQuery(viewer && isEnabled ? myTicketsQuery(viewer.email) : null);
 };

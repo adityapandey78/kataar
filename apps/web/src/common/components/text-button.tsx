@@ -4,11 +4,12 @@ import { type ComponentProps, useEffect, useRef, useState } from 'react';
 import { Button } from '@/common/components/button';
 import { ConfirmDialog } from '@/common/components/dialog';
 import { Back } from '@/common/components/icons';
+import { focusMain, isFocusLost } from '@/common/helpers/focus';
 import { useAction } from '@/common/hooks/use-action';
 import type { ConfirmProps } from '@/common/types/components';
 
 // Above what stands beside it: letters as large as a title or a count reach out of their lines, and would take the press
-const LOOK =
+const LINK_CLASSES =
   'relative z-1 inline-flex min-h-11 items-center gap-2 font-bold underline underline-offset-3 not-aria-busy:disabled:text-faint not-aria-busy:disabled:no-underline';
 
 /** For everything that is not the page's one main action. */
@@ -20,13 +21,12 @@ export const TextButton = ({
   ...rest
 }: ComponentProps<'button'> & { busy?: boolean }) => {
   return (
-    // The spinner stands in the place of the icon
     <button
       type="button"
       {...rest}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={`${LOOK} aria-busy:[&>svg]:hidden ${className}`}
+      className={`${LINK_CLASSES} aria-busy:[&>svg]:hidden ${className}`}
     >
       {busy && <span className="spinner" aria-hidden />}
       {children}
@@ -34,12 +34,10 @@ export const TextButton = ({
   );
 };
 
-/** A link that looks like, and stands next to, a `TextButton`. */
 export const ActionLink = ({ className = '', ...rest }: ComponentProps<typeof Link>) => {
-  return <Link {...rest} className={`${LOOK} ${className}`} />;
+  return <Link {...rest} className={`${LINK_CLASSES} ${className}`} />;
 };
 
-/** To the page this one belongs to. */
 export const BackLink = ({ children, ...rest }: ComponentProps<typeof ActionLink>) => (
   <ActionLink {...rest}>
     <Back className="size-4" />
@@ -47,10 +45,6 @@ export const BackLink = ({ children, ...rest }: ComponentProps<typeof ActionLink
   </ActionLink>
 );
 
-/** Nothing has the keyboard, because what had it was taken away or switched off. */
-export const focusLost = () => document.activeElement === document.body;
-
-/** Asks once more before something that cannot be taken back. */
 export const ConfirmButton = <Answer,>({
   children,
   icon,
@@ -58,63 +52,75 @@ export const ConfirmButton = <Answer,>({
   title,
   body,
   confirmLabel = children,
-  keep = 'Keep',
+  cancelLabel = 'Keep',
   danger,
   raised = false,
   disabled,
   onAsk,
-  onConfirm,
-  leave,
-  says,
-  explain,
+  ...action
 }: ConfirmProps<Answer>) => {
-  const [asking, setAsking] = useState(false);
-  const { busy, error, run, clearError } = useAction(explain);
-  const confirmed = useRef(false);
-  // Done: the button went away with what it was for, so the keyboard starts again at the top of the page
-  useEffect(
-    () => () => {
-      if (confirmed.current && focusLost()) {
-        document.getElementById('main')?.focus({ preventScroll: true });
-      }
-    },
-    [],
-  );
-  const confirm = async () => {
-    confirmed.current = true;
-    const done = await run(onConfirm, says, { leave });
-    confirmed.current = done;
-    if (done && !leave) {
-      setAsking(false);
-    }
-  };
-  const Main = raised ? Button : TextButton;
+  const { isAsking, busy, error, ask, confirm, cancel } = useConfirmation(action);
+  const AskButton = raised ? Button : TextButton;
   return (
     <>
-      <Main
+      <AskButton
         aria-label={label}
         disabled={disabled}
         onClick={() => {
-          clearError();
-          setAsking(true);
+          ask();
           onAsk?.();
         }}
       >
         {icon}
         {children}
-      </Main>
+      </AskButton>
       <ConfirmDialog
-        open={asking}
+        open={isAsking}
         title={title}
         body={body}
         confirmLabel={confirmLabel}
-        cancelLabel={keep}
+        cancelLabel={cancelLabel}
         danger={danger}
         busy={busy}
         error={error}
         onConfirm={() => void confirm()}
-        onCancel={() => setAsking(false)}
+        onCancel={cancel}
       />
     </>
   );
+};
+
+const useConfirmation = <Answer,>({
+  onConfirm,
+  navigate,
+  messages,
+  explain,
+}: Pick<ConfirmProps<Answer>, 'onConfirm' | 'navigate' | 'messages' | 'explain'>) => {
+  const [isAsking, setIsAsking] = useState(false);
+  const { busy, error, run, clearError } = useAction(explain);
+  const isConfirmedRef = useRef(false);
+  // Done: the button went away with what it was for
+  useEffect(
+    () => () => {
+      if (isConfirmedRef.current && isFocusLost()) {
+        focusMain();
+      }
+    },
+    [],
+  );
+
+  const ask = () => {
+    clearError();
+    setIsAsking(true);
+  };
+  const confirm = async () => {
+    // Also while it runs, because the button can go away before the answer is handled
+    isConfirmedRef.current = true;
+    const isDone = await run(onConfirm, messages, { navigate });
+    isConfirmedRef.current = isDone;
+    if (isDone && !navigate) {
+      setIsAsking(false);
+    }
+  };
+  return { isAsking, busy, error, ask, confirm, cancel: () => setIsAsking(false) };
 };

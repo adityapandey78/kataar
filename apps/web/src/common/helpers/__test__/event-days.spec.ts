@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  cardDays,
-  eventDays,
-  largeDate,
-  nightOf,
-  wasWhen,
-  whenLines,
+  cardDatesText,
+  eventDatesText,
+  headlineDate,
+  nightBeforeText,
+  formerDatesText,
+  eventTimeLines,
 } from '@/common/helpers/event-days';
 
 const zone = 'Asia/Kolkata';
@@ -58,13 +58,13 @@ describe('when an event is, in one line', () => {
       'Sat 5 to Sun 6 Dec 2026',
     ],
   ])('%s', (_case, times, words) => {
-    expect(eventDays(times, zone, now)).toBe(words);
+    expect(eventDatesText(times, zone, now)).toBe(words);
   });
 });
 
 describe('when an event is, on its page and its tickets', () => {
   const lines = (startsAt: string, endsAt: string | null, doorsAt: string | null = null) =>
-    whenLines({ ...event(startsAt, endsAt), doorsAt: doorsAt && at(doorsAt) }, zone);
+    eventTimeLines({ ...event(startsAt, endsAt), doorsAt: doorsAt && at(doorsAt) }, zone);
 
   it('gives the day and the hours of one evening, with its doors', () => {
     expect(lines('2027-01-02T19:30', null)).toEqual(['Sat 2 Jan 2027', '7:30 pm']);
@@ -84,17 +84,17 @@ describe('when an event is, on its page and its tickets', () => {
 });
 
 it('shows one day in large: the first, or the last once it runs', () => {
-  expect(largeDate(event('2027-01-02T19:30', '2027-01-02T22:30'), zone, now)).toEqual({
+  expect(headlineDate(event('2027-01-02T19:30', '2027-01-02T22:30'), zone, now)).toEqual({
     day: '2',
     month: 'Jan',
     line: 'Sat, 7:30 pm',
   });
-  expect(largeDate(event('2027-01-02T12:00', '2027-01-04T01:00'), zone, now)).toEqual({
+  expect(headlineDate(event('2027-01-02T12:00', '2027-01-04T01:00'), zone, now)).toEqual({
     day: '2',
     month: 'Jan',
     line: 'to Sun 3 Jan',
   });
-  expect(largeDate(event('2026-12-20T11:00', '2027-02-14T19:00'), zone, now)).toEqual({
+  expect(headlineDate(event('2026-12-20T11:00', '2027-02-14T19:00'), zone, now)).toEqual({
     day: '14',
     month: 'Feb',
     line: 'Last day',
@@ -102,17 +102,21 @@ it('shows one day in large: the first, or the last once it runs', () => {
 });
 
 it('looks back on an event', () => {
-  expect(wasWhen(event('2026-12-05T19:00', '2026-12-06T01:00'), zone)).toBe('on Sat 5 Dec 2026');
-  expect(wasWhen(event('2026-12-05T19:00', '2026-12-06T22:00'), zone)).toBe(
+  expect(formerDatesText(event('2026-12-05T19:00', '2026-12-06T01:00'), zone)).toBe(
+    'on Sat 5 Dec 2026',
+  );
+  expect(formerDatesText(event('2026-12-05T19:00', '2026-12-06T22:00'), zone)).toBe(
     'from Sat 5 to Sun 6 Dec 2026',
   );
 });
 
 it('names the night of an event that begins after midnight', () => {
-  expect(nightOf(at('2027-01-01T00:30'), zone)).toBe('The night from Thu 31 Dec to Fri 1 Jan');
-  expect(nightOf(at('2027-01-01T04:59'), zone)).not.toBeNull();
-  expect(nightOf(at('2027-01-01T05:00'), zone)).toBeNull();
-  expect(nightOf(at('2027-01-01T23:59'), zone)).toBeNull();
+  expect(nightBeforeText(at('2027-01-01T00:30'), zone)).toBe(
+    'The night from Thu 31 Dec to Fri 1 Jan',
+  );
+  expect(nightBeforeText(at('2027-01-01T04:59'), zone)).not.toBeNull();
+  expect(nightBeforeText(at('2027-01-01T05:00'), zone)).toBeNull();
+  expect(nightBeforeText(at('2027-01-01T23:59'), zone)).toBeNull();
 });
 
 describe('when a series is, on a card', () => {
@@ -139,13 +143,13 @@ describe('when a series is, on a card', () => {
     ],
     ['no series', { ...card(0, 0), series: null }, 'Sat 2 Jan, 7:30 pm'],
   ])('%s', (_case, listed, words) => {
-    expect(cardDays(listed, now)).toBe(words);
+    expect(cardDatesText(listed, now)).toBe(words);
   });
 
   it('beside its day says the time, and how many more', () => {
-    expect(cardDays(card(10, 0, '2027-01-02T04:30'), now, { dayIsSaid: true })).toBe(
+    expect(cardDatesText(card(10, 0, '2027-01-02T04:30'), now, { omitDay: true })).toBe(
       '4:30 am and 10 more dates',
     );
-    expect(cardDays(card(0, 2), now, { dayIsSaid: true })).toBe('7:30 pm and 2 more times');
+    expect(cardDatesText(card(0, 2), now, { omitDay: true })).toBe('7:30 pm and 2 more times');
   });
 });

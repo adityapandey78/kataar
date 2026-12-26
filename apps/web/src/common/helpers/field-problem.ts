@@ -1,6 +1,5 @@
-import type { Checked } from '@/common/types/helpers';
+import type { CheckedInput } from '@/common/types/helpers';
 
-/** What the browser found wrong with a field, in our words. */
 export const fieldProblem = ({
   type,
   value,
@@ -8,21 +7,20 @@ export const fieldProblem = ({
   minLength,
   validationMessage,
   validity,
-}: Checked): string => {
+}: CheckedInput): string => {
   const { valueMissing, patternMismatch, typeMismatch, tooShort } = validity;
-  const email = type === 'email';
+  const isEmail = type === 'email';
   if (valueMissing || (patternMismatch && !value.trim())) {
-    return email ? 'Type the email first.' : 'Fill this in first.';
+    return isEmail ? 'Type the email first.' : 'Fill this in first.';
   }
-  if (typeMismatch && email && !value.includes('@')) {
+  if (typeMismatch && isEmail && !value.includes('@')) {
     return 'Add an @, as in asha@example.com.';
   }
-  if (typeMismatch && email) {
+  if (typeMismatch && isEmail) {
     return value.endsWith('@')
       ? 'Add what comes after the @, like gmail.com.'
       : 'That email is not complete.';
   }
-  // The page's own rule, which it says in the title
   if (patternMismatch && title) {
     return title;
   }
