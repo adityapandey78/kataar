@@ -9,7 +9,7 @@ const kataar = new Kataar({ apiKey: process.env.KATAAR_API_KEY!, baseUrl: proces
 
 const { shows } = await kataar.events.list({ when: 'upcoming' });
 const hold = await kataar.holds.place(shows[0]!.id, { generalAdmission: [{ sectionId, quantity: 2 }] });
-const booking = await kataar.holds.confirm(hold.id, { idempotencyKey: `till-7-sale-${saleNumber}` });
+const booking = await kataar.holds.confirm(hold.id, undefined, { idempotencyKey: `till-7-sale-${saleNumber}` });
 
 for await (const { orders } of pages((cursor) => kataar.orders.list({ cursor }))) save(orders);
 ```
