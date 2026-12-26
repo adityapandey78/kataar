@@ -399,6 +399,7 @@ Settings that count for the whole repository. Open `package.json` first for the 
 | `Dockerfile` | Builds the four images: API, worker, gate and website |
 | `PLAN.md` | What is built in which phase, and to which numbers |
 | `README.md` | How to start Kataar on a laptop, with all commands and addresses |
+| `LICENSE` | Who owns the code, and that others may read it and nothing more. Without it the law says nearly the same, but nobody would see it |
 | `docker-compose.yml` | The databases and helpers for development. The images for servers have a file of their own |
 | `package.json` | The commands for the whole repository, and the two tools that all parts share |
 | `pnpm-lock.yaml` | The exact version of every package. Written by pnpm |

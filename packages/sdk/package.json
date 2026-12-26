@@ -2,6 +2,7 @@
   "name": "@kataar/sdk",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Sell tickets with Kataar from your own software.",
   "type": "module",
   "exports": "./src/index.ts",
